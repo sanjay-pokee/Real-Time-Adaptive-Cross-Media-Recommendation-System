@@ -16,10 +16,17 @@ replaced by their closest offline counterparts:
          /recommend/item "more like this" path: cos(e_i, e_last)
   ema    the backend EMA update (alpha = 0.25, the first item initialises the
          profile) replayed over the history in time order: cos(e_i, u_T)
-  graph  LightGCN trained on the training split only: cos(e_u, e_i)
+  graph  LightGCN trained on the training split only: cos(e_u, e_i), or with
+         --graph-scoring dot the raw BPR score e_u . e_i divided by one constant
+         c (the mean top score of a sample of users), which puts it on the
+         cosine scale without changing any ranking it makes on its own
   kg     entity overlap between the user's history and the candidate,
          min(1, |E(u) & E(i)| / max(3, |E(i)|)); entities are category-path
-         nodes, store/brand and main category
+         nodes, store/brand and main category. With --kg-mode typed it is the
+         deployed typed graph's user-path score instead (backend.kg_graph):
+         each item-entity edge weighs relation weight x IDF, log(1 + N/deg),
+         and the score is the cosine between the candidate's weighted entity
+         row and the sum of the user's history rows
   pop    log(1 + training count); reported as the reference baseline only
 
 The declared-profile score has no Amazon counterpart and is not evaluated here.
@@ -31,6 +38,9 @@ scripts.fetch_amazon_metadata --asins-from):
         --dataset /kaggle/working/prepared_movies_and_tv_50000.parquet \\
         --metadata datasets/amazon/meta/Movies_and_TV.csv \\
         --report /kaggle/working/reports/movies_and_tv_ablation.json
+
+Journal-extension options: --graph-scoring dot, --encoder BAAI/bge-small-en-v1.5
+or hyp1231/blair-roberta-base (CLS pooling is picked automatically for BLaIR).
 """
 
 from __future__ import annotations
@@ -47,8 +57,9 @@ import pandas as pd
 import torch
 import torch.nn.functional as F
 
-from models.graph.evaluate_lightgcn import train_for_evaluation
+from models.graph.evaluate_lightgcn import _normalize_rows, train_for_evaluation
 from models.graph.lightgcn import LightGCNConfig
+from backend.kg_graph import RELATIONS
 
 SIGNALS = ("sem", "ema", "graph", "kg", "pop")
 # The four signals of the hybrid score, in the order the paper names them; the 16
@@ -68,6 +79,12 @@ COMBINATION_PREFIX = "Combination "
 TIE_BREAK = 1e-6
 MAX_ENTITY_SHARE = 0.5  # an entity on more than half the items carries no signal
 KS = (10, 20)
+GRAPH_SCORINGS = ("cosine", "dot")
+KG_MODES = ("overlap", "typed")
+# Amazon entity kind -> relation of the deployed typed graph (backend.kg_graph).
+# Main category is structure there (IN_DOMAIN, weight 0), so it is not scored.
+TYPED_RELATIONS = {"cat": "IN_GENRE", "store": "MADE_BY", "main": "IN_DOMAIN"}
+DOT_SCALE_SAMPLE = 1024  # users whose top dot-product score sets the scale constant
 METRICS = ("recall", "ndcg", "map", "mrr", "hit_rate", "precision")
 
 
@@ -116,10 +133,34 @@ def item_texts(meta: pd.DataFrame) -> list[str]:
     return texts
 
 
-def embed_items(texts: list[str], model_name: str, device: torch.device) -> np.ndarray:
-    from sentence_transformers import SentenceTransformer
+def resolve_pooling(model_name: str, pooling: str = "auto") -> str:
+    """How item vectors are pooled from the encoder's token states.
 
-    model = SentenceTransformer(model_name, device=str(device))
+    ``native`` keeps the model's own sentence-transformers setup (MiniLM: mean,
+    BGE: CLS). BLaIR is published as a plain RoBERTa checkpoint whose authors
+    take the CLS token, so ``auto`` picks ``cls`` for it; loading it the native
+    way would silently fall back to mean pooling.
+    """
+    if pooling != "auto":
+        return pooling
+    return "cls" if "blair" in model_name.lower() else "native"
+
+
+def load_encoder(model_name: str, device: torch.device, pooling: str = "auto"):
+    from sentence_transformers import SentenceTransformer, models
+
+    pooling = resolve_pooling(model_name, pooling)
+    if pooling == "native":
+        return SentenceTransformer(model_name, device=str(device))
+    word = models.Transformer(model_name, max_seq_length=512)
+    pool = models.Pooling(word.get_word_embedding_dimension(), pooling_mode=pooling)
+    return SentenceTransformer(modules=[word, pool], device=str(device))
+
+
+def embed_items(
+    texts: list[str], model_name: str, device: torch.device, pooling: str = "auto"
+) -> np.ndarray:
+    model = load_encoder(model_name, device, pooling)
     vectors = model.encode(
         texts,
         batch_size=256,
@@ -176,6 +217,60 @@ def entity_matrix(
     return item_by_entity, entity_by_item, per_item, len(vocab)
 
 
+def typed_entity_matrix(
+    entities: list[set[str]],
+    device: torch.device,
+    relation_weights: dict[str, float] | None = None,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, int]:
+    """Item x entity weights of the typed graph: relation weight x IDF.
+
+    Same weighting as ``backend.kg_graph.TypedKnowledgeGraph.from_catalog``:
+    IDF is ``log(1 + N / degree)``, so rare entities count for more, and the
+    relation weight comes from ``RELATIONS`` unless ``relation_weights`` (keyed
+    by relation name) overrides it. Entities on a single item cannot link two
+    items and are dropped. Returns the matrix, its transpose, each item's row
+    norm and the number of scored entities.
+    """
+    weights_by_relation = {name: spec[1] for name, spec in RELATIONS.items()}
+    weights_by_relation.update(relation_weights or {})
+    counts: dict[str, int] = {}
+    for found in entities:
+        for entity in found:
+            counts[entity] = counts.get(entity, 0) + 1
+    num_items = len(entities)
+
+    def weight(entity: str) -> float:
+        relation = TYPED_RELATIONS.get(entity.split(":", 1)[0])
+        return float(weights_by_relation.get(relation, 0.0)) if relation else 0.0
+
+    vocab = {e: i for i, e in enumerate(sorted(e for e, c in counts.items() if c >= 2 and weight(e) > 0))}
+    rows, cols, values = [], [], []
+    for item_idx, found in enumerate(entities):
+        for entity in found:
+            col = vocab.get(entity)
+            if col is not None:
+                rows.append(item_idx)
+                cols.append(col)
+                values.append(weight(entity) * float(np.log1p(num_items / counts[entity])))
+    num_entities = max(1, len(vocab))
+    index = torch.as_tensor([rows, cols], dtype=torch.long, device=device).reshape(2, -1)
+    data = torch.as_tensor(values, dtype=torch.float32, device=device)
+    by_entity = torch.sparse_coo_tensor(index, data, (num_items, num_entities)).coalesce()
+    by_item = torch.sparse_coo_tensor(index.flip(0), data, (num_entities, num_items)).coalesce()
+    norms = torch.zeros(num_items, dtype=torch.float32, device=device)
+    norms.index_add_(0, index[0], data * data)
+    return by_entity, by_item, norms.sqrt(), len(vocab)
+
+
+def typed_kg_scores(seen: torch.Tensor, by_entity: torch.Tensor, by_item: torch.Tensor,
+                    norms: torch.Tensor) -> torch.Tensor:
+    """B x N cosine between each user's summed history rows and every item's row."""
+    profile = torch.sparse.mm(by_item, seen.T.float()).T                 # B x E
+    dots = torch.sparse.mm(by_entity, profile.T).T                         # B x N
+    scale = profile.norm(dim=1, keepdim=True) * norms.unsqueeze(0)
+    return torch.where(scale > 0, dots / scale.clamp(min=1e-12), torch.zeros_like(dots))
+
+
 # ---------------------------------------------------------------------------
 # Scoring
 # ---------------------------------------------------------------------------
@@ -183,14 +278,16 @@ def entity_matrix(
 @dataclass
 class Context:
     device: torch.device
-    item_text: torch.Tensor  # N x 384, rows zero when no metadata
+    item_text: torch.Tensor  # N x d (encoder width), rows zero when no metadata
     has_text: torch.Tensor  # N bool
-    user_graph: torch.Tensor  # U x d, row-normalised LightGCN
+    user_graph: torch.Tensor  # U x d LightGCN: row-normalised (cosine) or scaled raw (dot)
     item_graph: torch.Tensor  # N x d
     item_by_entity: torch.Tensor  # sparse N x E
     entity_by_item: torch.Tensor  # sparse E x N
     entities_per_item: torch.Tensor  # N
     popularity: torch.Tensor  # N, log(1 + train count)
+    kg_mode: str = "overlap"  # "typed": item_by_entity holds relation x IDF weights
+    typed_norms: torch.Tensor | None = None  # N, row norms of the typed weights
 
     @property
     def num_items(self) -> int:
@@ -243,10 +340,13 @@ def batch_signals(
 
     graph = ctx.user_graph[torch.as_tensor(user_rows, device=device)] @ ctx.item_graph.T
 
-    # kg: entities the user has touched, overlapped with each candidate's entities.
-    touched = torch.sparse.mm(ctx.entity_by_item, seen.T.float()) > 0  # E x B
-    overlap = torch.sparse.mm(ctx.item_by_entity, touched.float()).T  # B x N
-    kg = (overlap / ctx.entities_per_item.clamp(min=3.0)).clamp(max=1.0)
+    if ctx.kg_mode == "typed":
+        kg = typed_kg_scores(seen, ctx.item_by_entity, ctx.entity_by_item, ctx.typed_norms)
+    else:
+        # kg: entities the user has touched, overlapped with each candidate's entities.
+        touched = torch.sparse.mm(ctx.entity_by_item, seen.T.float()) > 0  # E x B
+        overlap = torch.sparse.mm(ctx.item_by_entity, touched.float()).T  # B x N
+        kg = (overlap / ctx.entities_per_item.clamp(min=3.0)).clamp(max=1.0)
 
     pop = ctx.popularity.unsqueeze(0).expand(batch, -1)
     return {"sem": sem, "ema": ema, "graph": graph, "kg": kg, "pop": pop}, seen
@@ -409,17 +509,60 @@ def _index_rows(rows: pd.DataFrame, item_to_idx: dict[str, int]) -> dict[str, np
 
 
 def _graph_embeddings(train: pd.DataFrame, config: LightGCNConfig, cache: Path | None):
+    """Raw (unnormalised) LightGCN embeddings, so one training run serves both scorings.
+
+    Returns ``(users, items, user_ids, item_ids, seconds, raw)``. Caches written
+    before the dot-product option hold normalised vectors and no ``raw`` flag;
+    they are still read, as ``raw=False``, and only cosine scoring can use them.
+    """
     if cache and cache.exists():
         stored = np.load(cache, allow_pickle=True)
-        print(f"reusing LightGCN embeddings from {cache}", flush=True)
-        return stored["users"], stored["items"], list(stored["user_ids"]), list(stored["item_ids"]), None
+        raw = bool(stored["raw"]) if "raw" in stored.files else False
+        print(f"reusing LightGCN embeddings from {cache} (raw={raw})", flush=True)
+        return (stored["users"], stored["items"], list(stored["user_ids"]),
+                list(stored["item_ids"]), None, raw)
     started = time.perf_counter()
-    users, items, user_ids, item_ids, _ = train_for_evaluation(train, config)
+    users, items, user_ids, item_ids, _ = train_for_evaluation(train, config, normalize=False)
     seconds = time.perf_counter() - started
     if cache:
         cache.parent.mkdir(parents=True, exist_ok=True)
-        np.savez(cache, users=users, items=items, user_ids=np.array(user_ids), item_ids=np.array(item_ids))
-    return users, items, user_ids, item_ids, seconds
+        np.savez(cache, users=users, items=items, user_ids=np.array(user_ids),
+                 item_ids=np.array(item_ids), raw=np.array(True))
+    return users, items, user_ids, item_ids, seconds, True
+
+
+def graph_vectors(
+    users: np.ndarray,
+    items: np.ndarray,
+    raw: bool,
+    scoring: str,
+    device: torch.device,
+    seed: int = 42,
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """User and item vectors whose inner product is the graph signal, plus the scale used.
+
+    ``cosine`` (the ICMLDE paper and the backend) normalises both sides. ``dot``
+    keeps the raw BPR vectors, whose length carries popularity, and divides the
+    user side by one constant: the mean, over a sample of users, of each user's
+    largest absolute score. That puts the top scores near 1, like the cosine
+    signals they are summed with, so the weight grid means the same for both.
+    """
+    if scoring == "cosine":
+        return _normalize_rows(users), _normalize_rows(items), 1.0
+    if scoring != "dot":
+        raise ValueError(f"unknown graph scoring {scoring!r}; expected one of {GRAPH_SCORINGS}")
+    if not raw:
+        raise ValueError(
+            "--graph-scoring dot needs raw LightGCN embeddings, but this cache holds "
+            "normalised ones; delete it or pass a new --graph-cache"
+        )
+    rows = np.random.default_rng(seed).choice(len(users), size=min(DOT_SCALE_SAMPLE, len(users)), replace=False)
+    with torch.no_grad():
+        sample = torch.as_tensor(users[np.sort(rows)], dtype=torch.float32, device=device)
+        catalogue = torch.as_tensor(items, dtype=torch.float32, device=device)
+        scale = float((sample @ catalogue.T).abs().max(dim=1).values.mean())
+    scale = max(scale, 1e-12)
+    return (users / scale).astype(np.float32), items.astype(np.float32), scale
 
 
 def run(args: argparse.Namespace) -> dict:
@@ -444,17 +587,26 @@ def run(args: argparse.Namespace) -> dict:
         embedding_dim=args.embedding_dim, num_layers=args.layers, learning_rate=args.lr,
         weight_decay=args.weight_decay, epochs=args.epochs, batch_size=args.batch_size, seed=args.seed,
     )
-    user_graph, item_graph, user_ids, item_ids, train_seconds = _graph_embeddings(train, config, args.graph_cache)
+    user_raw, item_raw, user_ids, item_ids, train_seconds, raw = _graph_embeddings(train, config, args.graph_cache)
     timings["lightgcn_train_s"] = train_seconds
+    user_graph, item_graph, graph_scale = graph_vectors(
+        user_raw, item_raw, raw, args.graph_scoring, device, args.seed
+    )
+    print(f"graph scoring: {args.graph_scoring} (scale {graph_scale:.4g})", flush=True)
     user_rows = {u: i for i, u in enumerate(user_ids)}
     item_to_idx = {it: i for i, it in enumerate(item_ids)}
 
     stage = time.perf_counter()
     meta = load_item_metadata(args.metadata, item_ids)
     texts = item_texts(meta)
-    item_text = embed_items(texts, args.encoder, device)
+    item_text = embed_items(texts, args.encoder, device, args.encoder_pooling)
     timings["embed_items_s"] = time.perf_counter() - stage
-    item_by_entity, entity_by_item, per_item, num_entities = entity_matrix(item_entities(meta), device)
+    typed_norms = None
+    if args.kg_mode == "typed":
+        item_by_entity, entity_by_item, typed_norms, num_entities = typed_entity_matrix(item_entities(meta), device)
+        per_item = torch.zeros(len(item_ids), device=device)  # unused by the typed score
+    else:
+        item_by_entity, entity_by_item, per_item, num_entities = entity_matrix(item_entities(meta), device)
 
     counts = train["entity_id"].astype(str).map(item_to_idx).dropna().astype(int).value_counts()
     popularity = np.zeros(len(item_ids), dtype=np.float32)
@@ -470,6 +622,8 @@ def run(args: argparse.Namespace) -> dict:
         entity_by_item=entity_by_item,
         entities_per_item=per_item,
         popularity=torch.as_tensor(popularity, device=device),
+        kg_mode=args.kg_mode,
+        typed_norms=typed_norms,
     )
 
     train_hist = _index_rows(train, item_to_idx)
@@ -552,6 +706,11 @@ def run(args: argparse.Namespace) -> dict:
             "grid": {"first signal of a combination": 1.0, "other signals": RATIO_GRID},
             "selected_by": "validation NDCG@20",
             "ema_alpha": EMA_ALPHA, "encoder": args.encoder,
+            "encoder_pooling": resolve_pooling(args.encoder, args.encoder_pooling),
+            "item_vector_dim": int(item_text.shape[1]),
+            "graph_scoring": args.graph_scoring, "graph_dot_scale": graph_scale,
+            "kg_mode": args.kg_mode,
+            "seed": args.seed,
         },
         "lightgcn": config.__dict__,
         "tuned_weights": tuned,
@@ -577,7 +736,9 @@ def markdown_table(report: dict) -> str:
     columns = [f"{m}@{k}" for k in KS for m in ("recall", "ndcg", "map", "mrr")]
     pvalues = report["wilcoxon_vs_tuned_ndcg@20"]
     lines = [
-        f"### {report['dataset']}  (tuned weights: {report['tuned_weights']})",
+        f"### {report['dataset']}  (graph scoring: {report['protocol'].get('graph_scoring', 'cosine')}, "
+        f"KG: {report['protocol'].get('kg_mode', 'overlap')}, "
+        f"encoder: {report['protocol'].get('encoder')}, tuned weights: {report['tuned_weights']})",
         "",
         "| Method | " + " | ".join(c.replace("_", " ").upper().replace("@", "@") for c in columns) + " | p (NDCG@20) |",
         "|---" * (len(columns) + 2) + "|",
@@ -612,7 +773,14 @@ def main() -> None:
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--graph-cache", type=Path, default=None,
                         help="Save/reuse the LightGCN embeddings (.npz) across reruns.")
-    parser.add_argument("--encoder", default="sentence-transformers/all-MiniLM-L6-v2")
+    parser.add_argument("--encoder", default="sentence-transformers/all-MiniLM-L6-v2",
+                        help="e.g. BAAI/bge-small-en-v1.5 or hyp1231/blair-roberta-base")
+    parser.add_argument("--encoder-pooling", choices=("auto", "native", "cls", "mean"), default="auto",
+                        help="auto: CLS for BLaIR, the model's own setup otherwise")
+    parser.add_argument("--kg-mode", choices=KG_MODES, default="overlap",
+                        help="overlap as in the ICMLDE paper; typed = relation x IDF weighted paths")
+    parser.add_argument("--graph-scoring", choices=GRAPH_SCORINGS, default="cosine",
+                        help="cosine as in the ICMLDE paper; dot = raw BPR score, scaled by one constant")
     parser.add_argument("--test-per-user", type=int, default=2)
     parser.add_argument("--val-per-user", type=int, default=1)
     parser.add_argument("--val-users", type=int, default=10000, help="0 = all")

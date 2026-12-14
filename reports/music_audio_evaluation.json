@@ -1,0 +1,233 @@
+{
+  "data": {
+    "file": "datasets\\music\\songs\\spotify_songs.csv",
+    "tracks": 28356,
+    "playlists": 471,
+    "tracks_with_audio": 28356,
+    "tracks_with_a_mood_word": 25174,
+    "mean_mood_words": 2.954471716744252,
+    "seeds_with_relevant": 28355,
+    "validation_seeds": 3000,
+    "test_seeds": 25355,
+    "mean_relevant_per_test_seed": 88.88799053441136
+  },
+  "protocol": {
+    "relevant": "other songs of the seed's playlist(s); same title+artist removed",
+    "candidates": "every other song of the export",
+    "encoder": "BAAI/bge-small-en-v1.5",
+    "audio_features": [
+      "danceability",
+      "energy",
+      "loudness",
+      "speechiness",
+      "acousticness",
+      "instrumentalness",
+      "liveness",
+      "valence",
+      "tempo"
+    ],
+    "weight_grid": [
+      0.01,
+      0.02,
+      0.03,
+      0.05,
+      0.1,
+      0.2,
+      0.4,
+      0.8,
+      1.6,
+      3.2
+    ],
+    "selected_by": "validation NDCG@20",
+    "seed": 42
+  },
+  "weights": {
+    "Popularity": {
+      "popularity": 1.0
+    },
+    "Text (deployed: title, artist, genre)": {
+      "deployed": 1.0
+    },
+    "Text (plain: title, artist, album)": {
+      "plain": 1.0
+    },
+    "Audio features only": {
+      "audio": 1.0
+    },
+    "Plain text + mood words": {
+      "plain_mood": 1.0
+    },
+    "Plain text + audio": {
+      "plain": 1.0,
+      "audio": 0.05
+    },
+    "Deployed text + audio": {
+      "deployed": 1.0,
+      "audio": 0.05
+    }
+  },
+  "validation": {
+    "Plain text + audio": [
+      {
+        "audio_weight": 0.05,
+        "val_ndcg@20": 0.13118255138397217
+      },
+      {
+        "audio_weight": 0.03,
+        "val_ndcg@20": 0.129943385720253
+      },
+      {
+        "audio_weight": 0.1,
+        "val_ndcg@20": 0.12920118868350983
+      },
+      {
+        "audio_weight": 0.02,
+        "val_ndcg@20": 0.1284656673669815
+      },
+      {
+        "audio_weight": 0.01,
+        "val_ndcg@20": 0.12641406059265137
+      },
+      {
+        "audio_weight": 0.2,
+        "val_ndcg@20": 0.11727013438940048
+      },
+      {
+        "audio_weight": 0.4,
+        "val_ndcg@20": 0.09568903595209122
+      },
+      {
+        "audio_weight": 0.8,
+        "val_ndcg@20": 0.07241082936525345
+      },
+      {
+        "audio_weight": 1.6,
+        "val_ndcg@20": 0.05394351854920387
+      },
+      {
+        "audio_weight": 3.2,
+        "val_ndcg@20": 0.04170466214418411
+      }
+    ],
+    "Deployed text + audio": [
+      {
+        "audio_weight": 0.05,
+        "val_ndcg@20": 0.2066662460565567
+      },
+      {
+        "audio_weight": 0.03,
+        "val_ndcg@20": 0.20369796454906464
+      },
+      {
+        "audio_weight": 0.1,
+        "val_ndcg@20": 0.20317018032073975
+      },
+      {
+        "audio_weight": 0.02,
+        "val_ndcg@20": 0.20128999650478363
+      },
+      {
+        "audio_weight": 0.01,
+        "val_ndcg@20": 0.19672554731369019
+      },
+      {
+        "audio_weight": 0.2,
+        "val_ndcg@20": 0.1859014332294464
+      },
+      {
+        "audio_weight": 0.4,
+        "val_ndcg@20": 0.15676867961883545
+      },
+      {
+        "audio_weight": 0.8,
+        "val_ndcg@20": 0.12340763211250305
+      },
+      {
+        "audio_weight": 1.6,
+        "val_ndcg@20": 0.08844016492366791
+      },
+      {
+        "audio_weight": 3.2,
+        "val_ndcg@20": 0.06293043494224548
+      }
+    ]
+  },
+  "results": {
+    "Popularity": {
+      "precision@10": 0.011015579104423523,
+      "recall@10": 0.0009844143642112613,
+      "ndcg@10": 0.009678227826952934,
+      "hit_rate@10": 0.04200354963541031,
+      "precision@20": 0.01244724914431572,
+      "recall@20": 0.0021260560024529696,
+      "ndcg@20": 0.011209357529878616,
+      "hit_rate@20": 0.0754091888666153
+    },
+    "Text (deployed: title, artist, genre)": {
+      "precision@10": 0.20638534426689148,
+      "recall@10": 0.028815828263759613,
+      "ndcg@10": 0.23065955936908722,
+      "hit_rate@10": 0.6984421014785767,
+      "precision@20": 0.16780713200569153,
+      "recall@20": 0.0465419739484787,
+      "ndcg@20": 0.19550326466560364,
+      "hit_rate@20": 0.8222441077232361
+    },
+    "Text (plain: title, artist, album)": {
+      "precision@10": 0.13621771335601807,
+      "recall@10": 0.019571201875805855,
+      "ndcg@10": 0.16069325804710388,
+      "hit_rate@10": 0.48515084385871887,
+      "precision@20": 0.09814435988664627,
+      "recall@20": 0.028312625363469124,
+      "ndcg@20": 0.125735342502594,
+      "hit_rate@20": 0.5561033487319946
+    },
+    "Audio features only": {
+      "precision@10": 0.02726878598332405,
+      "recall@10": 0.0033979369327425957,
+      "ndcg@10": 0.028475480154156685,
+      "hit_rate@10": 0.1986590474843979,
+      "precision@20": 0.02523368038237095,
+      "recall@20": 0.006139887496829033,
+      "ndcg@20": 0.026660151779651642,
+      "hit_rate@20": 0.30230724811553955
+    },
+    "Plain text + mood words": {
+      "precision@10": 0.11608755588531494,
+      "recall@10": 0.016622351482510567,
+      "ndcg@10": 0.136662557721138,
+      "hit_rate@10": 0.4525734484195709,
+      "precision@20": 0.08446263521909714,
+      "recall@20": 0.024036554619669914,
+      "ndcg@20": 0.1075105220079422,
+      "hit_rate@20": 0.534095823764801
+    },
+    "Plain text + audio": {
+      "precision@10": 0.14488662779331207,
+      "recall@10": 0.02064702659845352,
+      "ndcg@10": 0.16992591321468353,
+      "hit_rate@10": 0.5173733234405518,
+      "precision@20": 0.1060619205236435,
+      "recall@20": 0.030183324590325356,
+      "ndcg@20": 0.1342478096485138,
+      "hit_rate@20": 0.6019325852394104
+    },
+    "Deployed text + audio": {
+      "precision@10": 0.22556103765964508,
+      "recall@10": 0.031084418296813965,
+      "ndcg@10": 0.2488485425710678,
+      "hit_rate@10": 0.738473653793335,
+      "precision@20": 0.18615064024925232,
+      "recall@20": 0.05085439234972,
+      "ndcg@20": 0.21346932649612427,
+      "hit_rate@20": 0.8537566661834717
+    }
+  },
+  "wilcoxon_ndcg@20": {
+    "plain + audio vs plain": 1.73031686227851e-309,
+    "plain + mood words vs plain": 1.815515125517248e-229,
+    "deployed + audio vs deployed": 0.0
+  },
+  "seconds": 78.03033990001131
+}
