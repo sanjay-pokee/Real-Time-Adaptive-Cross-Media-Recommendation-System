@@ -217,6 +217,18 @@ def entity_matrix(
     return item_by_entity, entity_by_item, per_item, len(vocab)
 
 
+def entity_key(entity: str) -> tuple[str, str | None]:
+    """``"WRITTEN_BY@person:x"`` -> ``("person:x", "WRITTEN_BY")``.
+
+    Without an explicit relation the entity's kind decides it (``TYPED_RELATIONS``),
+    as for the single-domain Amazon entities ``cat:``, ``store:`` and ``main:``.
+    """
+    if "@" in entity:
+        relation, key = entity.split("@", 1)
+        return key, relation
+    return entity, TYPED_RELATIONS.get(entity.split(":", 1)[0])
+
+
 def typed_entity_matrix(
     entities: list[set[str]],
     device: torch.device,
@@ -233,25 +245,32 @@ def typed_entity_matrix(
     """
     weights_by_relation = {name: spec[1] for name, spec in RELATIONS.items()}
     weights_by_relation.update(relation_weights or {})
-    counts: dict[str, int] = {}
-    for found in entities:
-        for entity in found:
-            counts[entity] = counts.get(entity, 0) + 1
     num_items = len(entities)
 
-    def weight(entity: str) -> float:
-        relation = TYPED_RELATIONS.get(entity.split(":", 1)[0])
-        return float(weights_by_relation.get(relation, 0.0)) if relation else 0.0
-
-    vocab = {e: i for i, e in enumerate(sorted(e for e, c in counts.items() if c >= 2 and weight(e) > 0))}
-    rows, cols, values = [], [], []
-    for item_idx, found in enumerate(entities):
+    # Per item: entity key -> the largest relation weight it is linked by. A
+    # person who both directs and acts in a film is one node with one edge.
+    edges: list[dict[str, float]] = []
+    counts: dict[str, int] = {}
+    for found in entities:
+        linked: dict[str, float] = {}
         for entity in found:
-            col = vocab.get(entity)
-            if col is not None:
+            key, relation = entity_key(entity)
+            weight = float(weights_by_relation.get(relation, 0.0)) if relation else 0.0
+            linked[key] = max(weight, linked.get(key, 0.0))
+        edges.append(linked)
+        for key in linked:
+            counts[key] = counts.get(key, 0) + 1
+
+    scored = {key for linked in edges for key, weight in linked.items() if weight > 0}
+    vocab = {e: i for i, e in enumerate(sorted(e for e in scored if counts[e] >= 2))}
+    rows, cols, values = [], [], []
+    for item_idx, linked in enumerate(edges):
+        for key, weight in linked.items():
+            col = vocab.get(key)
+            if col is not None and weight > 0:
                 rows.append(item_idx)
                 cols.append(col)
-                values.append(weight(entity) * float(np.log1p(num_items / counts[entity])))
+                values.append(weight * float(np.log1p(num_items / counts[key])))
     num_entities = max(1, len(vocab))
     index = torch.as_tensor([rows, cols], dtype=torch.long, device=device).reshape(2, -1)
     data = torch.as_tensor(values, dtype=torch.float32, device=device)
@@ -288,6 +307,9 @@ class Context:
     popularity: torch.Tensor  # N, log(1 + train count)
     kg_mode: str = "overlap"  # "typed": item_by_entity holds relation x IDF weights
     typed_norms: torch.Tensor | None = None  # N, row norms of the typed weights
+    # N bool: items that are never ranked (the source domain of a cross-domain
+    # run). They still count as history; only the candidate set shrinks.
+    exclude: torch.Tensor | None = None
 
     @property
     def num_items(self) -> int:
@@ -349,6 +371,10 @@ def batch_signals(
         kg = (overlap / ctx.entities_per_item.clamp(min=3.0)).clamp(max=1.0)
 
     pop = ctx.popularity.unsqueeze(0).expand(batch, -1)
+    # The kg score above needs ``seen`` as the history alone, so the excluded
+    # items join the mask only now.
+    if ctx.exclude is not None:
+        seen = seen | ctx.exclude.unsqueeze(0)
     return {"sem": sem, "ema": ema, "graph": graph, "kg": kg, "pop": pop}, seen
 
 
