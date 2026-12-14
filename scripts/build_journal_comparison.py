@@ -1,0 +1,308 @@
+"""Compare the journal-extension variants of the hybrid benchmark across domains.
+
+Reads every ``<domain>_ablation*.json`` report in a folder (the Kaggle run writes one per
+domain and variant), groups them by domain and by the variant's settings (LightGCN scoring,
+knowledge-graph mode, encoder) and writes a markdown report:
+
+* a headline table per domain: LightGCN alone, KG alone and the tuned four-signal hybrid,
+  with the change against the paper's setting (cosine LightGCN, overlap KG, MiniLM);
+* all 16 signal combinations side by side, one column per variant.
+
+Several seeds of one variant are reported as mean and standard deviation. The Wilcoxon
+tests in each report compare combinations within one run. Variants are separate runs; with
+``--per-user`` (a folder of ``<report stem>_peruser.npz`` files written by
+``evaluate_hybrid_ablation --per-user-out``) each variant is also paired, user by user, with
+the variant that differs from it in one setting, and a Wilcoxon signed-rank test is added.
+
+    python -m scripts.build_journal_comparison reports/benchmarks/journal --per-user datasets/amazon/kaggle_dec14/peruser
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean, stdev
+
+import numpy as np
+
+PAPER = ("cosine", "overlap", "all-MiniLM-L6-v2")
+DOMAIN_NAMES = {
+    "movies_and_tv": "Movies & TV",
+    "health_and_household": "Health & Household",
+    "industrial_and_scientific": "Industrial & Scientific",
+}
+REPORT_NAME = re.compile(r"^(?P<domain>.+?)_ablation(?P<tag>_.*)?\.(json|txt)$")
+
+
+def load_reports(folder: Path) -> dict[str, dict[tuple, list[dict]]]:
+    """{domain: {(graph, kg, encoder): [report per seed]}}, reports sorted by seed."""
+    grouped: dict[str, dict[tuple, list[dict]]] = defaultdict(lambda: defaultdict(list))
+    for path in sorted(folder.iterdir()):
+        match = REPORT_NAME.match(path.name)
+        if not match:
+            continue
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if "factorial" not in report:
+            continue
+        protocol = report["protocol"]
+        variant = (
+            protocol.get("graph_scoring", "cosine"),
+            protocol.get("kg_mode", "overlap"),
+            protocol["encoder"].split("/")[-1],
+        )
+        report["_seed"] = protocol.get("seed", report.get("lightgcn", {}).get("seed", 42))
+        report["_file"] = path.name
+        grouped[match["domain"]][variant].append(report)
+    for variants in grouped.values():
+        for runs in variants.values():
+            runs.sort(key=lambda r: r["_seed"])
+    return grouped
+
+
+def variant_label(variant: tuple) -> str:
+    graph, kg, encoder = variant
+    text = f"{graph} LightGCN, {kg} KG"
+    if encoder != PAPER[2]:
+        text += f", {encoder}"
+    return text + (" (paper)" if variant == PAPER else "")
+
+
+def ordered(variants) -> list[tuple]:
+    """Paper first, then the dot-product variants, overlap before typed."""
+    return sorted(variants, key=lambda v: (v != PAPER, v[0] != "cosine", v[2] != PAPER[2], v[2], v[1] != "overlap"))
+
+
+def values(runs: list[dict], combination: str, metric: str) -> list[float]:
+    return [r["factorial"]["results"][combination][metric] for r in runs]
+
+
+def cell(vals: list[float]) -> str:
+    if len(vals) == 1:
+        return f"{vals[0]:.4f}"
+    return f"{mean(vals):.4f} ± {stdev(vals):.4f}"
+
+
+def change(vals: list[float], reference: list[float]) -> str:
+    if not reference or mean(reference) == 0:
+        return "--"
+    return f"{(mean(vals) / mean(reference) - 1) * 100:+.0f}%"
+
+
+def best_combination(runs: list[dict]) -> str:
+    """The combination with the highest test NDCG@20 (first seed), for reading only."""
+    results = runs[0]["factorial"]["results"]
+    label = max(results, key=lambda c: results[c]["ndcg@20"])
+    return f"{label} ({results[label]['ndcg@20']:.4f})"
+
+
+def headline(domain: str, variants: dict[tuple, list[dict]]) -> list[str]:
+    paper = variants.get(PAPER)
+    lines = [
+        f"### {DOMAIN_NAMES.get(domain, domain)}",
+        "",
+        "| Setting | seeds | LightGCN alone | change | KG alone | change | Hybrid S+E+G+K | change | Recall@20 | "
+        "tuned weights | best combination (test) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for variant in ordered(variants):
+        runs = variants[variant]
+        cols = []
+        for combination in ("G", "K", "S+E+G+K"):
+            vals = values(runs, combination, "ndcg@20")
+            ref = values(paper, combination, "ndcg@20") if paper else []
+            cols += [cell(vals), "--" if variant == PAPER else change(vals, ref)]
+        weights = ", ".join(f"{k}={v:g}" for k, v in runs[0]["factorial"]["weights"]["S+E+G+K"].items())
+        lines.append(
+            f"| {variant_label(variant)} | {len(runs)} | " + " | ".join(cols)
+            + f" | {cell(values(runs, 'S+E+G+K', 'recall@20'))} | {weights} | {best_combination(runs)} |"
+        )
+    return lines + [""]
+
+
+def factorial_table(domain: str, variants: dict[tuple, list[dict]]) -> list[str]:
+    order = ordered(variants)
+    labels = next(iter(variants.values()))[0]["factorial"]["order"]
+    lines = [
+        f"#### {DOMAIN_NAMES.get(domain, domain)}: all 16 combinations, NDCG@20",
+        "",
+        "| Combination | " + " | ".join(variant_label(v) for v in order) + " |",
+        "|---" * (len(order) + 1) + "|",
+    ]
+    for label in labels:
+        row = [cell(values(variants[v], label, "ndcg@20")) for v in order]
+        lines.append(f"| {label.replace('none', 'none (popularity)')} | " + " | ".join(row) + " |")
+    return lines + [""]
+
+
+SETTING_SIGNAL = {"graph": ("LightGCN scoring", "G"), "kg": ("knowledge graph", "K"), "encoder": ("encoder", "S")}
+
+
+def reference_of(variant: tuple, available) -> tuple[str, tuple] | None:
+    """The variant one setting away from ``variant``, back towards the paper: encoder first,
+    then the knowledge graph, then LightGCN scoring (the order the extensions are stacked)."""
+    graph, kg, encoder = variant
+    for setting, candidate in (
+        ("encoder", (graph, kg, PAPER[2])),
+        ("kg", (graph, PAPER[1], encoder)),
+        ("graph", (PAPER[0], kg, encoder)),
+    ):
+        if candidate != variant and candidate in available:
+            return setting, candidate
+    return None
+
+
+def load_per_user(folder: Path, report: dict) -> dict[str, np.ndarray] | None:
+    path = folder / f"{Path(report['_file']).stem}_peruser.npz"
+    if not path.exists():
+        return None
+    with np.load(path, allow_pickle=False) as stored:
+        return {key: stored[key] for key in stored.files}
+
+
+def paired(a: dict, b: dict, label: str) -> dict:
+    """Wilcoxon signed-rank on per-user NDCG@20 of one combination, users matched by id."""
+    from scipy.stats import wilcoxon
+
+    key = f"ndcg20_{label}"
+    common, ia, ib = np.intersect1d(a["users"], b["users"], return_indices=True)
+    x, y = a[key][ia].astype(np.float64), b[key][ib].astype(np.float64)
+    diff = x - y
+    p = 1.0 if not np.any(diff) else float(wilcoxon(x, y).pvalue)
+    return {
+        "users": len(common), "new": float(x.mean()), "ref": float(y.mean()), "p": p,
+        "better": int((diff > 0).sum()), "worse": int((diff < 0).sum()),
+    }
+
+
+def per_user_mismatch(runs: list[dict], scores: dict, label: str = "S+E+G+K") -> float:
+    """Gap between a per-user file's mean and its report's NDCG@20 (both must be one run)."""
+    return abs(float(scores[f"ndcg20_{label}"].mean()) - runs[0]["factorial"]["results"][label]["ndcg@20"])
+
+
+def paired_table(grouped: dict[str, dict[tuple, list[dict]]], folder: Path) -> tuple[list[str], list[str]]:
+    lines = [
+        "| Domain | Change | Reference | Combination | Reference NDCG@20 | New NDCG@20 | change | "
+        "users better / worse | Wilcoxon p |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    warnings = []
+    for domain in [d for d in DOMAIN_NAMES if d in grouped] + sorted(d for d in grouped if d not in DOMAIN_NAMES):
+        variants = grouped[domain]
+        for variant in ordered(variants):
+            found = reference_of(variant, variants)
+            if not found:
+                continue
+            setting, reference = found
+            new, ref = load_per_user(folder, variants[variant][0]), load_per_user(folder, variants[reference][0])
+            if new is None or ref is None:
+                warnings.append(f"- {DOMAIN_NAMES.get(domain, domain)}, {variant_label(variant)}: no per-user file, not tested.")
+                continue
+            for runs, scores in ((variants[variant], new), (variants[reference], ref)):
+                gap = per_user_mismatch(runs, scores)
+                if gap > 1e-4:
+                    warnings.append(f"- {runs[0]['_file']}: per-user mean differs from the report by {gap:.1e}.")
+            name, single = SETTING_SIGNAL[setting]
+            for label in (single, "S+E+G+K"):
+                t = paired(new, ref, label)
+                lines.append(
+                    f"| {DOMAIN_NAMES.get(domain, domain)} | {name}: {variant_label(variant)} | {variant_label(reference)} | "
+                    f"{label} | {t['ref']:.4f} | {t['new']:.4f} | {change([t['new']], [t['ref']])} | "
+                    f"{t['better']:,} / {t['worse']:,} | {t['p']:.1e} |"
+                )
+    return lines, warnings
+
+
+def consistency_notes(grouped: dict[str, dict[tuple, list[dict]]], published: Path | None = None) -> list[str]:
+    """Combinations without G and K must not move between LightGCN/KG variants of one encoder,
+    and the paper's setting must reproduce the published report (``published/<domain>_ablation.json``)."""
+    notes = []
+    for domain, variants in grouped.items():
+        source = published / f"{domain}_ablation.json" if published else None
+        if PAPER in variants and source and source.exists():
+            old = json.loads(source.read_text(encoding="utf-8"))["factorial"]["results"]
+            new = variants[PAPER][0]["factorial"]["results"]
+            gap = max(abs(new[c]["ndcg@20"] - old[c]["ndcg@20"]) for c in old if c in new)
+            notes.append(
+                f"- {DOMAIN_NAMES.get(domain, domain)}: the paper's setting matches the published "
+                f"`{source.as_posix()}` to {gap:.1e} NDCG@20 over all 16 combinations."
+            )
+        for encoder in {v[2] for v in variants}:
+            same = [variants[v][0] for v in variants if v[2] == encoder]
+            if len(same) < 2:
+                continue
+            spread = max(
+                max(r["factorial"]["results"][c]["ndcg@20"] for r in same)
+                - min(r["factorial"]["results"][c]["ndcg@20"] for r in same)
+                for c in ("none", "S", "E", "S+E")
+            )
+            graphs = {r["graph"]["users"] for r in same}, {r["graph"]["items"] for r in same}
+            notes.append(
+                f"- {DOMAIN_NAMES.get(domain, domain)} ({encoder}): {len(same)} runs on one graph "
+                f"({'same' if all(len(g) == 1 for g in graphs) else 'DIFFERENT'} users/items); "
+                f"combinations without G or K differ by at most {spread:.1e}."
+            )
+    return notes
+
+
+def build(folder: Path, published: Path | None = None, per_user: Path | None = None) -> str:
+    grouped = load_reports(folder)
+    if not grouped:
+        raise SystemExit(f"no *_ablation*.json reports in {folder}")
+    domains = [d for d in DOMAIN_NAMES if d in grouped] + sorted(d for d in grouped if d not in DOMAIN_NAMES)
+    lines = [
+        "# Journal extension: LightGCN scoring and knowledge-graph variants",
+        "",
+        "NDCG@20 on the paper's chronological split (last 2 positives test, previous 1 validation), every "
+        "combination's weights tuned on validation users. *change* is relative to the paper's setting "
+        "(cosine LightGCN, overlap KG, MiniLM). Variants are separate runs on the same graph, split and "
+        "LightGCN training. Each report's own Wilcoxon tests compare combinations within its run; the "
+        "paired tests below compare variants user by user.",
+        "",
+        "## Headline",
+        "",
+    ]
+    for domain in domains:
+        lines += headline(domain, grouped[domain])
+    warnings: list[str] = []
+    if per_user:
+        table, warnings = paired_table(grouped, per_user)
+        lines += [
+            "## Paired tests across variants",
+            "",
+            "Each variant against the one that differs from it in a single setting, on the same test users: "
+            "the changed signal alone and the tuned four-signal hybrid. Wilcoxon signed-rank on per-user "
+            "NDCG@20; *users better / worse* counts users whose NDCG@20 rose or fell (the rest are tied, "
+            "mostly at zero).",
+            "",
+        ] + table + [""]
+    lines += ["## All 16 combinations", ""]
+    for domain in domains:
+        lines += factorial_table(domain, grouped[domain])
+    lines += ["## Consistency checks", ""] + consistency_notes(grouped, published) + warnings + [""]
+    lines += ["## Source reports", ""] + [
+        f"- {DOMAIN_NAMES.get(d, d)}, {variant_label(v)}: "
+        + ", ".join(f"`{r['_file']}` (seed {r['_seed']})" for r in grouped[d][v])
+        for d in domains for v in ordered(grouped[d])
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("folder", type=Path, nargs="?", default=Path("reports/benchmarks/journal"))
+    parser.add_argument("--out", type=Path, default=None, help="default: <folder>/variant_comparison.md")
+    parser.add_argument("--published", type=Path, default=Path("reports/benchmarks"),
+                        help="folder with the paper's <domain>_ablation.json, to check the reproduction")
+    parser.add_argument("--per-user", type=Path, default=None,
+                        help="folder of <report stem>_peruser.npz files, for paired tests across variants")
+    args = parser.parse_args()
+    out = args.out or args.folder / "variant_comparison.md"
+    out.write_text(build(args.folder, args.published, args.per_user), encoding="utf-8")
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()

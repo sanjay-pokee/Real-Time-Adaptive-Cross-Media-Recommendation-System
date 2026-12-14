@@ -46,7 +46,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import time
 from pathlib import Path
 
@@ -87,25 +86,11 @@ from models.graph.evaluate_hybrid_ablation import (
     tune_subsets,
     typed_entity_matrix,
 )
+from models.graph.kg_entities import ROLE_RELATIONS, genre_labels, store_credits  # noqa: F401 (re-exported)
 from models.graph.lightgcn import LightGCNConfig
 
 SETTINGS = ("target", "both")
 DOMAIN_COLUMN = "domain"
-
-# Credited roles in the Amazon ``store`` field that become person entities, and
-# the relation of the deployed typed graph (backend.kg_graph) each one maps to.
-# Editors, narrators, illustrators and the like are left out.
-ROLE_RELATIONS = {
-    "author": "WRITTEN_BY",
-    "writer": "WRITTEN_BY",
-    "screenwriter": "WRITTEN_BY",
-    "director": "DIRECTED_BY",
-    "actor": "STARS",
-}
-_STORE_TAIL = re.compile(r"\s+(?:Format|Rated)\s*:.*$", re.S)
-_MORE = re.compile(r"&\s*\d+\s*more", re.I)
-_CREDIT = re.compile(r"([^()]+?)\s*\(([A-Za-z ]+)\)")
-_SPACES = re.compile(r"\s+")
 
 
 # ---------------------------------------------------------------------------
@@ -232,50 +217,6 @@ def split_cross_domain(
 # ---------------------------------------------------------------------------
 # Item side: entities that can link items of two domains
 # ---------------------------------------------------------------------------
-
-def _person_name(raw: str) -> str:
-    name = _SPACES.sub(" ", raw.strip(" ,;&")).strip()
-    if name.count(",") == 1:  # "Bill, Kristina" -> "Kristina Bill"
-        last, first = (part.strip() for part in name.split(","))
-        name = f"{first} {last}".strip()
-    return name.lower()
-
-
-def store_credits(store: str) -> list[tuple[str, str]]:
-    """``(name, relation)`` pairs from an Amazon ``store`` string.
-
-    Movies: ``"Clint Eastwood (Actor), Buddy Van Horn (Director) ... Format: DVD"``;
-    books: ``"Peter Ackroyd (Author)   Format: Kindle Edition"``. Roles outside
-    ``ROLE_RELATIONS`` and names without a role are skipped.
-    """
-    text = _MORE.sub(" ", _STORE_TAIL.sub("", str(store or "")))
-    credits = []
-    for match in _CREDIT.finditer(text):
-        relation = ROLE_RELATIONS.get(match.group(2).strip().lower())
-        name = _person_name(match.group(1))
-        if relation and len(name) >= 3 and (name, relation) not in credits:
-            credits.append((name, relation))
-    return credits
-
-
-def genre_labels(categories: str) -> set[str]:
-    """Category labels, with "A & B" also split into A and B.
-
-    "Science Fiction & Fantasy" (books) then shares "science fiction" with the
-    film genre "Science Fiction".
-    """
-    labels: set[str] = set()
-    for piece in str(categories or "").split(", "):
-        piece = _SPACES.sub(" ", piece).strip().lower()
-        if piece.startswith("and "):
-            piece = piece[4:]
-        if len(piece) < 3:
-            continue
-        labels.add(piece)
-        if " & " in piece:
-            labels.update(part.strip() for part in piece.split(" & ") if len(part.strip()) >= 3)
-    return labels
-
 
 def cross_item_entities(meta: pd.DataFrame, domains: list[str]) -> list[set[str]]:
     """Typed entities per item: ``IN_GENRE@cat:...`` and ``<relation>@person:...``.

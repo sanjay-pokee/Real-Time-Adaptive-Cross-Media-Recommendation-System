@@ -508,6 +508,27 @@ def evaluate_configs(
     }
 
 
+PER_USER_METRICS = ("ndcg@20", "recall@20")
+
+
+def per_user_key(metric: str, label: str) -> str:
+    """npz key for one combination's per-user metric, e.g. ``ndcg20_S+E+G+K`` (safe as a file name)."""
+    return f"{metric.replace('@', '')}_{label}"
+
+
+def save_per_user(path: Path, users: list[str], per_user: dict[str, dict[str, np.ndarray]]) -> None:
+    """Every factorial combination's per-user NDCG@20 and Recall@20, in ``users`` order, so
+    separate runs (dot vs cosine, typed vs overlap KG, encoders) can be paired user by user."""
+    arrays = {"users": np.array(users)}
+    for name, metrics in per_user.items():
+        if name.startswith(COMBINATION_PREFIX):
+            for metric in PER_USER_METRICS:
+                arrays[per_user_key(metric, name[len(COMBINATION_PREFIX):])] = metrics[metric].astype(np.float32)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, **arrays)
+    print(f"per-user scores -> {path}", flush=True)
+
+
 def paired_tests(per_user: dict[str, dict[str, np.ndarray]], reference: str, metric: str) -> dict[str, float]:
     from scipy.stats import wilcoxon
 
@@ -696,6 +717,8 @@ def run(args: argparse.Namespace) -> dict:
     timings["test_eval_s"] = time.perf_counter() - stage
     timings["rerank_ms_per_user"] = 1000.0 * timings["test_eval_s"] / max(1, len(test_users) * len(configs))
     timings["total_s"] = time.perf_counter() - clock
+    if args.per_user_out:
+        save_per_user(args.per_user_out, test_users, per_user)
 
     all_results = {
         name: {metric: float(values.mean()) for metric, values in metrics.items()}
@@ -799,6 +822,9 @@ def main() -> None:
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--graph-cache", type=Path, default=None,
                         help="Save/reuse the LightGCN embeddings (.npz) across reruns.")
+    parser.add_argument("--per-user-out", type=Path, default=None,
+                        help="Save every combination's per-user NDCG@20/Recall@20 (.npz) for paired "
+                             "tests across runs (scripts.build_journal_comparison --per-user).")
     parser.add_argument("--encoder", default="sentence-transformers/all-MiniLM-L6-v2",
                         help="e.g. BAAI/bge-small-en-v1.5 or hyp1231/blair-roberta-base")
     parser.add_argument("--encoder-pooling", choices=("auto", "native", "cls", "mean"), default="auto",
