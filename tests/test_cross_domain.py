@@ -112,3 +112,136 @@ def test_split_drops_source_events_after_the_first_held_out_target_event():
 @pytest.mark.parametrize("store", ["", "Format: DVD", "&  0  more"])
 def test_store_credits_never_invents_people(store):
     assert store_credits(store) == []
+
+
+# ---------------------------------------------------------------------------
+# Gated setting
+# ---------------------------------------------------------------------------
+
+def _context(item_text, user_graph, item_graph, entities, exclude=None):
+    import torch
+
+    from models.graph.evaluate_hybrid_ablation import Context
+
+    cpu = torch.device("cpu")
+    by_entity, by_item, norms, _ = typed_entity_matrix(entities, cpu)
+    n = item_text.shape[0]
+    return Context(
+        device=cpu, item_text=item_text, has_text=torch.ones(n, dtype=torch.bool),
+        user_graph=user_graph, item_graph=item_graph, item_by_entity=by_entity, entity_by_item=by_item,
+        entities_per_item=torch.zeros(n), popularity=torch.zeros(n), kg_mode="typed", typed_norms=norms,
+        exclude=exclude,
+    )
+
+
+def _gated_fixture():
+    """Three books and two films; the joint space orders them m0, b0, b1, m1, b2."""
+    import numpy as np
+    import torch
+
+    from models.graph.evaluate_cross_domain import GatedContext
+
+    gen = torch.Generator().manual_seed(0)
+    joint_order = ["m0", "b0", "b1", "m1", "b2"]
+    books = ["b0", "b1", "b2"]
+    columns = np.array([joint_order.index(b) for b in books])
+    text = torch.nn.functional.normalize(torch.randn(5, 8, generator=gen), dim=1)
+    entities = {"b0": {"WRITTEN_BY@person:a", "IN_GENRE@cat:x"}, "b1": {"WRITTEN_BY@person:a"},
+                "b2": {"IN_GENRE@cat:x"}, "m0": {"DIRECTED_BY@person:a"}, "m1": {"IN_GENRE@cat:x"}}
+    target = _context(text[columns], torch.randn(2, 4, generator=gen), torch.randn(3, 4, generator=gen),
+                      [entities[b] for b in books])
+    joint = _context(text, torch.randn(2, 4, generator=gen), torch.randn(5, 4, generator=gen),
+                     [entities[i] for i in joint_order],
+                     exclude=torch.tensor([i.startswith("m") for i in joint_order]))
+    item_of = np.full(5, -1)
+    item_of[columns] = np.arange(3)
+    ctx = GatedContext(target=target, joint=joint, target_columns=torch.as_tensor(columns),
+                       target_item_of=item_of, target_row_of=np.array([1, 0]), weights={})
+    # Joint user row 0 is target row 1: b0, then the film m0, then b1.
+    return ctx, columns, [np.array([1, 0, 2])], [np.array([0, 1])]
+
+
+def test_gated_at_zero_is_the_target_setting_and_at_one_the_both_setting():
+    import torch
+
+    from models.graph.evaluate_cross_domain import GATED_SIGNALS, gated_signals
+    from models.graph.evaluate_hybrid_ablation import batch_signals
+
+    ctx, columns, joint_history, target_history = _gated_fixture()
+    target, _ = batch_signals([1], target_history, ctx.target)
+    joint, joint_seen = batch_signals([0], joint_history, ctx.joint)
+
+    ctx.weights = {name: 0.0 for name in GATED_SIGNALS}
+    signals, seen = gated_signals([0], joint_history, ctx)
+    assert torch.equal(seen, joint_seen)
+    for name in ("sem", *GATED_SIGNALS):
+        assert torch.equal(signals[name][:, columns], target[name]), name
+
+    ctx.weights = {name: 1.0 for name in GATED_SIGNALS}
+    signals, _ = gated_signals([0], joint_history, ctx)
+    for name in GATED_SIGNALS:
+        assert torch.equal(signals[name], joint[name]), name
+    # The semantic query stays the latest book, never the film.
+    assert torch.equal(signals["sem"][:, columns], target["sem"])
+
+    ctx.weights = {"ema": 0.5, "graph": 0.25, "kg": 0.1}
+    signals, _ = gated_signals([0], joint_history, ctx)
+    expected = 0.75 * target["graph"] + 0.25 * joint["graph"][:, columns]
+    assert torch.allclose(signals["graph"][:, columns], expected)
+
+
+def test_source_weight_ties_go_to_ignoring_the_source(monkeypatch):
+    import numpy as np
+    import torch
+
+    import models.graph.evaluate_cross_domain as cross
+
+    ctx, _, joint_history, _ = _gated_fixture()
+    # Every weight scores alike: the source history must then be ignored.
+    monkeypatch.setattr(cross, "per_user_metrics", lambda scores, mask: {"ndcg@20": torch.ones(scores.shape[0])})
+    chosen, board = cross.choose_source_weights(["u"], {"u": 0}, {"u": joint_history[0]}, {"u": np.array([4])},
+                                                ctx, 8)
+    assert chosen == {name: 0.0 for name in cross.GATED_SIGNALS}
+    assert set(board["kg"]) == {str(w) for w in cross.SOURCE_WEIGHTS}
+
+
+def test_history_buckets_group_users_by_target_items():
+    import numpy as np
+
+    from models.graph.evaluate_cross_domain import history_buckets
+
+    sizes = np.array([3, 3, 4, 5, 8, 25])
+    target = np.array([0.1, 0.2, 0.0, 0.0, 0.3, 0.5])
+    rows = history_buckets(sizes, {"target": target, "gated": target + 0.1}, upper_bounds=(3, 5, 9, 19, None))
+    assert [(r["history"], r["users"]) for r in rows] == [("up to 3", 2), ("4-5", 2), ("6-9", 1), ("20+", 1)]
+    assert rows[0]["ndcg@20"]["target"] == pytest.approx(0.15)
+    assert rows[0]["ndcg@20"]["gated"] == pytest.approx(0.25)
+    assert 0.0 < rows[1]["p_gated"] <= 1.0
+
+
+def test_markdown_reads_two_and_three_setting_reports():
+    from models.graph.evaluate_cross_domain import markdown
+
+    def report(settings):
+        cell = {"ndcg@20": 0.05, "recall@20": 0.1}
+        out = {
+            "data": {"shared_users": 10, "target_train": 20, "target_val": 10, "target_test": 20,
+                     "source_history": 30, "knowledge_graph_bridges": {}},
+            "protocol": {"source_history": "before", "graph_scoring": "dot", "kg_mode": "typed", "encoder": "m"},
+            "domains": {"source": "Movies", "target": "Books"},
+            "settings": {s: {} for s in settings},
+            "results": {"S+E+G+K": {s: cell for s in settings}},
+        }
+        for s in settings[1:]:
+            out[f"wilcoxon_{s}_vs_target_ndcg@20"] = {"S+E+G+K": 0.5}
+        return out
+
+    old = markdown(report(["target", "both"]))
+    assert "| S+E+G+K | 0.0500 | 0.0500 | +0.0% | 5.0e-01 | 0.1000 | 0.1000 |" in old
+    new = report(["target", "both", "gated"])
+    new["settings"]["gated"]["source_weights"] = {"ema": 0.1, "graph": 0.0, "kg": 0.25}
+    new["by_target_history"] = [{"history": "up to 3", "users": 5, "ndcg@20": {"target": 0.04, "both": 0.04,
+                                 "gated": 0.05}, "p_both": 1.0, "p_gated": 0.01}]
+    text = markdown(new)
+    assert "EMA 0.1, LightGCN 0, KG 0.25" in text
+    assert "| up to 3 | 5 | 0.0400 | 0.0400 | +0.0% | 1.0e+00 | 0.0500 | +25.0% | 1.0e-02 |" in text

@@ -26,7 +26,9 @@ replaced by their closest offline counterparts:
          deployed typed graph's user-path score instead (backend.kg_graph):
          each item-entity edge weighs relation weight x IDF, log(1 + N/deg),
          and the score is the cosine between the candidate's weighted entity
-         row and the sum of the user's history rows
+         row and the sum of the user's history rows. --kg-entities people
+         adds a node per credited actor, director or writer to those entities
+         (models.graph.kg_entities), so films also meet through shared people
   pop    log(1 + training count); reported as the reference baseline only
 
 The declared-profile score has no Amazon counterpart and is not evaluated here.
@@ -58,6 +60,7 @@ import torch
 import torch.nn.functional as F
 
 from models.graph.evaluate_lightgcn import _normalize_rows, train_for_evaluation
+from models.graph.kg_entities import with_people
 from models.graph.lightgcn import LightGCNConfig
 from backend.kg_graph import RELATIONS
 
@@ -81,6 +84,9 @@ MAX_ENTITY_SHARE = 0.5  # an entity on more than half the items carries no signa
 KS = (10, 20)
 GRAPH_SCORINGS = ("cosine", "dot")
 KG_MODES = ("overlap", "typed")
+# fields: category labels, the whole store string and main category, as in the paper;
+# people: the same plus a node per credited actor, director or writer (models.graph.kg_entities).
+KG_ENTITIES = ("fields", "people")
 # Amazon entity kind -> relation of the deployed typed graph (backend.kg_graph).
 # Main category is structure there (IN_DOMAIN, weight 0), so it is not scored.
 TYPED_RELATIONS = {"cat": "IN_GENRE", "store": "MADE_BY", "main": "IN_DOMAIN"}
@@ -452,11 +458,13 @@ def tune_subsets(
     ctx: Context,
     batch_size: int,
     select_by: str = "ndcg@20",
+    signal_fn=batch_signals,
 ) -> tuple[dict[str, dict[str, float]], dict[str, list[dict]]]:
     """Validation-selected weights for every combination, in one pass over the users.
 
     All combinations share the signal matrices of a batch, so tuning the 15 of them
-    costs less than the single four-signal grid search.
+    costs less than the single four-signal grid search. ``signal_fn`` builds those
+    matrices (``batch_signals`` unless a benchmark scores its signals differently).
     """
     combos: list[tuple[str, dict[str, float]]] = []
     for subset in signal_subsets():
@@ -465,7 +473,7 @@ def tune_subsets(
             combos.append((subset_label(subset), {first: 1.0, **dict(zip(rest, ratios))}))
     totals = np.zeros((len(combos), 2))
     for batch in _batches(users, batch_size):
-        signals, seen = batch_signals([user_rows[u] for u in batch], [histories[u] for u in batch], ctx)
+        signals, seen = signal_fn([user_rows[u] for u in batch], [histories[u] for u in batch], ctx)
         mask = _relevant_mask(batch, relevant, ctx.num_items, ctx.device)
         for idx, (_, weights) in enumerate(combos):
             metrics = per_user_metrics(combine(signals, weights, seen), mask)
@@ -494,10 +502,11 @@ def evaluate_configs(
     relevant: dict[str, np.ndarray],
     ctx: Context,
     batch_size: int,
+    signal_fn=batch_signals,
 ) -> dict[str, dict[str, np.ndarray]]:
     collected: dict[str, dict[str, list[np.ndarray]]] = {name: {} for name in configs}
     for batch in _batches(users, batch_size):
-        signals, seen = batch_signals([user_rows[u] for u in batch], [histories[u] for u in batch], ctx)
+        signals, seen = signal_fn([user_rows[u] for u in batch], [histories[u] for u in batch], ctx)
         mask = _relevant_mask(batch, relevant, ctx.num_items, ctx.device)
         for name, weights in configs.items():
             for metric, values in per_user_metrics(combine(signals, weights, seen), mask).items():
@@ -649,11 +658,17 @@ def run(args: argparse.Namespace) -> dict:
     item_text = embed_items(texts, args.encoder, device, args.encoder_pooling)
     timings["embed_items_s"] = time.perf_counter() - stage
     typed_norms = None
+    entities = item_entities(meta)
+    if args.kg_entities == "people":
+        entities = with_people(entities, meta["store"])
     if args.kg_mode == "typed":
-        item_by_entity, entity_by_item, typed_norms, num_entities = typed_entity_matrix(item_entities(meta), device)
+        item_by_entity, entity_by_item, typed_norms, num_entities = typed_entity_matrix(entities, device)
         per_item = torch.zeros(len(item_ids), device=device)  # unused by the typed score
     else:
-        item_by_entity, entity_by_item, per_item, num_entities = entity_matrix(item_entities(meta), device)
+        if args.kg_entities == "people":  # one node per person, whatever the role
+            entities = [{entity_key(e)[0] for e in found} for found in entities]
+        item_by_entity, entity_by_item, per_item, num_entities = entity_matrix(entities, device)
+    print(f"KG: {args.kg_mode}, {args.kg_entities} entities, {num_entities:,} entity nodes kept", flush=True)
 
     counts = train["entity_id"].astype(str).map(item_to_idx).dropna().astype(int).value_counts()
     popularity = np.zeros(len(item_ids), dtype=np.float32)
@@ -759,6 +774,7 @@ def run(args: argparse.Namespace) -> dict:
             "item_vector_dim": int(item_text.shape[1]),
             "graph_scoring": args.graph_scoring, "graph_dot_scale": graph_scale,
             "kg_mode": args.kg_mode,
+            "kg_entities": args.kg_entities,
             "seed": args.seed,
         },
         "lightgcn": config.__dict__,
@@ -786,7 +802,8 @@ def markdown_table(report: dict) -> str:
     pvalues = report["wilcoxon_vs_tuned_ndcg@20"]
     lines = [
         f"### {report['dataset']}  (graph scoring: {report['protocol'].get('graph_scoring', 'cosine')}, "
-        f"KG: {report['protocol'].get('kg_mode', 'overlap')}, "
+        f"KG: {report['protocol'].get('kg_mode', 'overlap')} "
+        f"({report['protocol'].get('kg_entities', 'fields')} entities), "
         f"encoder: {report['protocol'].get('encoder')}, tuned weights: {report['tuned_weights']})",
         "",
         "| Method | " + " | ".join(c.replace("_", " ").upper().replace("@", "@") for c in columns) + " | p (NDCG@20) |",
@@ -831,6 +848,8 @@ def main() -> None:
                         help="auto: CLS for BLaIR, the model's own setup otherwise")
     parser.add_argument("--kg-mode", choices=KG_MODES, default="overlap",
                         help="overlap as in the ICMLDE paper; typed = relation x IDF weighted paths")
+    parser.add_argument("--kg-entities", choices=KG_ENTITIES, default="fields",
+                        help="fields as in the ICMLDE paper; people = those plus each credited actor, director, writer")
     parser.add_argument("--graph-scoring", choices=GRAPH_SCORINGS, default="cosine",
                         help="cosine as in the ICMLDE paper; dot = raw BPR score, scaled by one constant")
     parser.add_argument("--test-per-user", type=int, default=2)

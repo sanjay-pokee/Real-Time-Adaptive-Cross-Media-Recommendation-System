@@ -4,23 +4,21 @@ The overlap and typed graphs of the ICMLDE benchmark take three fields as they a
 each category label, the whole ``store`` string and the main category. For films the
 store string is the credit line ("Tom Hanks (Actor), Robert Zemeckis (Director) ...
 Format: DVD"), so two films only meet there when their whole credit line is the same
-(usually two editions of one film). Parsing it gives the graph the people:
+(usually two editions of one film). ``with_people`` keeps those entities and adds one
+``<relation>@person:<name>`` node per credited actor, director or writer
+(``ROLE_RELATIONS``; relation names as in ``backend.kg_graph``), so two films also meet
+through a shared actor or director. Placeholder credits ("Various", "N/A") name nobody
+and are dropped. An item whose store field credits no one (a brand, as on every Health
+& Household item) keeps exactly its entities.
 
-* ``<relation>@person:<name>`` for each credited actor, director or writer
-  (``ROLE_RELATIONS``; relation names as in ``backend.kg_graph``);
-* ``IN_GENRE@cat:<label>`` for each category label, "A & B" also split into A and B;
-* ``MADE_BY@store:<brand>`` when the store field names a brand rather than people.
-
-Placeholder credits ("Various", "N/A") are dropped, as is any label on more than
-``max_share`` of the items (a domain name such as "Movies & TV" ranks nothing).
+The cross-domain benchmark uses the same credit parser, and ``genre_labels`` to link
+genres across domains.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-
-import pandas as pd
 
 # Credited roles in the Amazon ``store`` field that become person entities, and the
 # relation of the deployed typed graph (backend.kg_graph) each one maps to.
@@ -40,7 +38,6 @@ PLACEHOLDER_NAMES = frozenset({
 _STORE_TAIL = re.compile(r"(?:^|\s+)(?:Format|Rated)\s*:.*$", re.S)
 _MORE = re.compile(r"&\s*\d+\s*more", re.I)
 _CREDIT = re.compile(r"([^()]+?)\s*\(([A-Za-z ]+)\)")
-_ROLE_MARK = re.compile(r"\(\s*[A-Za-z ]+\)")
 _SPACES = re.compile(r"\s+")
 
 
@@ -69,14 +66,6 @@ def store_credits(store: str) -> list[tuple[str, str]]:
     return credits
 
 
-def store_brand(store: str) -> str:
-    """The store field as a brand ("Nature Made"), or '' when it is a credit line."""
-    text = _SPACES.sub(" ", _MORE.sub(" ", _STORE_TAIL.sub("", str(store or "")))).strip().lower()
-    if not text or _ROLE_MARK.search(text) or text in PLACEHOLDER_NAMES:
-        return ""
-    return text
-
-
 def genre_labels(categories: str) -> set[str]:
     """Category labels, with "A & B" also split into A and B.
 
@@ -96,31 +85,13 @@ def genre_labels(categories: str) -> set[str]:
     return labels
 
 
-def frequent_labels(labels: Iterable[set[str]], max_share: float) -> set[str]:
-    """Labels on more than ``max_share`` of the items: they mark the domain, not a taste."""
-    labels = list(labels)
-    counts: dict[str, int] = {}
-    for found in labels:
-        for label in found:
-            counts[label] = counts.get(label, 0) + 1
-    return {label for label, c in counts.items() if c > max_share * len(labels)}
+def with_people(entities: list[set[str]], stores: Iterable[str]) -> list[set[str]]:
+    """Each item's entities plus one ``<relation>@person:<name>`` node per credited person.
 
-
-def linked_item_entities(meta: pd.DataFrame, max_share: float = 0.5) -> list[set[str]]:
-    """Typed entities per item of one domain: genres, credited people and the brand.
-
-    For ``--kg-entities linked`` of the hybrid benchmark; ``cross_item_entities`` of the
-    cross-domain benchmark is the same parse without brands, per domain.
+    Nothing else changes, so on a domain whose store fields credit no one the graph is
+    the one ``entities`` already gives, and any difference elsewhere comes from people.
     """
-    labels = [genre_labels(c) for c in meta["categories"]]
-    stop = frequent_labels(labels, max_share)
-    entities = []
-    for found, store in zip(labels, meta["store"]):
-        items = {f"IN_GENRE@cat:{label}" for label in found - stop}
-        credits = store_credits(store)
-        items.update(f"{relation}@person:{name}" for name, relation in credits)
-        brand = "" if credits else store_brand(store)
-        if brand:
-            items.add(f"MADE_BY@store:{brand}")
-        entities.append(items)
-    return entities
+    return [
+        found | {f"{relation}@person:{name}" for name, relation in store_credits(store)}
+        for found, store in zip(entities, stores)
+    ]

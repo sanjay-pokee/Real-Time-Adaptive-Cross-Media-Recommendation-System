@@ -13,10 +13,18 @@ settings that share one split, one candidate set and one metric code path:
            knowledge graph links items of both domains through shared
            entities (genres, and people: a director or actor of a film and the
            author of a book are one node)
+  gated    each of the EMA, LightGCN and knowledge-graph signals is a mix of
+           its target-setting and both-setting scores, (1 - w) x target +
+           w x both, with w chosen from SOURCE_WEIGHTS on validation for that
+           signal alone (w = 0 ignores the source history); the semantic query
+           stays the latest target item. All w = 0 is the target setting,
+           all w = 1 the both setting
 
-The difference between the two settings is the value of the cross-domain
+The difference between the settings is the value of the cross-domain
 transfer, signal by signal and for all 16 signal combinations, each tuned on
-validation users in its own setting.
+validation users in its own setting. The full hybrid is also broken down by how
+many target items a user has (TARGET_HISTORY_BUCKETS): transfer should matter
+most to users with the fewest.
 
 Split. The target domain is split chronologically per user exactly as in the
 single-domain benchmark (last two positives -> test, the one before ->
@@ -47,6 +55,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -70,8 +79,12 @@ from models.graph.evaluate_hybrid_ablation import (
     PAPER_WEIGHTS,
     RATIO_GRID,
     Context,
+    _batches,
     _graph_embeddings,
     _index_rows,
+    _relevant_mask,
+    batch_signals,
+    combine,
     embed_items,
     entity_key,
     entity_matrix,
@@ -79,6 +92,7 @@ from models.graph.evaluate_hybrid_ablation import (
     graph_vectors,
     item_texts,
     paired_tests,
+    per_user_metrics,
     resolve_pooling,
     signal_subsets,
     split_train_val_test,
@@ -89,8 +103,14 @@ from models.graph.evaluate_hybrid_ablation import (
 from models.graph.kg_entities import ROLE_RELATIONS, genre_labels, store_credits  # noqa: F401 (re-exported)
 from models.graph.lightgcn import LightGCNConfig
 
-SETTINGS = ("target", "both")
+SETTINGS = ("target", "both", "gated")
+SIGNAL_NAMES = {"sem": "semantic", "ema": "EMA", "graph": "LightGCN", "kg": "KG"}
 DOMAIN_COLUMN = "domain"
+# Weights the gated setting tries for the source side of each signal; 0 ignores it.
+SOURCE_WEIGHTS = (0.0, 0.1, 0.25, 0.5, 1.0)
+GATED_SIGNALS = ("ema", "graph", "kg")
+# Upper bounds of the target-history groups (target items at test time); None: no bound.
+TARGET_HISTORY_BUCKETS = (3, 5, 9, 19, None)
 
 
 # ---------------------------------------------------------------------------
@@ -342,14 +362,9 @@ def run_setting(
     stage = time.perf_counter()
     subset_weights, boards = tune_subsets(val_users, user_rows, train_hist, val_rel, ctx, args.eval_batch)
     tune_seconds = time.perf_counter() - stage
-    configs: dict[str, dict[str, float]] = {
-        "Hybrid (paper weights)": dict(PAPER_WEIGHTS),
-        COMBINATION_PREFIX + "none": {},
-    }
-    for label, weights in subset_weights.items():
-        configs[COMBINATION_PREFIX + label] = weights
     stage = time.perf_counter()
-    per_user = evaluate_configs(configs, test_users, user_rows, test_hist, test_rel, ctx, args.eval_batch)
+    per_user = evaluate_configs(test_configs(subset_weights), test_users, user_rows, test_hist, test_rel, ctx,
+                                args.eval_batch)
     print(f"[{setting}] tuned weights {subset_weights[FULL_SUBSET]}; "
           f"tune {tune_seconds:.0f}s, test {time.perf_counter() - stage:.0f}s", flush=True)
     return {
@@ -362,7 +377,178 @@ def run_setting(
             "edges": int(len(graph_rows)), "kg_entities": num_entities, "lightgcn_train_s": train_seconds,
             "graph_dot_scale": scale, "val_users": len(val_users), "test_users": len(test_users),
         },
+        # Reused by the gated setting; not part of the report.
+        "ctx": ctx, "item_ids": item_ids, "user_rows": user_rows, "val_users": val_users,
+        "train_hist": train_hist, "test_hist": test_hist, "val_rel": val_rel, "test_rel": test_rel,
     }
+
+
+def test_configs(subset_weights: dict[str, dict[str, float]]) -> dict[str, dict[str, float]]:
+    """What every setting scores on test: the paper's weights, no signal, and each tuned combination."""
+    configs: dict[str, dict[str, float]] = {
+        "Hybrid (paper weights)": dict(PAPER_WEIGHTS),
+        COMBINATION_PREFIX + "none": {},
+    }
+    for label, weights in subset_weights.items():
+        configs[COMBINATION_PREFIX + label] = weights
+    return configs
+
+
+# ---------------------------------------------------------------------------
+# Gated setting: each signal's source history weighted on validation
+# ---------------------------------------------------------------------------
+
+@dataclass
+class GatedContext:
+    """The target and both settings' contexts, joined for ``gated_signals``."""
+
+    target: Context
+    joint: Context
+    target_columns: torch.Tensor  # target item index -> joint item index
+    target_item_of: np.ndarray  # joint item index -> target item index, -1 for a source item
+    target_row_of: np.ndarray  # joint user row -> target user row
+    weights: dict[str, float]  # source weight per gated signal; a missing one counts as 1
+
+    @property
+    def device(self) -> torch.device:
+        return self.joint.device
+
+    @property
+    def num_items(self) -> int:
+        return self.joint.num_items
+
+
+def endpoint_signals(user_rows: list[int], histories: list[np.ndarray], ctx: GatedContext):
+    """Target-setting signals (target columns only), both-setting signals and the both-setting mask."""
+    rows_target = ctx.target_row_of[np.asarray(user_rows, dtype=np.int64)].tolist()
+    target_histories = []
+    for history in histories:
+        mapped = ctx.target_item_of[history]
+        target_histories.append(mapped[mapped >= 0])
+    target, _ = batch_signals(rows_target, target_histories, ctx.target)
+    joint, seen = batch_signals(user_rows, histories, ctx.joint)
+    return target, joint, seen
+
+
+def mix_signal(target: torch.Tensor, joint: torch.Tensor, columns: torch.Tensor, weight: float) -> torch.Tensor:
+    """(1 - weight) x the target-setting score + weight x the both-setting score, in joint columns."""
+    if weight == 1.0:
+        return joint
+    mixed = joint * weight
+    mixed[:, columns] += (1.0 - weight) * target
+    return mixed
+
+
+def gated_signals(user_rows: list[int], histories: list[np.ndarray], ctx: GatedContext):
+    target, joint, seen = endpoint_signals(user_rows, histories, ctx)
+    signals = {"sem": mix_signal(target["sem"], joint["sem"], ctx.target_columns, 0.0), "pop": joint["pop"]}
+    for name in GATED_SIGNALS:
+        signals[name] = mix_signal(target[name], joint[name], ctx.target_columns, ctx.weights.get(name, 1.0))
+    return signals, seen
+
+
+def choose_source_weights(
+    users: list[str],
+    user_rows: dict[str, int],
+    histories: dict[str, np.ndarray],
+    relevant: dict[str, np.ndarray],
+    ctx: GatedContext,
+    batch_size: int,
+) -> tuple[dict[str, float], dict[str, dict[str, float]]]:
+    """Each gated signal's source weight: the best validation NDCG@20 of that signal alone.
+
+    Ties go to the smaller weight, so a source history that changes nothing is ignored.
+    """
+    totals = np.zeros((len(GATED_SIGNALS), len(SOURCE_WEIGHTS)))
+    for batch in _batches(users, batch_size):
+        target, joint, seen = endpoint_signals([user_rows[u] for u in batch], [histories[u] for u in batch], ctx)
+        mask = _relevant_mask(batch, relevant, ctx.num_items, ctx.device)
+        for i, name in enumerate(GATED_SIGNALS):
+            for k, weight in enumerate(SOURCE_WEIGHTS):
+                mixed = mix_signal(target[name], joint[name], ctx.target_columns, weight)
+                scores = combine({name: mixed, "pop": joint["pop"]}, {name: 1.0}, seen)
+                totals[i, k] += float(per_user_metrics(scores, mask)["ndcg@20"].sum())
+    totals /= max(len(users), 1)
+    chosen = {name: SOURCE_WEIGHTS[int(np.argmax(totals[i]))] for i, name in enumerate(GATED_SIGNALS)}
+    board = {name: {str(w): float(totals[i, k]) for k, w in enumerate(SOURCE_WEIGHTS)}
+             for i, name in enumerate(GATED_SIGNALS)}
+    return chosen, board
+
+
+def run_gated(target: dict, both: dict, args: argparse.Namespace) -> dict:
+    """The gated setting, built from the other two: no new graph training or embeddings."""
+    joint_index = {it: i for i, it in enumerate(both["item_ids"])}
+    columns = np.array([joint_index[it] for it in target["item_ids"]], dtype=np.int64)
+    item_of = np.full(len(both["item_ids"]), -1, dtype=np.int64)
+    item_of[columns] = np.arange(len(columns))
+    row_of = np.full(len(both["user_rows"]), -1, dtype=np.int64)
+    for user, row in both["user_rows"].items():
+        row_of[row] = target["user_rows"].get(user, -1)
+    ctx = GatedContext(
+        target=target["ctx"], joint=both["ctx"],
+        target_columns=torch.as_tensor(columns, device=both["ctx"].device),
+        target_item_of=item_of, target_row_of=row_of, weights={},
+    )
+    val_users = [u for u in both["val_users"] if u in target["user_rows"]]
+    test_users = [u for u in both["test_users"] if u in target["user_rows"]]
+
+    stage = time.perf_counter()
+    ctx.weights, board = choose_source_weights(val_users, both["user_rows"], both["train_hist"], both["val_rel"],
+                                               ctx, args.eval_batch)
+    print(f"[gated] source weights {ctx.weights}", flush=True)
+    subset_weights, boards = tune_subsets(val_users, both["user_rows"], both["train_hist"], both["val_rel"], ctx,
+                                          args.eval_batch, signal_fn=gated_signals)
+    tune_seconds = time.perf_counter() - stage
+    stage = time.perf_counter()
+    per_user = evaluate_configs(test_configs(subset_weights), test_users, both["user_rows"], both["test_hist"],
+                                both["test_rel"], ctx, args.eval_batch, signal_fn=gated_signals)
+    print(f"[gated] tuned weights {subset_weights[FULL_SUBSET]}; "
+          f"tune {tune_seconds:.0f}s, test {time.perf_counter() - stage:.0f}s", flush=True)
+    return {
+        "per_user": per_user,
+        "test_users": test_users,
+        "weights": {"none": {}, **subset_weights},
+        "validation_leaderboard": boards[FULL_SUBSET],
+        "source_weights": dict(ctx.weights),
+        "source_weight_validation": board,
+        "graph": {**both["graph"], "val_users": len(val_users), "test_users": len(test_users)},
+    }
+
+
+def history_buckets(
+    sizes: np.ndarray,
+    per_setting: dict[str, np.ndarray],
+    upper_bounds=TARGET_HISTORY_BUCKETS,
+) -> list[dict]:
+    """Per-user NDCG@20 of each setting, averaged within target-history groups.
+
+    ``sizes`` and every array of ``per_setting`` are aligned over the same users; each
+    non-target setting gets a Wilcoxon p against the target setting within the group.
+    """
+    from scipy.stats import wilcoxon as _wilcoxon
+
+    rows = []
+    lower = 0
+    for upper in upper_bounds:
+        member = (sizes > lower) & (sizes <= upper if upper is not None else True)
+        if upper is None:
+            label = f"{lower + 1}+"
+        elif lower == 0:
+            label = f"up to {upper}"
+        else:
+            label = f"{lower + 1}-{upper}" if upper > lower + 1 else str(upper)
+        lower = upper if upper is not None else lower
+        if not member.any():
+            continue
+        row = {"history": label, "users": int(member.sum()),
+               "ndcg@20": {s: float(v[member].mean()) for s, v in per_setting.items()}}
+        for setting, values in per_setting.items():
+            if setting != "target":
+                diff = values[member] - per_setting["target"][member]
+                row[f"p_{setting}"] = 1.0 if not np.any(diff) else float(
+                    _wilcoxon(values[member], per_setting["target"][member]).pvalue)
+        rows.append(row)
+    return rows
 
 
 def evaluate(args: argparse.Namespace) -> dict:
@@ -406,13 +592,14 @@ def evaluate(args: argparse.Namespace) -> dict:
     outcome = {
         setting: run_setting(setting, train, val, test, source, target_items, meta_all, text_all,
                              has_text_all, entities_all, (val_users, test_users), args, device)
-        for setting in SETTINGS
+        for setting in ("target", "both")
     }
+    outcome["gated"] = run_gated(outcome["target"], outcome["both"], args)
 
-    # Compare the settings on the users both could score (normally all of them).
-    common = sorted(set(outcome["target"]["test_users"]) & set(outcome["both"]["test_users"]))
+    # Compare the settings on the users all could score (normally all of them).
+    common = sorted(set.intersection(*(set(outcome[s]["test_users"]) for s in SETTINGS)))
     results: dict[str, dict[str, dict[str, float]]] = {}
-    wilcoxon: dict[str, float] = {}
+    wilcoxon: dict[str, dict[str, float]] = {setting: {} for setting in SETTINGS[1:]}
     from scipy.stats import wilcoxon as _wilcoxon
 
     for setting in SETTINGS:
@@ -430,8 +617,14 @@ def evaluate(args: argparse.Namespace) -> dict:
             idx = outcome[setting]["aligned"]
             per[setting] = metrics["ndcg@20"][idx]
             results[short][setting] = {m: float(v[idx].mean()) for m, v in metrics.items()}
-        diff = per["both"] - per["target"]
-        wilcoxon[short] = 1.0 if not np.any(diff) else float(_wilcoxon(per["both"], per["target"]).pvalue)
+        for setting in SETTINGS[1:]:
+            diff = per[setting] - per["target"]
+            wilcoxon[setting][short] = 1.0 if not np.any(diff) else float(
+                _wilcoxon(per[setting], per["target"]).pvalue)
+    full = COMBINATION_PREFIX + FULL_SUBSET
+    sizes = np.array([len(outcome["target"]["test_hist"][u]) for u in common])
+    by_history = history_buckets(sizes, {s: outcome[s]["per_user"][full]["ndcg@20"][outcome[s]["aligned"]]
+                                         for s in SETTINGS})
 
     within = {
         setting: paired_tests(
@@ -456,7 +649,10 @@ def evaluate(args: argparse.Namespace) -> dict:
         },
         "protocol": {
             "settings": {"target": "target-domain history and graph only",
-                         "both": "target and source history; one joint LightGCN graph"},
+                         "both": "target and source history; one joint LightGCN graph",
+                         "gated": "per signal, (1 - w) x target + w x both, w chosen on validation "
+                                  "for that signal alone; semantic query from the target history"},
+            "source_weights_grid": SOURCE_WEIGHTS,
             "source_history": "all" if args.source_all else "events before the first held-out target event",
             "candidates": "target-domain training catalogue minus the user's history",
             "selected_by": "validation NDCG@20, per setting and combination",
@@ -467,9 +663,12 @@ def evaluate(args: argparse.Namespace) -> dict:
         },
         "settings": {s: {"graph": outcome[s]["graph"], "weights": outcome[s]["weights"],
                          "validation_leaderboard": outcome[s]["validation_leaderboard"],
-                         "wilcoxon_vs_full_ndcg@20": within[s]} for s in SETTINGS},
+                         "wilcoxon_vs_full_ndcg@20": within[s],
+                         **{k: outcome[s][k] for k in ("source_weights", "source_weight_validation")
+                            if k in outcome[s]}} for s in SETTINGS},
         "results": results,
-        "wilcoxon_both_vs_target_ndcg@20": wilcoxon,
+        **{f"wilcoxon_{s}_vs_target_ndcg@20": wilcoxon[s] for s in SETTINGS[1:]},
+        "by_target_history": by_history,
         "seconds": time.perf_counter() - clock,
     }
     if args.report:
@@ -483,6 +682,8 @@ def evaluate(args: argparse.Namespace) -> dict:
 
 def markdown(report: dict) -> str:
     d, p, names = report["data"], report["protocol"], report["domains"]
+    settings = [s for s in SETTINGS if s in report["settings"]]
+    others = settings[1:]
     lines = [
         f"# Cross-domain: {names['source']} -> {names['target']}",
         "",
@@ -491,19 +692,45 @@ def markdown(report: dict) -> str:
         f"({p['source_history']}). Graph scoring: {p['graph_scoring']}; KG: {p['kg_mode']}; "
         f"encoder: {p['encoder']}. KG bridges: {d['knowledge_graph_bridges']}.",
         "",
-        "| Signals | NDCG@20 target | NDCG@20 both | change | p | Recall@20 target | Recall@20 both |",
-        "|---|---|---|---|---|---|---|",
     ]
+    if "gated" in settings:
+        chosen = report["settings"]["gated"]["source_weights"]
+        lines += [
+            "Gated source weights, chosen on validation with each signal alone (0 ignores the source): "
+            + ", ".join(f"{SIGNAL_NAMES[name]} {chosen[name]:g}" for name in GATED_SIGNALS) + ".",
+            "",
+        ]
+    header = ["Signals", "NDCG@20 target"]
+    for setting in others:
+        header += [f"NDCG@20 {setting}", "change", "p"]
+    header += [f"Recall@20 {setting}" for setting in settings]
+    lines += ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     for label, by_setting in report["results"].items():
-        t, b = by_setting["target"], by_setting["both"]
-        change = (b["ndcg@20"] / t["ndcg@20"] - 1.0) if t["ndcg@20"] else float("nan")
-        p_value = report["wilcoxon_both_vs_target_ndcg@20"][label]
-        lines.append(
-            f"| {label} | {t['ndcg@20']:.4f} | {b['ndcg@20']:.4f} | {change:+.1%} | {p_value:.1e} | "
-            f"{t['recall@20']:.4f} | {b['recall@20']:.4f} |"
-        )
+        base = by_setting["target"]["ndcg@20"]
+        cells = [label, f"{base:.4f}"]
+        for setting in others:
+            value = by_setting[setting]["ndcg@20"]
+            change = (value / base - 1.0) if base else float("nan")
+            p_value = report[f"wilcoxon_{setting}_vs_target_ndcg@20"][label]
+            cells += [f"{value:.4f}", f"{change:+.1%}", f"{p_value:.1e}"]
+        cells += [f"{by_setting[setting]['recall@20']:.4f}" for setting in settings]
+        lines.append("| " + " | ".join(cells) + " |")
     lines += ["", "Each row is tuned on validation separately in each setting; p is the Wilcoxon "
-              "signed-rank test on per-user NDCG@20, both vs target, over the same test users."]
+              "signed-rank test on per-user NDCG@20 against the target setting, over the same test users."]
+    if report.get("by_target_history"):
+        header = ["Target items at test time", "users", "target"]
+        for setting in others:
+            header += [setting, "change", "p"]
+        lines += ["", f"## Full hybrid ({FULL_SUBSET}) by target history, NDCG@20", "",
+                  "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+        for row in report["by_target_history"]:
+            base = row["ndcg@20"]["target"]
+            cells = [row["history"], f"{row['users']:,}", f"{base:.4f}"]
+            for setting in others:
+                value = row["ndcg@20"][setting]
+                change = (value / base - 1.0) if base else float("nan")
+                cells += [f"{value:.4f}", f"{change:+.1%}", f"{row[f'p_{setting}']:.1e}"]
+            lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
 
@@ -525,7 +752,7 @@ def main() -> None:
     prep.add_argument("--max-users", type=int, default=0, help="0 = every shared user (the default)")
     prep.add_argument("--seed", type=int, default=42)
 
-    ev = sub.add_parser("evaluate", help="target-only vs both-domain ranking on a prepared frame")
+    ev = sub.add_parser("evaluate", help="target-only, both-domain and gated ranking on a prepared frame")
     ev.add_argument("--dataset", type=Path, required=True)
     ev.add_argument("--metadata", type=Path, nargs="+", required=True)
     ev.add_argument("--report", type=Path, default=None)

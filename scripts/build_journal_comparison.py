@@ -29,6 +29,12 @@ from statistics import mean, stdev
 import numpy as np
 
 PAPER = ("cosine", "overlap", "all-MiniLM-L6-v2")
+# Knowledge-graph variants in the order they extend each other: the paper's overlap
+# score, the typed (relation x IDF) score on the same fields, then the typed score with
+# a node per credited person added (``--kg-entities people``).
+KG_CHAIN = ("overlap", "typed", "typed+people")
+KG_LABELS = {"overlap": "overlap KG", "typed": "typed KG", "typed+people": "typed KG with people",
+             "overlap+people": "overlap KG with people"}
 DOMAIN_NAMES = {
     "movies_and_tv": "Movies & TV",
     "health_and_household": "Health & Household",
@@ -50,7 +56,7 @@ def load_reports(folder: Path) -> dict[str, dict[tuple, list[dict]]]:
         protocol = report["protocol"]
         variant = (
             protocol.get("graph_scoring", "cosine"),
-            protocol.get("kg_mode", "overlap"),
+            protocol.get("kg_mode", "overlap") + ("+people" if protocol.get("kg_entities") == "people" else ""),
             protocol["encoder"].split("/")[-1],
         )
         report["_seed"] = protocol.get("seed", report.get("lightgcn", {}).get("seed", 42))
@@ -64,7 +70,7 @@ def load_reports(folder: Path) -> dict[str, dict[tuple, list[dict]]]:
 
 def variant_label(variant: tuple) -> str:
     graph, kg, encoder = variant
-    text = f"{graph} LightGCN, {kg} KG"
+    text = f"{graph} LightGCN, {KG_LABELS.get(kg, kg + ' KG')}"
     if encoder != PAPER[2]:
         text += f", {encoder}"
     return text + (" (paper)" if variant == PAPER else "")
@@ -72,7 +78,11 @@ def variant_label(variant: tuple) -> str:
 
 def ordered(variants) -> list[tuple]:
     """Paper first, then the dot-product variants, overlap before typed."""
-    return sorted(variants, key=lambda v: (v != PAPER, v[0] != "cosine", v[2] != PAPER[2], v[2], v[1] != "overlap"))
+    return sorted(variants, key=lambda v: (v != PAPER, v[0] != "cosine", v[2] != PAPER[2], v[2], kg_rank(v[1])))
+
+
+def kg_rank(kg: str) -> int:
+    return KG_CHAIN.index(kg) if kg in KG_CHAIN else len(KG_CHAIN)
 
 
 def values(runs: list[dict], combination: str, metric: str) -> list[float]:
@@ -140,13 +150,21 @@ def factorial_table(domain: str, variants: dict[tuple, list[dict]]) -> list[str]
 SETTING_SIGNAL = {"graph": ("LightGCN scoring", "G"), "kg": ("knowledge graph", "K"), "encoder": ("encoder", "S")}
 
 
+def previous_kg(kg: str, available, graph: str, encoder: str) -> str:
+    """The nearest earlier knowledge graph of ``KG_CHAIN`` that ran with the same graph/encoder."""
+    for earlier in reversed(KG_CHAIN[: kg_rank(kg)]):
+        if (graph, earlier, encoder) in available:
+            return earlier
+    return kg
+
+
 def reference_of(variant: tuple, available) -> tuple[str, tuple] | None:
     """The variant one setting away from ``variant``, back towards the paper: encoder first,
     then the knowledge graph, then LightGCN scoring (the order the extensions are stacked)."""
     graph, kg, encoder = variant
     for setting, candidate in (
         ("encoder", (graph, kg, PAPER[2])),
-        ("kg", (graph, PAPER[1], encoder)),
+        ("kg", (graph, previous_kg(kg, available, graph, encoder), encoder)),
         ("graph", (PAPER[0], kg, encoder)),
     ):
         if candidate != variant and candidate in available:

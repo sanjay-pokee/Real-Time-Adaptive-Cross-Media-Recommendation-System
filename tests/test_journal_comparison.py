@@ -72,6 +72,21 @@ def test_reference_is_one_setting_away():
     assert reference_of(("dot", "typed", PAPER[2]), have) == ("kg", ("dot", "overlap", PAPER[2]))
     assert reference_of(("dot", "typed", "bge-small-en-v1.5"), have) == ("encoder", ("dot", "typed", PAPER[2]))
     assert reference_of(PAPER, have) is None
+    people = ("dot", "typed+people", PAPER[2])
+    assert reference_of(people, have | {people}) == ("kg", ("dot", "typed", PAPER[2]))
+    # Without the plain typed run, the people-aware graph is compared with the overlap one.
+    assert reference_of(people, {PAPER, ("dot", "overlap", PAPER[2]), people}) == ("kg", ("dot", "overlap", PAPER[2]))
+
+
+def test_people_entities_are_their_own_variant(tmp_path):
+    typed = report("dot", "typed", 42, 0.02, 0.008, 0.028)
+    people = report("dot", "typed", 42, 0.02, 0.012, 0.030)
+    people["protocol"]["kg_entities"] = "people"
+    write(tmp_path, "movies_and_tv_ablation_dot_kgtyped.json", typed)
+    write(tmp_path, "movies_and_tv_ablation_dot_kgtyped_people.json", people)
+    variants = load_reports(tmp_path)["movies_and_tv"]
+    assert set(variants) == {("dot", "typed", PAPER[2]), ("dot", "typed+people", PAPER[2])}
+    assert "| dot LightGCN, typed KG with people | 1 |" in build(tmp_path)
 
 
 def test_paired_tests_from_saved_per_user_scores(tmp_path):
