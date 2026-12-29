@@ -7,6 +7,7 @@ import pytest
 import torch
 
 from models.graph.evaluate_hybrid_ablation import (
+    entity_key,
     graph_vectors,
     resolve_pooling,
     typed_entity_matrix,
@@ -116,3 +117,10 @@ def test_user_without_scored_entities_gets_zero():
     by_entity, by_item, norms, _ = typed_entity_matrix([{"main:x"}, {"main:x"}], CPU)
     scores = typed_kg_scores(torch.tensor([[True, False]]), by_entity, by_item, norms)
     assert not scores.any()
+
+
+def test_a_brand_with_an_at_sign_keeps_its_relation():
+    assert entity_key("store:easy@home") == ("store:easy@home", "MADE_BY")
+    assert entity_key("STARS@person:x") == ("person:x", "STARS")
+    _, _, norms, num_entities = typed_entity_matrix([{"store:easy@home"}, {"store:easy@home"}], CPU)
+    assert num_entities == 1 and (norms > 0).all()

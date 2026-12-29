@@ -229,8 +229,8 @@ def entity_key(entity: str) -> tuple[str, str | None]:
     Without an explicit relation the entity's kind decides it (``TYPED_RELATIONS``),
     as for the single-domain Amazon entities ``cat:``, ``store:`` and ``main:``.
     """
-    if "@" in entity:
-        relation, key = entity.split("@", 1)
+    relation, at, key = entity.partition("@")
+    if at and relation in RELATIONS:  # not a name with its own "@", such as the brand easy@home
         return key, relation
     return entity, TYPED_RELATIONS.get(entity.split(":", 1)[0])
 
