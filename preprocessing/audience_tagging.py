@@ -62,6 +62,13 @@ MATURITY_CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
             "gangster",
             "murder",
             "slasher",
+            # Reader shelves of books written for adults. "Twisted Love",
+            # "Hunting Adeline" and "It Ends With Us" were all rated `teen`.
+            "dark romance",
+            "new adult",
+            "bdsm",
+            "smut",
+            "steamy",
         ),
     ),
     (
@@ -89,7 +96,9 @@ MATURITY_CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
             "children",
             "juvenile fiction",
             "kids",
-            "family",
+            # Not "family": it is what a book is about, not who it is for. Where
+            # it alone decided, it rated "A Thousand Splendid Suns", "Infinite
+            # Jest" and "Surviving Paedophilia" safe for every age.
             "picture book",
             "nursery",
             "fairy tale",
@@ -128,6 +137,24 @@ MATURITY_WHOLE_WORD_RULES: list[tuple[str, tuple[str, ...]]] = [
 ]
 
 
+# Subjects that keep an item off `all_ages` whatever else its categories say. Libraries
+# file "A Court of Thorns and Roses", "Girl in Pieces" and "Red Queen" under "Juvenile
+# fiction" as well, a shelf that reaches up to young adults.
+NOT_FOR_CHILDREN = (
+    "romance", "love stories", "sexual", "rape", "incest", "prostitut", "adultery",
+    "suicid", "self-mutil", "self-harm", "abuse", "drug addict", "torture", "genocide",
+    "concentration camp", "paedophil", "pedophil",
+)
+
+
+# TMDb tags for the films and shows no board has rated. Of the US-rated films carrying
+# one of them, more than nine in ten are rated R or above.
+UNRATED_ADULT_TAGS = (
+    "rape", "sadism", "softcore", "eroticism", "psychopath", "serial killer",
+    "drug dealer", "strip club", "sexual obsession",
+)
+
+
 LEFT_BOUNDARY = "(?<![a-z])"
 RIGHT_BOUNDARY = "(?![a-z])"
 
@@ -155,6 +182,8 @@ def _compile(
 
 
 _COMPILED_RULES = _compile(MATURITY_CATEGORY_RULES, MATURITY_WHOLE_WORD_RULES)
+_UNRATED_ADULT = _compile([("adult", ())], {"adult": UNRATED_ADULT_TAGS})[0][1]
+_NOT_FOR_CHILDREN = _compile([("teen", NOT_FOR_CHILDREN)])[0][1]
 
 
 def maturity_for_row(
@@ -177,9 +206,14 @@ def maturity_for_row(
     if spec.maturity_source != "fixed":
         haystack = str(category_text or "").lower()
         if haystack:
-            for maturity, pattern in _COMPILED_RULES:
-                if pattern.search(haystack):
-                    return _restrict_only(maturity, spec, registry)
+            maturity = next((level for level, pattern in _COMPILED_RULES if pattern.search(haystack)), "")
+            if maturity == "all_ages" and _NOT_FOR_CHILDREN.search(haystack):
+                maturity = "teen"
+            if (spec.maturity_source == "certification" and maturity != "restricted"
+                    and _UNRATED_ADULT.search(haystack)):
+                maturity = "adult"
+            if maturity:
+                return _restrict_only(maturity, spec, registry)
 
     return spec.default_maturity
 

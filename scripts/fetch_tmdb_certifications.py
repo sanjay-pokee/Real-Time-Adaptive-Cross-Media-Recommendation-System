@@ -77,10 +77,10 @@ def _session() -> requests.Session:
     return session
 
 
-def _pick_certification(results: list[dict]) -> str:
-    """Return the best US certification from a /release_dates payload."""
+def _pick_certification(results: list[dict], country: str = COUNTRY) -> str:
+    """Return the country's best certification from a /release_dates payload."""
     for entry in results:
-        if str(entry.get("iso_3166_1") or "").upper() != COUNTRY:
+        if str(entry.get("iso_3166_1") or "").upper() != country:
             continue
         dates = entry.get("release_dates") or []
         ranked = sorted(

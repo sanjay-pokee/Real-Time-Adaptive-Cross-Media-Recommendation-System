@@ -9,14 +9,16 @@ from pathlib import Path
 import pandas as pd
 
 try:
-    from .audience_tagging import annotate_audience
+    from .age_ratings import maturity_from_ratings
+    from .audience_tagging import annotate_audience, maturity_for_row
     from .cleaners import (
         clean_release_date, clean_text, join_non_empty, make_text_hash, parse_name_list,
     )
     from .content_schema import CATALOG_COLUMNS, CONTENT_COLUMNS, make_global_id
     from .loaders import DEFAULT_CONFIG_PATH, load_dataset_config, resolve_project_path
 except ImportError:
-    from audience_tagging import annotate_audience
+    from age_ratings import maturity_from_ratings
+    from audience_tagging import annotate_audience, maturity_for_row
     from cleaners import (
         clean_release_date, clean_text, join_non_empty, make_text_hash, parse_name_list,
     )
@@ -29,6 +31,9 @@ DEFAULT_OUTPUT_PATH = PROJECT_ROOT / "data" / "processed" / "content_catalog.csv
 COVER_ART_CACHE_PATH = PROJECT_ROOT / "data" / "processed" / "cover_art_cache.csv"
 # Written by scripts.fetch_tmdb_certifications: the real US rating per movie.
 CERTIFICATION_PATH = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_certifications.csv"
+# Written by scripts.fetch_tmdb_age_ratings: every board's rating, for all shows
+# and for the films without a usable US one.
+AGE_RATINGS_PATH = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_age_ratings.csv"
 # Written by scripts.fetch_tmdb_backdrops: the wide 16:9 still per movie.
 BACKDROP_PATH = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_backdrops.csv"
 # Written by scripts.fetch_tmdb_franchises: the collection ("The Avengers
@@ -99,6 +104,7 @@ def build_content_catalog(config_path: Path = DEFAULT_CONFIG_PATH) -> pd.DataFra
     # preserves a maturity value that is already set and only fills the gaps, so
     # a rated title keeps its rating and an unrated one falls back to keywords.
     catalog = apply_certification_ratings(catalog[CONTENT_COLUMNS])
+    catalog = apply_age_ratings(catalog)
 
     # Derive the audience metadata the constraint layer filters on. Runs once
     # on the combined catalog so every dataset is tagged by the same rules.
@@ -208,6 +214,45 @@ def apply_certification_ratings(catalog: pd.DataFrame) -> pd.DataFrame:
     unrated = int(is_movie.sum()) - rated
     print(f"  Certifications: {rated:,} movies rated by a board, "
           f"{unrated:,} fall back to keywords")
+    return catalog
+
+
+def apply_age_ratings(catalog: pd.DataFrame) -> pd.DataFrame:
+    """Set ``maturity`` of films and shows the US rating left open, from the other boards'.
+
+    Without this every show sat at the `teen` default, Game of Thrones and Spartacus
+    included, and so did each film released unrated in the US. A title whose own tags are
+    pornographic keeps the level those give it.
+    """
+    catalog = catalog.copy()
+    if "maturity" not in catalog.columns:
+        catalog["maturity"] = ""
+    if not AGE_RATINGS_PATH.exists():
+        print(f"  [WARNING] No {AGE_RATINGS_PATH.name}; shows and US-unrated films fall back "
+              "to category keywords. Run: python -m scripts.fetch_tmdb_age_ratings")
+        return catalog
+
+    # Ids as text, for the same reason as the certification join.
+    frame = pd.read_csv(AGE_RATINGS_PATH, dtype=str).fillna("")
+    lookup = {
+        (kind, tmdb_id): maturity_from_ratings(kind, ratings)
+        for kind, tmdb_id, ratings in zip(frame["content_type"], frame["tmdb_id"], frame["ratings"])
+    }
+    kinds = catalog["content_type"].astype(str).str.strip().str.lower()
+    existing = catalog["maturity"].fillna("").astype(str)
+    levels = []
+    for was, kind, source_id, tags, title in zip(
+        existing, kinds, catalog["source_id"], catalog["categories"], catalog["title"]
+    ):
+        level = was if was.strip() else lookup.get((kind, str(source_id).strip()), "")
+        if level and not was.strip() and maturity_for_row(kind, f"{tags} {title}") == "restricted":
+            level = ""
+        levels.append(level)
+    catalog["maturity"] = levels
+    for kind in ("movie", "show"):
+        of_kind = kinds.eq(kind)
+        still_open = int((of_kind & catalog["maturity"].eq("")).sum())
+        print(f"  Age ratings: {still_open:,} of {int(of_kind.sum()):,} {kind}s have no usable rating")
     return catalog
 
 
