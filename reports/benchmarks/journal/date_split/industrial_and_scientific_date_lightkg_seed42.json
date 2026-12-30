@@ -1,0 +1,249 @@
+{
+  "domain": "industrial_and_scientific_date",
+  "dataset": "prepared_industrial_and_scientific_0.parquet",
+  "model": "lightkg",
+  "seed": 42,
+  "config": {
+    "dim": 128,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.4,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 42
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2022-06-27, validation before 2022-12-14, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2022-06-27",
+    "test_from": "2022-12-14",
+    "last_day": "2023-08-25",
+    "train_interactions": 218114,
+    "val_interactions": 27297,
+    "test_interactions": 27300,
+    "test_interactions_of_new_users": 0.646080586080586,
+    "test_interactions_with_new_items": 0.46688056303042846,
+    "last_out_future_share": 0.3739746947868515,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 5500,
+    "test_users": 3261,
+    "users": 31446,
+    "items": 16459,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.014859206043183804,
+  "best_epoch": 25,
+  "epochs": 50,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 1.4211862352159288,
+      "ndcg@20": 0.006039181258529425
+    },
+    {
+      "epoch": 10,
+      "loss": 1.4116907472963687,
+      "ndcg@20": 0.009500108659267426
+    },
+    {
+      "epoch": 15,
+      "loss": 1.21983888414171,
+      "ndcg@20": 0.011421081610023975
+    },
+    {
+      "epoch": 20,
+      "loss": 0.9720898380985966,
+      "ndcg@20": 0.01284788642078638
+    },
+    {
+      "epoch": 25,
+      "loss": 0.8743132132071035,
+      "ndcg@20": 0.014859206043183804
+    },
+    {
+      "epoch": 30,
+      "loss": 0.8280802832709419,
+      "ndcg@20": 0.014023184776306152
+    },
+    {
+      "epoch": 35,
+      "loss": 0.8051460407398365,
+      "ndcg@20": 0.01376543939113617
+    },
+    {
+      "epoch": 40,
+      "loss": 0.7915309623435691,
+      "ndcg@20": 0.013854295015335083
+    },
+    {
+      "epoch": 45,
+      "loss": 0.7817553767451534,
+      "ndcg@20": 0.01396961323916912
+    },
+    {
+      "epoch": 50,
+      "loss": 0.7747732091833044,
+      "ndcg@20": 0.01430363580584526
+    }
+  ],
+  "seconds": 80.61700905599992,
+  "tuning": [
+    {
+      "config": {
+        "dim": 64,
+        "learning_rate": 0.001,
+        "batch_size": 4096,
+        "weight_decay": 1e-05,
+        "dropout": 0.0,
+        "layers": 2,
+        "negatives": 1,
+        "contrast": 0.4,
+        "max_len": 50,
+        "max_epochs": 300,
+        "eval_every": 5,
+        "patience": 5,
+        "seed": 42
+      },
+      "validation_ndcg@20": 0.01355744805186987,
+      "best_epoch": 25,
+      "epochs": 50,
+      "seconds": 56.36469371200019
+    },
+    {
+      "config": {
+        "dim": 64,
+        "learning_rate": 0.001,
+        "batch_size": 4096,
+        "weight_decay": 0.0001,
+        "dropout": 0.0,
+        "layers": 2,
+        "negatives": 1,
+        "contrast": 0.4,
+        "max_len": 50,
+        "max_epochs": 300,
+        "eval_every": 5,
+        "patience": 5,
+        "seed": 42
+      },
+      "validation_ndcg@20": 0.002465771045535803,
+      "best_epoch": 5,
+      "epochs": 30,
+      "seconds": 33.47558088000005
+    },
+    {
+      "config": {
+        "dim": 128,
+        "learning_rate": 0.001,
+        "batch_size": 4096,
+        "weight_decay": 1e-05,
+        "dropout": 0.0,
+        "layers": 2,
+        "negatives": 1,
+        "contrast": 0.4,
+        "max_len": 50,
+        "max_epochs": 300,
+        "eval_every": 5,
+        "patience": 5,
+        "seed": 42
+      },
+      "validation_ndcg@20": 0.014859206043183804,
+      "best_epoch": 25,
+      "epochs": 50,
+      "seconds": 80.61700905599992
+    },
+    {
+      "config": {
+        "dim": 128,
+        "learning_rate": 0.001,
+        "batch_size": 4096,
+        "weight_decay": 0.0001,
+        "dropout": 0.0,
+        "layers": 2,
+        "negatives": 1,
+        "contrast": 0.4,
+        "max_len": 50,
+        "max_epochs": 300,
+        "eval_every": 5,
+        "patience": 5,
+        "seed": 42
+      },
+      "validation_ndcg@20": 0.003041260875761509,
+      "best_epoch": 10,
+      "epochs": 35,
+      "seconds": 56.42565850900064
+    },
+    {
+      "config": {
+        "dim": 64,
+        "learning_rate": 0.001,
+        "batch_size": 4096,
+        "weight_decay": 1e-05,
+        "dropout": 0.0,
+        "layers": 3,
+        "negatives": 1,
+        "contrast": 0.4,
+        "max_len": 50,
+        "max_epochs": 300,
+        "eval_every": 5,
+        "patience": 5,
+        "seed": 42
+      },
+      "validation_ndcg@20": 0.014228885993361473,
+      "best_epoch": 25,
+      "epochs": 50,
+      "seconds": 65.66101999499915
+    },
+    {
+      "config": {
+        "dim": 64,
+        "learning_rate": 0.001,
+        "batch_size": 4096,
+        "weight_decay": 1e-05,
+        "dropout": 0.0,
+        "layers": 2,
+        "negatives": 1,
+        "contrast": 0.0,
+        "max_len": 50,
+        "max_epochs": 300,
+        "eval_every": 5,
+        "patience": 5,
+        "seed": 42
+      },
+      "validation_ndcg@20": 0.014627448283135891,
+      "best_epoch": 65,
+      "epochs": 90,
+      "seconds": 44.48860732899993
+    }
+  ],
+  "results": {
+    "recall@10": 0.02483900636434555,
+    "precision@10": 0.0024839008692651987,
+    "hit_rate@10": 0.02483900636434555,
+    "ndcg@10": 0.013101453892886639,
+    "mrr@10": 0.009537803940474987,
+    "map@10": 0.009537803940474987,
+    "recall@20": 0.03557191044092178,
+    "precision@20": 0.0017785956151783466,
+    "hit_rate@20": 0.03557191044092178,
+    "ndcg@20": 0.015795111656188965,
+    "mrr@20": 0.010266472585499287,
+    "map@20": 0.010266472585499287
+  },
+  "relation_scales": {
+    "item>user": 3.570016384124756,
+    "user>item": 3.6377108097076416,
+    "MADE_BY entity>item": 2.882871150970459,
+    "MADE_BY item>entity": 2.665327310562134,
+    "IN_GENRE entity>item": 3.180912733078003,
+    "IN_GENRE item>entity": 2.9147543907165527,
+    "IN_DOMAIN entity>item": 2.3144664764404297,
+    "IN_DOMAIN item>entity": 1.923830270767212
+  }
+}

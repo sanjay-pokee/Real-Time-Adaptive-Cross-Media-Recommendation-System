@@ -1,0 +1,148 @@
+{
+  "domain": "movies_and_tv_date",
+  "dataset": "prepared_movies_and_tv_50000.parquet",
+  "model": "lightkg",
+  "seed": 44,
+  "config": {
+    "dim": 128,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.4,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 44
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2018-02-06, validation before 2019-10-01, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2018-02-06",
+    "test_from": "2019-10-01",
+    "last_day": "2023-05-31",
+    "train_interactions": 771372,
+    "val_interactions": 96448,
+    "test_interactions": 96526,
+    "test_interactions_of_new_users": 0.46403041667529993,
+    "test_interactions_with_new_items": 0.42595921523146807,
+    "last_out_future_share": 0.28954565361652174,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 8029,
+    "users": 46564,
+    "items": 47468,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.008015286177396774,
+  "best_epoch": 45,
+  "epochs": 70,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 1.3275697899873926,
+      "ndcg@20": 0.0011536453384906054
+    },
+    {
+      "epoch": 10,
+      "loss": 0.9656698237020502,
+      "ndcg@20": 0.005169082432985306
+    },
+    {
+      "epoch": 15,
+      "loss": 0.8891242294715195,
+      "ndcg@20": 0.006337052211165428
+    },
+    {
+      "epoch": 20,
+      "loss": 0.8502223100611772,
+      "ndcg@20": 0.006435420364141464
+    },
+    {
+      "epoch": 25,
+      "loss": 0.8259523583467675,
+      "ndcg@20": 0.007249938324093819
+    },
+    {
+      "epoch": 30,
+      "loss": 0.8092764395254629,
+      "ndcg@20": 0.007483882363885641
+    },
+    {
+      "epoch": 35,
+      "loss": 0.7977871365017362,
+      "ndcg@20": 0.007589826826006174
+    },
+    {
+      "epoch": 40,
+      "loss": 0.7892179135923032,
+      "ndcg@20": 0.00794080551713705
+    },
+    {
+      "epoch": 45,
+      "loss": 0.7834192508112185,
+      "ndcg@20": 0.008015286177396774
+    },
+    {
+      "epoch": 50,
+      "loss": 0.778922267691799,
+      "ndcg@20": 0.007492460776120424
+    },
+    {
+      "epoch": 55,
+      "loss": 0.7750846418754134,
+      "ndcg@20": 0.0074065690860152245
+    },
+    {
+      "epoch": 60,
+      "loss": 0.7726711697048612,
+      "ndcg@20": 0.007788150105625391
+    },
+    {
+      "epoch": 65,
+      "loss": 0.7709285191127232,
+      "ndcg@20": 0.0068844985216856
+    },
+    {
+      "epoch": 70,
+      "loss": 0.7697354271298363,
+      "ndcg@20": 0.005818977486342192
+    }
+  ],
+  "seconds": 917.5665796310004,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.006227425765246153,
+    "precision@10": 0.0006227425765246153,
+    "hit_rate@10": 0.006227425765246153,
+    "ndcg@10": 0.003178343642503023,
+    "mrr@10": 0.002251510974019766,
+    "map@10": 0.002251510974019766,
+    "recall@20": 0.011956657283008099,
+    "precision@20": 0.0005978328990750015,
+    "hit_rate@20": 0.011956657283008099,
+    "ndcg@20": 0.004616456106305122,
+    "mrr@20": 0.002640375867486,
+    "map@20": 0.002640375867486
+  },
+  "relation_scales": {
+    "item>user": 9.558488845825195,
+    "user>item": 9.596334457397461,
+    "DIRECTED_BY entity>item": 7.816567897796631,
+    "DIRECTED_BY item>entity": 7.47266149520874,
+    "STARS entity>item": 8.16170597076416,
+    "STARS item>entity": 8.480385780334473,
+    "WRITTEN_BY entity>item": 1.3940431017545052e-05,
+    "WRITTEN_BY item>entity": -0.0001198940008180216,
+    "MADE_BY entity>item": 7.062198162078857,
+    "MADE_BY item>entity": 5.655686378479004,
+    "IN_GENRE entity>item": 6.013437271118164,
+    "IN_GENRE item>entity": 6.460366725921631,
+    "IN_DOMAIN entity>item": 3.4614179134368896,
+    "IN_DOMAIN item>entity": 2.398117780685425
+  }
+}
