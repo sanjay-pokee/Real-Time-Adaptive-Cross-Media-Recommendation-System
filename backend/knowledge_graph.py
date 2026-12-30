@@ -58,6 +58,22 @@ class CatalogKnowledgeGraph:
             self._graph = TypedKnowledgeGraph.from_catalog(self.catalog)
         return self._graph
 
+    def weighing(
+        self, query: str, seed_ids: Iterable[str], kg_weight: float, liked_weight: float | None
+    ) -> tuple[float, float]:
+        """(weight of the graph's score, share of that score the liked items decide).
+
+        What the search names keeps the whole of ``kg_weight``, so a user with likes gets
+        pages as much on topic as anyone else; their liked items add ``liked_weight`` on top,
+        times the share of the search those names account for. "Thriller movies" leaves the
+        choice to taste; a described plot that happens to contain a keyword does not.
+        """
+        if liked_weight is None or not self.graph.has_query_and_seeds(query, seed_ids):
+            return kg_weight, 0.5
+        liked = liked_weight * self.graph.query_coverage(query)
+        total = kg_weight + liked
+        return total, liked / total if total > 0 else 0.0
+
     def rerank(
         self,
         query: str,
@@ -67,13 +83,16 @@ class CatalogKnowledgeGraph:
         profile_weight: float = 0.10,
         seed_ids: Iterable[str] = (),
         seed_role: str = "liked",
+        liked_weight: float | None = None,
     ) -> list[dict[str, Any]]:
         if not results:
             return []
 
         profile = user_profile or {}
+        graph_weight, path_share = self.weighing(query, seed_ids, kg_weight, liked_weight)
         graph_hits = self.graph.score(
-            query, [str(item.get("global_id", "")) for item in results], seed_ids=seed_ids, seed_role=seed_role
+            query, [str(item.get("global_id", "")) for item in results], seed_ids=seed_ids, seed_role=seed_role,
+            path_share=path_share,
         )
         reranked = []
         for item in results:
@@ -82,6 +101,10 @@ class CatalogKnowledgeGraph:
             profile_score = self.score_profile(item, profile)
 
             updated = dict(item)
+            weight = graph_weight if hit is not None else kg_weight
+            if weight != kg_weight:
+                # The client multiplies kg_score by its default weight; this page weighs it more.
+                updated["signal_weights"] = {**(updated.get("signal_weights") or {}), "kg": weight}
             if hit is not None:
                 updated["kg_path"] = hit["kg_path"]
                 updated["kg_explanation"] = hit["kg_explanation"]
@@ -89,7 +112,7 @@ class CatalogKnowledgeGraph:
             updated["profile_score"] = profile_score
             updated["score"] = (
                 float(updated.get("score", 0.0))
-                + kg_weight * kg_score
+                + weight * kg_score
                 + profile_weight * profile_score
             )
             reranked.append(updated)

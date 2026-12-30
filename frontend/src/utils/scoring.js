@@ -8,7 +8,9 @@
  *         + LIGHTGCN_WEIGHT   * graph      (backend/settings.py, default 0.20)
  *         + EMA_WEIGHT        * ema        (backend/settings.py, default 0.15)
  *         + KG_WEIGHT         * kg         (backend/settings.py, default 0.20;
- *                                           0.80 on "more like this")
+ *                                           0.80 on "more like this"; up to
+ *                                           KG_LIKED_WEIGHT more, default 0.30,
+ *                                           when the user has likes)
  *         + personalisation bonus and profile match
  *
  * Because it is a plain weighted sum we can show exactly how many points each

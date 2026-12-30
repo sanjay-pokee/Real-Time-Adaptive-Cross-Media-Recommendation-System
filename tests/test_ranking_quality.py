@@ -208,6 +208,43 @@ def test_taste_reorders_close_calls_but_cannot_dominate(monkeypatch):
     assert out["preference_bonus"] == pytest.approx(qr.PREFERENCE_CAP)
 
 
+def test_likes_reach_past_the_first_cut(monkeypatch):
+    """A film sharing the user's liked director must be found even when many others match the text better."""
+    rows = [_row("movie:t:0", "Liked One", creators="Jane Doe", categories="Drama, lighthouse"),
+            _row("movie:t:99", "Her Next Film", creators="Jane Doe", categories="Drama, lighthouse")]
+    rows += [_row(f"movie:t:{n}", f"Other {n}", creators=f"Person {n}") for n in range(1, 40)]
+    vectors = {row["global_id"]: [1, 0.30] for row in rows}
+    vectors["movie:t:99"] = [1, 0.45]
+    rec = _recommender(rows, vectors, query_vector=[1, 0])
+    rec.ema_store.score = lambda vector, gid: None
+    rec.ema_store.rerank = lambda vector, results, **kwargs: results
+    likes: set[str] = set()
+
+    class Store:
+        def __init__(self, *args):
+            pass
+
+        def get_user_preference_profile(self, user_id):
+            return {"category_weights": {}, "content_type_weights": {}, "positive_ids": likes, "negative_ids": set()}
+
+        def get_user_ema_vector(self, user_id):
+            return []
+
+        def get_user_profile_preferences(self, user_id):
+            return {}
+
+    monkeypatch.setattr(qr, "MySQLStore", Store)
+    rec.settings = qr.get_settings()
+
+    def page():
+        found = QdrantRecommender.recommend(rec, "drama", top_k=3, user_id="u", audience=AudienceContext(age=30))
+        return [item["global_id"] for item in found]
+
+    assert "movie:t:99" not in page()
+    likes.add("movie:t:0")
+    assert page()[0] == "movie:t:99"
+
+
 def test_retrieval_semantic_score_is_not_overwritten_by_lightgcn(tmp_path):
     artifact = tmp_path / "lightgcn.npz"
     np.savez_compressed(artifact, user_ids=np.array(["u1"], dtype=object), item_ids=np.array(["i1"], dtype=object),

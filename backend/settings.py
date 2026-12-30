@@ -40,6 +40,11 @@ class Settings:
     # titles; the paper's offline ablation used its own weights.
     kg_weight: float = float(os.getenv("KG_WEIGHT", "0.2"))
     kg_similar_weight: float = float(os.getenv("KG_SIMILAR_WEIGHT", "0.8"))
+    # Weight of the paths from a user's liked items when the search also names a
+    # genre, person or keyword, added to KG_WEIGHT and scaled by how much of the
+    # search those names account for. Chosen by replaying real purchase histories
+    # through the engine (scripts/evaluate_live_histories.py).
+    kg_liked_weight: float = float(os.getenv("KG_LIKED_WEIGHT", "0.3"))
     popularity_weight: float = float(os.getenv("POPULARITY_WEIGHT", "0.3"))
     # "Find similar" narrowed to one type keeps an item only when the knowledge
     # graph links it to the seed or its text cosine reaches this. Measured on

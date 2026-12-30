@@ -127,9 +127,22 @@ def test_similar_items_follow_shared_entities(graph):
     assert "movie:4" not in ranked
 
 
-def test_query_share_matches_score_without_explanations(graph):
-    shares = graph.query_share("christopher nolan", ["movie:1", "movie:3"])
-    assert shares == {"movie:1": pytest.approx(1.0)}
+def test_quick_scores_match_score_without_explanations(graph):
+    assert graph.quick_scores("christopher nolan", ["movie:1", "movie:3"]) == {"movie:1": pytest.approx(1.0)}
+    ids = [str(gid) for gid in graph.item_ids]
+    for query, seeds, share in (("science fiction", ["movie:1"], 0.75), ("", ["movie:4", "book:1"], 0.5),
+                                ("science fiction", [], 0.75), ("nothing known", [], 0.5)):
+        full = graph.score(query, ids, seed_ids=seeds, path_share=share)
+        quick = graph.quick_scores(query, ids, seed_ids=seeds, path_share=share)
+        assert {gid: hit["kg_score"] for gid, hit in full.items() if hit["kg_score"]} == pytest.approx(quick, abs=1e-5)
+
+
+def test_the_reason_shown_is_the_half_that_counted_more(graph):
+    def reason(share):
+        return graph.score("science fiction", ["movie:2"], seed_ids=["movie:1"], path_share=share)["movie:2"]["kg_explanation"]
+
+    assert reason(0.5) == "Genre: Science Fiction (matches your search)"
+    assert reason(0.9) == "Directed by Christopher Nolan, like Inception, which you liked"
 
 
 def test_everyday_words_reach_formal_genres():

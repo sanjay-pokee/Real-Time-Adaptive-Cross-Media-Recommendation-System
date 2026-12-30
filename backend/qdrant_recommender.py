@@ -539,19 +539,26 @@ class QdrantRecommender:
             for item in pool:
                 item["score"] = 0.0
 
-        graph = self._knowledge_graph().graph
-        shares = graph.query_share(query, [str(item["global_id"]) for item in pool])
+        # The cut has to know what the user likes. Without it, a page's worth of
+        # candidates was fixed first and taste could only reorder those: the item
+        # a user went on to buy was often gone before their likes were read.
+        likes = self._liked_ids(user_id)
+        knowledge = self._knowledge_graph()
+        graph_weight, path_share = knowledge.weighing(query, likes, weights["kg"], weights["kg_liked"])
+        graph_scores = knowledge.graph.quick_scores(
+            query, [str(item["global_id"]) for item in pool], seed_ids=likes, path_share=path_share
+        )
         ranked = self._rank_candidates(
             pool,
             keep=search_k,
             prominence=prominence,
-            extra={gid: weights["kg"] * share for gid, share in shares.items()},
+            extra={gid: graph_weight * score for gid, score in graph_scores.items()},
         )
         results = navigational + ranked
         results = self._personalize_results(results, search_k, user_id)
         results = self._graph_rerank(results, user_id)
         results = self._ema_rerank(results, user_id)
-        results = self._knowledge_graph_rerank(query, results, user_id)
+        results = self._knowledge_graph_rerank(query, results, user_id, likes=likes)
         return drop_duplicate_works(results)[:top_k]
 
     def recommend_from_item(
@@ -744,6 +751,7 @@ class QdrantRecommender:
         return {
             "kg": float(getattr(settings, "kg_weight", 0.2)),
             "kg_similar": float(getattr(settings, "kg_similar_weight", 0.8)),
+            "kg_liked": float(getattr(settings, "kg_liked_weight", 0.3)),
             "popularity": float(getattr(settings, "popularity_weight", 0.3)),
             "similar_floor": float(getattr(settings, "similar_min_cosine", 0.63)),
             "pool": int(getattr(settings, "candidate_pool", 300)),
@@ -1695,6 +1703,15 @@ class QdrantRecommender:
             ema_weight=self.settings.ema_weight,
         )
 
+    def _liked_ids(self, user_id: str | None) -> set[str]:
+        """Items the user currently likes: the seeds of the graph paths."""
+        if not user_id:
+            return set()
+        try:
+            return set(MySQLStore(self.settings).get_user_preference_profile(user_id)["positive_ids"])
+        except Exception:
+            return set()
+
     def _knowledge_graph_rerank(
         self,
         query: str,
@@ -1704,23 +1721,21 @@ class QdrantRecommender:
         seed_ids: list[str] | None = None,
         seed_role: str = "liked",
         kg_weight: float | None = None,
+        likes: set[str] | None = None,
     ) -> list[dict[str, Any]]:
+        """``likes``: the user's liked items when the caller has read them already."""
         knowledge_graph = self._knowledge_graph()
 
         user_profile: dict[str, Any] = {}
-        seeds: Any = set(seed_ids) if seed_ids is not None else set()
         if user_id:
-            store = MySQLStore(self.settings)
             try:
-                user_profile = store.get_user_profile_preferences(user_id)
+                user_profile = MySQLStore(self.settings).get_user_profile_preferences(user_id)
             except Exception:
                 user_profile = {}
-            if seed_ids is None:
-                try:
-                    # Items the user currently likes are the seeds of the graph paths.
-                    seeds = store.get_user_preference_profile(user_id)["positive_ids"]
-                except Exception:
-                    seeds = set()
+        if seed_ids is not None:
+            seeds = set(seed_ids)
+        else:
+            seeds = self._liked_ids(user_id) if likes is None else likes
         return knowledge_graph.rerank(
             query,
             results,
@@ -1728,6 +1743,7 @@ class QdrantRecommender:
             kg_weight=self._weights()["kg"] if kg_weight is None else kg_weight,
             seed_ids=seeds,
             seed_role=seed_role,
+            liked_weight=self._weights()["kg_liked"] if seed_ids is None else None,
         )
 
     def _build_qdrant_filter(

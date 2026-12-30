@@ -365,21 +365,55 @@ class TypedKnowledgeGraph:
         top = rows[np.argsort(-rank)[:limit]]
         return [(str(self.item_ids[r]), float(share[r])) for r in top]
 
-    def query_share(self, query: str, candidate_ids: Iterable[str]) -> dict[str, float]:
-        """The query-entity half of ``score`` alone, without explanations: cheap enough for a 450-item pool."""
-        linked, coverage = self._link(query)
-        if not linked:
-            return {}
+    def quick_scores(
+        self,
+        query: str,
+        candidate_ids: Iterable[str],
+        seed_ids: Iterable[str] = (),
+        path_share: float = 0.5,
+    ) -> dict[str, float]:
+        """``score`` without explanations: cheap enough for a 450-item pool. Items at 0 are left out."""
         rows = {gid: self.item_index[gid] for gid in candidate_ids if gid in self.item_index}
-        if not rows:
+        if not rows or self.weights.shape[1] == 0:
             return {}
-        linked_arr = np.array(linked, dtype=np.int64)
-        total = float(self.idf[linked_arr].sum())
-        if total <= 0:
-            return {}
-        block = self.relations[np.fromiter(rows.values(), dtype=np.int64)][:, linked_arr]
-        share = coverage * np.asarray((block != 0).astype(np.float64) @ self.idf[linked_arr]).ravel() / total
-        return {gid: float(value) for gid, value in zip(rows, share) if value > 0}
+        candidate_rows = np.fromiter(rows.values(), dtype=np.int64)
+        linked, query_scores = self._query_scores(query, self.relations[candidate_rows])
+        seed_rows, profile = self._seed_profile(seed_ids)
+        path_scores = self._path_scores(self.weights[candidate_rows], profile)
+        scores = _blend(query_scores, path_scores, bool(linked), profile is not None, path_share)
+        return {gid: float(value) for gid, value in zip(rows, scores) if value > 0}
+
+    def has_query_and_seeds(self, query: str, seed_ids: Iterable[str]) -> bool:
+        """Whether both halves of ``score`` apply: the query names an entity, and a seed is known."""
+        return any(seed in self.item_index for seed in seed_ids) and bool(self.link_query(query))
+
+    def _query_scores(self, query: str, rel_block: sparse.csr_matrix) -> tuple[list[int], np.ndarray]:
+        """The entities a query names, and the share of them (weighted by rarity) each row is
+        connected to, times the share of the query those entities account for."""
+        linked, coverage = self._link(query)
+        scores = np.zeros(rel_block.shape[0])
+        if linked:
+            linked_arr = np.array(linked, dtype=np.int64)
+            # Any credited role counts: a query naming a person matches all their work.
+            connected = (rel_block[:, linked_arr] != 0).astype(np.float64)
+            total = float(self.idf[linked_arr].sum())
+            if total > 0:
+                scores = coverage * np.asarray(connected @ self.idf[linked_arr]).ravel() / total
+        return linked, scores
+
+    def _seed_profile(self, seed_ids: Iterable[str]) -> tuple[np.ndarray, np.ndarray | None]:
+        """Rows of the known seeds and the sum of their entity vectors (None without a seed)."""
+        rows = np.array([self.item_index[s] for s in dict.fromkeys(seed_ids) if s in self.item_index], dtype=np.int64)
+        return rows, np.asarray(self.weights[rows].sum(axis=0)).ravel() if rows.size else None
+
+    @staticmethod
+    def _path_scores(block: sparse.csr_matrix, profile: np.ndarray | None) -> np.ndarray:
+        """Cosine between each row's entity vector and the seeds'."""
+        length = float(np.linalg.norm(profile)) if profile is not None else 0.0
+        if length == 0:
+            return np.zeros(block.shape[0])
+        norms = np.sqrt(np.asarray(block.multiply(block).sum(axis=1)).ravel())
+        return block @ profile / np.maximum(norms * length, 1e-12)
 
     def similar_items(self, seed_id: str, limit: int, bonus: np.ndarray | None = None) -> list[tuple[str, float]]:
         """Items sharing the most weighted entities with ``seed_id`` (cosine), strongest first.
@@ -409,9 +443,12 @@ class TypedKnowledgeGraph:
         candidate_ids: Iterable[str],
         seed_ids: Iterable[str] = (),
         seed_role: str = "liked",
+        path_share: float = 0.5,
     ) -> dict[str, dict[str, Any]]:
         """kg_score in [0, 1] plus the best explaining path for every known candidate.
 
+        ``path_share`` is how much of the score the seeds decide when the query also names
+        an entity; when only one half applies, it is the whole score.
         ``seed_role`` words the explanation: "liked" for a user's liked items,
         "selected" when the seed is the item the user asked for more like.
         """
@@ -422,47 +459,21 @@ class TypedKnowledgeGraph:
         block = self.weights[candidate_rows]                       # candidates x entities
         rel_block = self.relations[candidate_rows]
 
-        linked, coverage = self._link(query)
-        query_scores = np.zeros(len(candidate_rows))
-        if linked:
-            linked_arr = np.array(linked, dtype=np.int64)
-            # Share of the named entities (weighted by rarity) the item is connected to,
-            # times the share of the query those entities account for.
-            # Any credited role counts: a query naming a person matches all their work.
-            connected = (rel_block[:, linked_arr] != 0).astype(np.float64)
-            total = float(self.idf[linked_arr].sum())
-            if total > 0:
-                query_scores = coverage * np.asarray(connected @ self.idf[linked_arr]).ravel() / total
-
-        seed_rows = np.array([self.item_index[s] for s in dict.fromkeys(seed_ids) if s in self.item_index], dtype=np.int64)
-        path_scores = np.zeros(len(candidate_rows))
-        profile = None
-        seed_columns = None
-        if seed_rows.size:
-            seed_columns = self.weights[seed_rows].tocsc()  # seed x entity, for "which liked item shares it" 
-            profile = np.asarray(self.weights[seed_rows].sum(axis=0)).ravel()
-            profile_norm = float(np.linalg.norm(profile))
-            if profile_norm > 0:
-                dots = block @ profile
-                cand_norms = np.sqrt(np.asarray(block.multiply(block).sum(axis=1)).ravel())
-                path_scores = dots / np.maximum(cand_norms * profile_norm, 1e-12)
+        linked, query_scores = self._query_scores(query, rel_block)
+        seed_rows, profile = self._seed_profile(seed_ids)
+        seed_columns = self.weights[seed_rows].tocsc() if seed_rows.size else None  # for "which liked item shares it"
+        path_scores = self._path_scores(block, profile)
+        scores = _blend(query_scores, path_scores, bool(linked), profile is not None, path_share)
 
         out: dict[str, dict[str, Any]] = {}
         for pos, (gid, row) in enumerate(rows.items()):
             q, p = float(query_scores[pos]), float(path_scores[pos])
-            # Average only the halves that apply: a query with no entity in it, or a
-            # user with no likes, must not halve the other half.
-            if profile is None:
-                score = q
-            elif not linked:
-                score = p
-            else:
-                score = 0.5 * q + 0.5 * p
-            path, text = self._explain(row, block[pos], rel_block[pos], linked, profile, seed_rows, seed_columns, q, p, seed_role)
-            out[gid] = {"kg_score": round(min(1.0, score), 6), "kg_path": path, "kg_explanation": text}
+            path, text = self._explain(row, block[pos], rel_block[pos], linked, profile, seed_rows, seed_columns, q, p, seed_role, path_share)
+            out[gid] = {"kg_score": round(min(1.0, float(scores[pos])), 6), "kg_path": path, "kg_explanation": text}
         return out
 
-    def _explain(self, row, weights_row, rel_row, linked, profile, seed_rows, seed_columns, q, p, seed_role="liked"):
+    def _explain(self, row, weights_row, rel_row, linked, profile, seed_rows, seed_columns, q, p, seed_role="liked",
+                 path_share=0.5):
         item_title = self.item_titles[row]
         cols = weights_row.indices
         if not len(cols):
@@ -474,7 +485,7 @@ class TypedKnowledgeGraph:
             return rel_name, f"{RELATIONS[rel_name][2]} {self.entity_names[entity]}"
 
         # Prefer the user path when it is the stronger half of the score.
-        if profile is not None and p >= MIN_EXPLAINED_PATH and p >= q:
+        if profile is not None and p >= MIN_EXPLAINED_PATH and path_share * p >= (1.0 - path_share) * q:
             contributions = weights_row.data * profile[cols]
             best = int(cols[int(np.argmax(contributions))])
             if profile[best] > 0:
@@ -530,6 +541,16 @@ class TypedKnowledgeGraph:
         })
         assert len(nodes) == n_items + len(self.entity_names)
         return nodes, edges
+
+
+def _blend(query_scores: np.ndarray, path_scores: np.ndarray, has_query: bool, has_seeds: bool, path_share: float) -> np.ndarray:
+    """Average only the halves that apply: a query with no entity in it, or a user with
+    no likes, must not water down the other half."""
+    if not has_seeds:
+        return query_scores
+    if not has_query:
+        return path_scores
+    return (1.0 - path_share) * query_scores + path_share * path_scores
 
 
 # ---------------------------------------------------------------------- edges
