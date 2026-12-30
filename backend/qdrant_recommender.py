@@ -389,8 +389,16 @@ class QdrantRecommender:
             # and the API says why the title itself is missing.
             # A genre is not such a title: "horror" went to the 18+ film
             # "#Horror", and every viewer without an age got Epic and Hackers.
+            # Nor is a title from outside the chosen domain: "calculator" in
+            # Finance is also a film, no finance item is like a film, and the
+            # page came back empty.
             hidden, visible = self.hidden_titles(query, content_type, audience)
-            if hidden and not visible and self._knowledge_graph().graph.genre_size(query) < TOPIC_GENRE_ITEMS:
+            if (
+                hidden
+                and not visible
+                and str(hidden[0]["content_type"]) in audience.allowed_content_types
+                and self._knowledge_graph().graph.genre_size(query) < TOPIC_GENRE_ITEMS
+            ):
                 results = self.recommend_from_item(
                     str(hidden[0]["global_id"]),
                     top_k=top_k,
@@ -690,8 +698,9 @@ class QdrantRecommender:
         content_type: str | None,
         audience: AudienceContext | None,
     ) -> tuple[list[dict[str, Any]], bool]:
-        """Items titled exactly ``query`` that the audience filter withholds (most established first),
-        and whether any item with that exact title is still visible."""
+        """Items titled exactly ``query`` that the audience filter withholds (those of the chosen
+        domain first, then most established first), and whether any item with that exact title is
+        still visible."""
         if audience is None or "title" not in getattr(self, "catalog", pd.DataFrame()).columns:
             return [], True
         tokens = _tokenize_lookup_text(query)
@@ -709,7 +718,10 @@ class QdrantRecommender:
         ]
         hidden = [item for item in items if not is_eligible(item, audience)]
         prominence = self._prominence_by_id()
-        hidden.sort(key=lambda item: -prominence.get(str(item["global_id"]), 0.0))
+        in_domain = audience.allowed_content_types
+        hidden.sort(
+            key=lambda item: (item["content_type"] not in in_domain, -prominence.get(str(item["global_id"]), 0.0))
+        )
         return hidden, len(hidden) < len(items)
 
     def hidden_title_notice(

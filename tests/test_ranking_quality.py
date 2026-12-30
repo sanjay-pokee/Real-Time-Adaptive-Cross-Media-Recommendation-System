@@ -489,6 +489,34 @@ def test_a_genre_is_searched_even_if_a_hidden_title_has_its_name(monkeypatch):
     assert {title for title, _ in found[:2]} == {"Mama", "Insidious"} and all(like is None for _, like in found)
 
 
+def test_a_word_is_searched_in_its_domain_even_if_a_film_elsewhere_has_its_name():
+    rows = [_row("movie:c:1", "Calculator", popularity=900.0),
+            _row("finance:c:2", "TaxCut", ctype="finance", categories="Tax Preparation", domain="finance"),
+            _row("finance:c:3", "Loan Planner", ctype="finance", categories="Loans, calculator", domain="finance")]
+    rec = _recommender(rows, {"movie:c:1": [1, 0], "finance:c:2": [0.2, 1], "finance:c:3": [0.6, 1]}, query_vector=[1, 0.5])
+    finance = AudienceContext(age=30, domain="finance")
+    plain = rec._search_vector
+    rec._search_vector = lambda *a, **k: [item for item in plain(*a, **k) if item["content_type"] == "finance"]
+    results = QdrantRecommender.recommend(rec, "calculator", top_k=3, audience=finance)
+    assert [item["title"] for item in results] == ["Loan Planner", "TaxCut"]
+    assert all(item.get("similar_to") is None for item in results)
+    notice = QdrantRecommender.hidden_title_notice(rec, "calculator", None, finance, results)
+    assert notice == "“Calculator” (movie, 0+) is hidden: it is outside the selected domain."
+
+
+def test_a_hidden_title_of_the_domain_counts_before_a_better_known_namesake_outside_it():
+    rows = _godfather_rows()
+    rows.append(_row("finance:g:5", "The Godfather", ctype="finance", domain="finance", popularity=99000.0))
+    vectors = {"movie:g:1": [1, 0], "movie:g:2": [1, 0.3], "movie:g:3": [0, 1], "finance:g:5": [1, 0.1]}
+    rec = _recommender(rows, vectors, query_vector=[0.6, 0.8])
+    teen = AudienceContext(age=15, domain="entertainment")
+    results = QdrantRecommender.recommend(rec, "The Godfather", top_k=3, audience=teen)
+    assert results[0]["title"] == "Mafia Family Story" and results[0]["similar_to"] == "The Godfather"
+    notice = QdrantRecommender.hidden_title_notice(rec, "The Godfather", None, teen, results)
+    assert notice == ("“The Godfather” (2 items, 18+) is hidden: this profile's age is 15."
+                      " Showing similar titles you can see.")
+
+
 def test_an_adult_sees_the_title_and_no_notice():
     rows = _godfather_rows()
     rec = _recommender(rows, {"movie:g:1": [1, 0], "movie:g:2": [1, 0.3], "movie:g:3": [0, 1]}, query_vector=[0.6, 0.8])
