@@ -157,6 +157,45 @@ def test_everyday_words_reach_formal_genres():
     assert sorted(g.entity_names[e] for e in g.link_query("rom com")) == ["Comedy", "Romance"]
 
 
+def _tagged(*categories):
+    rows = [(f"movie:{n}", "movie", "tmdb_api", f"T{n}", f"Person {n}", text, "entertainment") for n, text in enumerate(categories)]
+    return TypedKnowledgeGraph.from_catalog(
+        pd.DataFrame(rows, columns=["global_id", "content_type", "source", "title", "creators", "categories", "domain"]))
+
+
+def test_a_genre_that_is_also_a_rare_keyword_counts_once():
+    g = _tagged("Thriller", "Thriller", "Thriller, thriller", "Drama, thriller", "Drama")
+    assert len(g.link_query("thriller")) == 2       # the genre and the keyword
+    ids = [str(gid) for gid in g.item_ids]
+    for query in ("thriller", "thrillers", "thriller movies"):
+        assert g.quick_scores(query, ids) == {gid: pytest.approx(1.0) for gid in ids[:4]}
+        assert {gid: share for gid, share in g.entity_candidates(query, 10)} == {gid: pytest.approx(1.0) for gid in ids[:4]}
+
+
+def test_two_different_names_still_both_count():
+    g = _tagged("Romance, Comedy", "Romance", "Comedy, comedy", "Drama")
+    scores = g.quick_scores("romantic comedy", [str(gid) for gid in g.item_ids])
+    assert scores["movie:0"] == pytest.approx(1.0)
+    assert 0 < scores["movie:1"] < 1 and 0 < scores["movie:2"] < 1 and "movie:3" not in scores
+
+
+def test_a_tag_spelled_like_the_nickname_is_not_a_third_thing():
+    g = _tagged("Romance, Comedy", "Romantic Comedy", "Comedy", "Drama")
+    scores = g.quick_scores("romantic comedy", [str(gid) for gid in g.item_ids])
+    assert scores["movie:0"] == scores["movie:1"] == pytest.approx(1.0)
+    assert 0 < scores["movie:2"] < 1
+
+
+def test_inside_a_sentence_a_matching_word_is_only_a_hint():
+    g = _tagged("Thriller", "Thriller, thriller", "Thriller", "Thriller", "Drama")
+    ids = [str(gid) for gid in g.item_ids]
+    named = g.quick_scores("thriller", ids)
+    assert named["movie:0"] == named["movie:1"]
+    query = "thriller where neighbours quietly rebuild an abandoned lighthouse"
+    told = g.quick_scores(query, ids)
+    assert 0 < told["movie:0"] < told["movie:1"] <= g.query_coverage(query) + 1e-9
+
+
 def test_plural_query_words_reach_singular_keywords(graph):
     # TMDb tags are singular; "old man flies his house with balloons" never reached Up ("balloon").
     assert [graph.entity_names[e] for e in graph.link_query("films about toys")] == ["toy"]

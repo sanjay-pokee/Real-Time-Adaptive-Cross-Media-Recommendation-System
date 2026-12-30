@@ -470,6 +470,25 @@ def test_a_title_the_viewer_cannot_see_is_answered_with_what_is_like_it():
     assert notice.endswith("Showing similar titles you can see.")
 
 
+def test_a_genre_is_searched_even_if_a_hidden_title_has_its_name(monkeypatch):
+    rows = [_row("movie:t:1", "#Horror", categories="Horror"), _row("movie:t:2", "Hackers", categories="Drama"),
+            _row("movie:t:3", "Mama", categories="Horror"), _row("movie:t:4", "Insidious", categories="Horror")]
+    rows[0]["maturity"], rows[0]["audience_min_age"] = "adult", 18
+    vectors = {"movie:t:1": [1, 0], "movie:t:2": [1, 0], "movie:t:3": [0.6, 0.8], "movie:t:4": [0.6, 0.8]}
+    no_age = AudienceContext(age=None)
+
+    def titles():
+        rec = _recommender(rows, vectors, query_vector=[1, 0.3])
+        plain = rec._search_vector
+        rec._search_vector = lambda *a, **k: [item for item in plain(*a, **k) if item["title"] != "#Horror"]
+        return [(item["title"], item.get("similar_to")) for item in QdrantRecommender.recommend(rec, "horror", top_k=3, audience=no_age)]
+
+    assert all(like == "#Horror" for _, like in titles())    # a small subject may well be the title
+    monkeypatch.setattr(qr, "TOPIC_GENRE_ITEMS", 3)
+    found = titles()
+    assert {title for title, _ in found[:2]} == {"Mama", "Insidious"} and all(like is None for _, like in found)
+
+
 def test_an_adult_sees_the_title_and_no_notice():
     rows = _godfather_rows()
     rec = _recommender(rows, {"movie:g:1": [1, 0], "movie:g:2": [1, 0.3], "movie:g:3": [0, 1]}, query_vector=[0.6, 0.8])

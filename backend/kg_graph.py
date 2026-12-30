@@ -250,7 +250,12 @@ class TypedKnowledgeGraph:
     # ------------------------------------------------------------- query links
     def link_query(self, query: str) -> list[int]:
         """Entity ids named in the query, longest match first (no overlapping tokens)."""
-        return self._link(query)[0]
+        return list(dict.fromkeys(entity for named in self._link(query)[0] for entity in named))
+
+    def genre_size(self, query: str) -> int:
+        """How many items the genre (or subject) called exactly ``query`` has; 0 if there is none."""
+        genre = ENTITY_TYPES.index("genre")
+        return max((int(self.degree[e]) for e in self.name_index.get(_norm(query), []) if self.entity_types[e] == genre), default=0)
 
     def query_coverage(self, query: str) -> float:
         """Share of the query's meaningful words that the linked entities account for.
@@ -262,10 +267,11 @@ class TypedKnowledgeGraph:
         """
         return self._link(query)[1]
 
-    def _link(self, query: str) -> tuple[list[int], float]:
+    def _link(self, query: str) -> tuple[list[list[int]], float]:
+        """What the query names, each as the entities going by that name, and the coverage."""
         tokens = _TOKEN.findall(str(query or "").lower())
         used = [False] * len(tokens)
-        linked: list[int] = []
+        linked: list[list[int]] = []
         for size in range(min(MAX_QUERY_NGRAM, len(tokens)), 0, -1):
             for start in range(0, len(tokens) - size + 1):
                 if any(used[start:start + size]):
@@ -277,26 +283,48 @@ class TypedKnowledgeGraph:
                     # "nolan movies", "songs by drake": the kind of item asked
                     # for, not the book subject "Movies" or the genre "Songs".
                     continue
-                hits = list(self.name_index.get(phrase, []))
-                for target in QUERY_ALIASES.get(phrase, ()):
-                    hits.extend(self.name_index.get(target, []))
+                own = list(self.name_index.get(phrase, []))
                 # TMDb keywords are singular ("balloon", "zombie", "robot");
                 # people search in plurals. "balloons" only reached a book
                 # subject of three children's books, never Up, tagged "balloon".
                 for singular in _singulars(phrase):
                     found = [e for e in self.name_index.get(singular, []) if int(self.entity_types[e]) in _TOPIC_TYPES]
                     if found:
-                        hits.extend(found)
+                        own.extend(found)
                         break
+                # "romantic comedy" stands for Romance and Comedy; the few items tagged
+                # with the phrase itself meet both.
+                targets = [self.name_index[t] for t in QUERY_ALIASES.get(phrase, ()) if t in self.name_index]
+                named = [target + own for target in targets] or [own]
                 if size == 1 and len(tokens) > 1:
-                    hits = [e for e in hits if self._links_as_word(e, phrase)]
-                if hits:
-                    linked.extend(hits)
+                    named = [[e for e in hits if self._links_as_word(e, phrase)] for hits in named]
+                named = [list(dict.fromkeys(hits)) for hits in named if hits]
+                if named:
+                    linked.extend(named)
                     for k in range(start, start + size):
                         used[k] = True
         meaningful = [k for k, token in enumerate(tokens) if token not in COVERAGE_IGNORE and len(token) >= 2]
         coverage = sum(used[k] for k in meaningful) / len(meaningful) if meaningful else 1.0
-        return list(dict.fromkeys(linked)), coverage
+        return linked, coverage
+
+    def _named_share(self, named: list[list[int]], coverage: float, relations: sparse.spmatrix) -> np.ndarray:
+        """Per row, the share of what the query names (weighted by rarity) it is connected to.
+
+        Entities going by one name are one thing, met by any of them. "Science Fiction" is a
+        genre of 3,118 items and a TMDb keyword of 16; adding the two up gave a film with only
+        the genre a third of the match, and the 16 all of it. That holds as far as the query
+        consists of names (``coverage``). Inside a described plot a matching word is a hint,
+        and there each entity keeps counting on its own, which asks for more of them.
+        """
+        entities = np.array(list(dict.fromkeys(entity for one in named for entity in one)), dtype=np.int64)
+        rarity = self.idf[entities]
+        name_rarity = np.array([float(self.idf[one].min()) for one in named])
+        if rarity.sum() <= 0 or name_rarity.sum() <= 0:
+            return np.zeros(relations.shape[0])
+        # Any credited role counts: a query naming a person matches all their work.
+        connected = np.asarray((relations[:, entities] != 0).todense())
+        met = np.column_stack([connected[:, np.isin(entities, one)].any(axis=1) for one in named])
+        return coverage * (met @ name_rarity / name_rarity.sum()) + (1.0 - coverage) * (connected @ rarity / rarity.sum())
 
     def _links_as_word(self, entity: int, word: str) -> bool:
         """Whether one word inside a longer query may stand for ``entity``.
@@ -346,15 +374,10 @@ class TypedKnowledgeGraph:
         (per item row, e.g. prominence) to choose among a large tie. ``allowed``
         (per item row) restricts the candidates, e.g. to one decade.
         """
-        linked = self.link_query(query)
-        if not linked or limit <= 0:
+        named, coverage = self._link(query)
+        if not named or limit <= 0:
             return []
-        linked_arr = np.array(linked, dtype=np.int64)
-        connected = (self._relations_by_entity()[:, linked_arr] != 0).astype(np.float64)
-        total = float(self.idf[linked_arr].sum())
-        if total <= 0:
-            return []
-        share = np.asarray(connected @ self.idf[linked_arr]).ravel() / total
+        share = self._named_share(named, coverage, self._relations_by_entity())
         keep = share > 0
         if allowed is not None:
             keep &= allowed
@@ -388,18 +411,11 @@ class TypedKnowledgeGraph:
         return any(seed in self.item_index for seed in seed_ids) and bool(self.link_query(query))
 
     def _query_scores(self, query: str, rel_block: sparse.csr_matrix) -> tuple[list[int], np.ndarray]:
-        """The entities a query names, and the share of them (weighted by rarity) each row is
-        connected to, times the share of the query those entities account for."""
-        linked, coverage = self._link(query)
-        scores = np.zeros(rel_block.shape[0])
-        if linked:
-            linked_arr = np.array(linked, dtype=np.int64)
-            # Any credited role counts: a query naming a person matches all their work.
-            connected = (rel_block[:, linked_arr] != 0).astype(np.float64)
-            total = float(self.idf[linked_arr].sum())
-            if total > 0:
-                scores = coverage * np.asarray(connected @ self.idf[linked_arr]).ravel() / total
-        return linked, scores
+        """The entities a query names, and each row's share of them times the share of the
+        query they account for."""
+        named, coverage = self._link(query)
+        scores = coverage * self._named_share(named, coverage, rel_block) if named else np.zeros(rel_block.shape[0])
+        return [entity for entities in named for entity in entities], scores
 
     def _seed_profile(self, seed_ids: Iterable[str]) -> tuple[np.ndarray, np.ndarray | None]:
         """Rows of the known seeds and the sum of their entity vectors (None without a seed)."""

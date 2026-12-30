@@ -88,6 +88,8 @@ STARTER_BLEND_RATING = {"movie", "show"}
 
 # Knowledge-graph candidates added to the vector pool per request.
 ENTITY_CANDIDATES = 150
+# A genre of at least this many items is a topic, even if a title is called the same.
+TOPIC_GENRE_ITEMS = 100
 
 # Synopsis-only neighbours added to the pool per request (backend/plot_index.py).
 PLOT_CANDIDATES = 150
@@ -385,8 +387,10 @@ class QdrantRecommender:
             # PG-13 films the profile liked: Inception, Michael, Batman Begins.
             # What the viewer can see that is most like the title answers better,
             # and the API says why the title itself is missing.
+            # A genre is not such a title: "horror" went to the 18+ film
+            # "#Horror", and every viewer without an age got Epic and Hackers.
             hidden, visible = self.hidden_titles(query, content_type, audience)
-            if hidden and not visible:
+            if hidden and not visible and self._knowledge_graph().graph.genre_size(query) < TOPIC_GENRE_ITEMS:
                 results = self.recommend_from_item(
                     str(hidden[0]["global_id"]),
                     top_k=top_k,
