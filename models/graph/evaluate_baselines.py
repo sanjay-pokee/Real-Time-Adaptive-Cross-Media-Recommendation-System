@@ -13,7 +13,9 @@ validation item is part of the user's history (only the sequential model can use
         --domain industrial_and_scientific --models sasrec_ce --seeds 42 43 44 \\
         --report-dir reports/benchmarks/journal/baselines --per-user-dir datasets/amazon/baselines_peruser
 
-A run that finds its own finished reports skips them, so it can be continued.
+A run that finds its own finished reports skips them, so it can be continued. ``--split date``
+cuts every user at the same calendar day (``models.graph.splits``); give it its own ``--domain``
+name, since the settings are tuned again.
 """
 
 from __future__ import annotations
@@ -25,7 +27,6 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import torch
 
 from models.graph.baselines import GRIDS, MODELS, Baseline, BaselineConfig, build, fit
@@ -35,12 +36,12 @@ from models.graph.evaluate_hybrid_ablation import (
     item_entities,
     load_item_metadata,
     per_user_metrics,
-    split_train_val_test,
 )
 from models.graph.evaluate_learned_fusion import free_gpu
 from models.graph.kg_entities import with_people
 from models.graph.learned_fusion import history_mask
 from models.graph.lightgcn import build_training_interactions
+from models.graph.splits import SPLITS, split_interactions
 
 
 @dataclass
@@ -48,10 +49,12 @@ class Data:
     user_rows: dict[str, int]
     item_ids: list[str]
     train_hist: dict[str, np.ndarray]
+    val_hist: dict[str, np.ndarray]
     val_rel: dict[str, np.ndarray]
     test_hist: dict[str, np.ndarray]
     test_rel: dict[str, np.ndarray]
     entities: list[set[str]]
+    about: dict  # how the data was split
 
     @property
     def histories(self) -> list[np.ndarray]:
@@ -59,7 +62,7 @@ class Data:
 
     def val_users(self, count: int, seed: int) -> list[str]:
         """The validation users evaluate_learned_fusion draws for this seed."""
-        users = sorted(u for u in self.val_rel if u in self.user_rows and u in self.train_hist)
+        users = sorted(u for u in self.val_rel if u in self.user_rows and u in self.val_hist)
         if count and len(users) > count:
             users = sorted(np.random.default_rng(seed).choice(users, size=count, replace=False).tolist())
         return users
@@ -68,7 +71,7 @@ class Data:
         return sorted(u for u in self.test_rel if u in self.user_rows and u in self.test_hist)
 
 
-def load_data(dataset: Path, metadata: Path, sample_users: int = 0) -> Data:
+def load_data(dataset: Path, metadata: Path, sample_users: int = 0, how: str = "last-out") -> Data:
     from models.graph.datasets import prepare_interactions
 
     frame = prepare_interactions(dataset)
@@ -76,15 +79,16 @@ def load_data(dataset: Path, metadata: Path, sample_users: int = 0) -> Data:
         users = np.sort(frame["user_id"].unique())
         chosen = np.random.default_rng(0).choice(users, size=min(sample_users, len(users)), replace=False)
         frame = frame[frame["user_id"].isin(chosen)]
-    train, val, test = split_train_val_test(frame)
-    _, user_rows, item_rows = build_training_interactions(train)  # the numbering LightGCN uses
+    split = split_interactions(frame, how)
+    _, user_rows, item_rows = build_training_interactions(split.train)  # the numbering LightGCN uses
     item_ids = list(item_rows)
     meta = load_item_metadata(metadata, item_ids)
     return Data(
         user_rows=user_rows, item_ids=item_ids,
-        train_hist=_index_rows(train, item_rows), val_rel=_index_rows(val, item_rows),
-        test_hist=_index_rows(pd.concat([train, val]), item_rows), test_rel=_index_rows(test, item_rows),
-        entities=with_people(item_entities(meta), meta["store"]),
+        train_hist=_index_rows(split.train, item_rows),
+        val_hist=_index_rows(split.val_history, item_rows), val_rel=_index_rows(split.val, item_rows),
+        test_hist=_index_rows(split.test_history, item_rows), test_rel=_index_rows(split.test, item_rows),
+        entities=with_people(item_entities(meta), meta["store"]), about=split.about,
     )
 
 
@@ -127,7 +131,7 @@ def run_model(name: str, data: Data, args: argparse.Namespace, device: torch.dev
         users = data.val_users(args.val_users, config.seed)
         model = build(name, data.histories, len(data.item_ids), config, device, data.entities)
         fitted = fit(model, lambda m: float(
-            score_users(m, users, data, data.train_hist, data.val_rel, device, args.eval_batch)["ndcg@20"].mean()))
+            score_users(m, users, data, data.val_hist, data.val_rel, device, args.eval_batch)["ndcg@20"].mean()))
         log(f"{name} seed {config.seed} {changed(config)}: validation NDCG@20 {fitted['validation_ndcg@20']:.4f} "
             f"at epoch {fitted['best_epoch']} of {fitted['epochs']}, {fitted['seconds']:.0f}s")
         return model, fitted
@@ -138,6 +142,8 @@ def run_model(name: str, data: Data, args: argparse.Namespace, device: torch.dev
         report_path, per_user_path, vectors_path = paths(seed)
         if report_path.exists() and per_user_path.exists():
             stored = json.loads(report_path.read_text(encoding="utf-8"))
+            if stored["protocol"]["split"] != data.about["split"]:
+                raise ValueError(f"{report_path} holds results of another split; use another --domain name or folder")
             chosen = chosen or BaselineConfig(**stored["config"])
             log(f"{name} seed {seed}: already done")
             continue
@@ -172,7 +178,7 @@ def run_model(name: str, data: Data, args: argparse.Namespace, device: torch.dev
             "domain": args.domain, "dataset": args.dataset.name, "model": name, "seed": seed,
             "config": asdict(model.config), "tuned_at_seed": args.seeds[0],
             "protocol": {
-                "split": "chronological per user; last 2 positives test, previous 1 validation, rest train",
+                **data.about,
                 "candidates": "full training catalogue minus the user's history", "selected_by": "validation NDCG@20",
                 "val_users": len(data.val_users(args.val_users, seed)), "test_users": len(test_users),
                 "users": len(data.user_rows), "items": len(data.item_ids), "sample_users": args.sample_users,
@@ -186,7 +192,7 @@ def run_model(name: str, data: Data, args: argparse.Namespace, device: torch.dev
                 model.scale.tolist()))
         if vectors_path:
             save_vectors(vectors_path, model, data, {
-                "val": (data.val_users(args.val_users, seed), data.train_hist), "test": (test_users, data.test_hist),
+                "val": (data.val_users(args.val_users, seed), data.val_hist), "test": (test_users, data.test_hist),
             }, args.eval_batch)
         per_user_path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(per_user_path, users=np.array(test_users),
@@ -211,6 +217,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--metadata", type=Path, required=True)
     parser.add_argument("--domain", required=True, help="name used in the output files")
+    parser.add_argument("--split", choices=SPLITS, default="last-out", help="hold out each user's last items, or cut by date")
     parser.add_argument("--models", nargs="+", choices=MODELS, default=list(MODELS))
     parser.add_argument("--seeds", nargs="+", type=int, default=[42, 43, 44], help="settings are tuned at the first")
     parser.add_argument("--report-dir", type=Path, required=True)
@@ -232,7 +239,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"[{time.perf_counter() - clock:6.0f}s] {args.domain} {message}", flush=True)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    data = load_data(args.dataset, args.metadata, args.sample_users)
+    data = load_data(args.dataset, args.metadata, args.sample_users, args.split)
     log(f"{len(data.user_rows):,} users, {len(data.item_ids):,} items, {len(data.test_users()):,} test users, {device}")
     for name in args.models:
         run_model(name, data, args, device, log)

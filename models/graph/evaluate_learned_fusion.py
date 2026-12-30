@@ -19,6 +19,9 @@ training interactions only.
         --metadata datasets/amazon/kaggle_dec14/Industrial_and_Scientific_benchmark.csv \\
         --graph-cache datasets/amazon/kaggle_dec14/graph_cache_industrial_and_scientific_seed42_raw.npz \\
         --report reports/benchmarks/journal/learned/industrial_and_scientific_seed42.json
+
+``--split date`` cuts every user at the same calendar day instead (``models.graph.splits``).
+It needs its own ``--graph-cache``: a graph trained on the other split has seen the test period.
 """
 
 from __future__ import annotations
@@ -50,13 +53,13 @@ from models.graph.evaluate_hybrid_ablation import (
     item_texts,
     load_item_metadata,
     per_user_metrics,
-    split_train_val_test,
     typed_entity_matrix,
     typed_kg_scores,
 )
 from models.graph.kg_entities import with_people
 from models.graph.learned_fusion import FusionGate, LearnedKG, train_gate, train_kg
 from models.graph.lightgcn import LightGCNConfig
+from models.graph.splits import SPLITS, split_interactions
 
 SIGNALS = ("S", "E", "Gc", "G", "Ko", "Kt", "K", "P")
 # Weight of the neutral tie-break: small enough to decide only ties, large enough to survive
@@ -367,6 +370,14 @@ def by_history(per_user: dict[str, np.ndarray], lengths: np.ndarray, names: list
     ]
 
 
+def check_graph(train: pd.DataFrame, user_ids: list[str], item_ids: list[str]) -> None:
+    """Refuse cached embeddings of another training set: they may have seen the test items."""
+    for column, ids in (("user_id", user_ids), ("entity_id", item_ids)):
+        if set(train[column].astype(str).unique()) != set(ids):
+            raise ValueError(f"the graph cache was trained on other data: its {column}s are not those of this "
+                             "split's training set; pass a new --graph-cache")
+
+
 def free_gpu(device: torch.device) -> None:
     """Hand cached blocks back, so a small card does not spill into system memory."""
     if device.type == "cuda":
@@ -383,11 +394,13 @@ def run(args: argparse.Namespace) -> dict:
 
     torch.manual_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    train, val, test = split_train_val_test(prepare_interactions(args.dataset))
+    split = split_interactions(prepare_interactions(args.dataset), args.split)
+    train = split.train
     config = LightGCNConfig(embedding_dim=64, num_layers=3, learning_rate=0.001, weight_decay=0.0001,
                             epochs=60, batch_size=4096, seed=args.seed)
     user_raw, item_raw, user_ids, item_ids, _, raw = _graph_embeddings(train, config, args.graph_cache)
     user_ids, item_ids = [str(u) for u in user_ids], [str(i) for i in item_ids]
+    check_graph(train, user_ids, item_ids)
     dot_user, dot_item, _ = graph_vectors(user_raw, item_raw, raw, "dot", device, args.seed)
     cos_user, cos_item, _ = graph_vectors(user_raw, item_raw, raw, "cosine", device, args.seed)
     user_rows = {u: i for i, u in enumerate(user_ids)}
@@ -408,9 +421,10 @@ def run(args: argparse.Namespace) -> dict:
     popular = torch.as_tensor(popularity / popularity.max(), device=device)
 
     train_hist = _index_rows(train, item_to_idx)
-    val_rel = _index_rows(val, item_to_idx)
-    test_rel = _index_rows(test, item_to_idx)
-    test_hist = _index_rows(pd.concat([train, val]), item_to_idx)
+    val_hist = _index_rows(split.val_history, item_to_idx)
+    val_rel = _index_rows(split.val, item_to_idx)
+    test_hist = _index_rows(split.test_history, item_to_idx)
+    test_rel = _index_rows(split.test, item_to_idx)
 
     kg = LearnedKG(entities, device)
     start_kg = kg.describe()
@@ -436,10 +450,10 @@ def run(args: argparse.Namespace) -> dict:
     )
 
     # The same validation users as evaluate_hybrid_ablation draws for this seed.
-    val_users = sorted(u for u in val_rel if u in user_rows and u in train_hist)
+    val_users = sorted(u for u in val_rel if u in user_rows and u in val_hist)
     if args.val_users and len(val_users) > args.val_users:
         val_users = sorted(np.random.default_rng(args.seed).choice(val_users, size=args.val_users, replace=False).tolist())
-    pool = build_pool(val_users, user_rows, train_hist, val_rel, bench, args.eval_batch)
+    pool = build_pool(val_users, user_rows, val_hist, val_rel, bench, args.eval_batch)
     log(f"validation pool: {len(val_users):,} users x {pool.gaps.shape[1]:,} candidates")
 
     systems = list(SYSTEMS)
@@ -462,7 +476,7 @@ def run(args: argparse.Namespace) -> dict:
     checked = [(s, weights[label(s)]) for s in systems]
     rng = np.random.default_rng(0)
     checked += [(s, rng.choice(weight_grid(len(s)))) for s in systems if len(s) >= 4 for _ in range(3)]
-    error = pool_error(val_users[:2000], user_rows, train_hist, val_rel, bench, pool, checked, args.eval_batch)
+    error = pool_error(val_users[:2000], user_rows, val_hist, val_rel, bench, pool, checked, args.eval_batch)
     log(f"pool vs whole catalogue: NDCG@20 differs by at most {error:.1e} over {len(checked)} weightings")
 
     centre, spread = pool.features.mean(dim=0), pool.features.std(dim=0).clamp(min=1e-6)
@@ -506,7 +520,7 @@ def run(args: argparse.Namespace) -> dict:
     report = {
         "dataset": args.dataset.name, "seed": args.seed, "encoder": args.encoder,
         "protocol": {
-            "split": "chronological per user; last 2 positives test, previous 1 validation, rest train",
+            **split.about,
             "ties": "fixed random order per user", "popularity": "own signal, log(1 + train count) / max",
             "val_users": len(val_users), "test_users": len(test_users), "pool_error_ndcg@20": error,
             "selected_by": "validation NDCG@20", "grid": RATIO_GRID,
@@ -549,6 +563,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dataset", type=Path, required=True)
     parser.add_argument("--metadata", type=Path, required=True)
+    parser.add_argument("--split", choices=SPLITS, default="last-out", help="hold out each user's last items, or cut by date")
     parser.add_argument("--graph-cache", type=Path, default=None, help="raw LightGCN embeddings; trained if missing")
     parser.add_argument("--vector-cache", type=Path, default=None, help="item text vectors (.npz), shared by seeds")
     parser.add_argument("--encoder", default="sentence-transformers/all-MiniLM-L6-v2")

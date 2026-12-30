@@ -14,6 +14,7 @@ from models.graph.evaluate_hybrid_ablation import (
     combine,
     entity_matrix,
     per_user_metrics,
+    split_train_val_test,
     typed_entity_matrix,
     typed_kg_scores,
 )
@@ -209,7 +210,7 @@ def test_whole_run_from_files(tmp_path, monkeypatch):
         "parent_asin": items, "title": items, "description": "", "categories": [f"cat {rng.integers(5)}" for _ in items],
         "store": [f"brand {rng.integers(12)}" for _ in items], "main_category": [f"main {rng.integers(3)}" for _ in items],
     }).to_csv(tmp_path / "meta.csv", index=False)
-    train = bench.split_train_val_test(frame)[0]
+    train = split_train_val_test(frame)[0]
     known = sorted(train["entity_id"].unique())
     np.savez(tmp_path / "graph.npz", users=rng.normal(size=(90, 8)).astype(np.float32),
              items=rng.normal(size=(len(known), 8)).astype(np.float32),
