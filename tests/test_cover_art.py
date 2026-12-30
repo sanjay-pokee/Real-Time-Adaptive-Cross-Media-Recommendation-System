@@ -91,16 +91,18 @@ def test_the_demo_list_holds_only_items_without_a_picture(tmp_path, monkeypatch)
     assert covers.without_cover_in_demo() == {"music:a:1"}
 
 
-def test_new_covers_fill_only_what_was_empty(tmp_path, monkeypatch):
-    cache = tmp_path / "cache.csv"
-    pd.DataFrame({"global_id": ["m:1", "m:2", "m:3"], "image_url": ["https://new/1", "https://new/2", ""]}).to_csv(cache, index=False)
-    monkeypatch.setattr(builder, "COVER_ART_CACHE_PATH", cache)
-    after = refresh_covers.with_covers(pd.DataFrame({"global_id": ["m:1", "m:2", "m:3"], "image_url": ["nan", "https://old/2", "nan"]}))
-    assert list(after["image_url"]) == ["https://new/1", "https://old/2", ""]
+def test_found_covers_fill_correct_and_clear():
+    covers = {"m:1": "https://new/1", "m:2": "https://right/2", "m:3": "", "m:4": ""}
+    ids = ["m:1", "m:2", "m:3", "m:4", "b:5"]
+    after = refresh_covers.with_covers(pd.DataFrame(
+        {"global_id": ids, "image_url": ["nan", "https://wrong/2", "https://wrong/3", "nan", "https://book/5"]}), covers)
+    assert list(after["image_url"]) == ["https://new/1", "https://right/2", "", "", "https://book/5"]
 
-    demo = {"items": {"m:1": {"image_url": None}, "m:2": {"image_url": "https://shown/2"}, "m:3": {"image_url": None}}}
-    assert refresh_covers.fill_demo(demo, dict(zip(after["global_id"], after["image_url"]))) == 1
-    assert [item["image_url"] for item in demo["items"].values()] == ["https://new/1", "https://shown/2", None]
+    demo = {"items": dict(zip(ids, [{"image_url": url} for url in (None, "https://wrong/2", "https://wrong/3", None, "https://book/5")]))}
+    demo["browse"] = {"all|18": {"hero": ["m:2", "m:3"], "rows": [{"title": "New", "items": ["m:1", "m:3", "b:5"]}]}}
+    assert refresh_covers.update_demo(demo, covers) == 3
+    assert demo["browse"]["all|18"] == {"hero": ["m:2"], "rows": [{"title": "New", "items": ["m:1", "b:5"]}]}
+    assert [item["image_url"] for item in demo["items"].values()] == ["https://new/1", "https://right/2", None, None, "https://book/5"]
 
 
 class MusicBrainz:

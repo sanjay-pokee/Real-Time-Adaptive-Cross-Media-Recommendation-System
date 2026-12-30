@@ -118,10 +118,11 @@ DEMO_PATH = PROJECT_ROOT / "frontend" / "public" / "demo-snapshot.json"
 OTHER_RECORDINGS = frozenset(
     "remix remixed live acoustic instrumental karaoke cover tribute sped slowed cappella demo reprise nightcore".split())
 
-# Archive pictures not to use: a nearly nude and a gory cover on songs shown from
-# 13 up, and a scan carrying a download site's watermark.
+# Archive pictures not to use: two nearly nude covers and a gory one on songs shown
+# from 13 up, and a scan carrying a download site's watermark.
 UNSUITABLE_COVERS = frozenset({
     "c4d999c3-983d-4149-8580-9ccb4567a12a",
+    "2a3b6091-3b3e-4a8c-b397-538537bd24ab",
     "130ef8f7-04e9-4555-94f0-3f9a87071740",
     "3357920a-3661-4716-9db2-5a371445137e",
 })
