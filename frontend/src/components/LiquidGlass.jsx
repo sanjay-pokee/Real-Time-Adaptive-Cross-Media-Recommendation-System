@@ -9,8 +9,8 @@ import { useEffect, useId, useRef, useState } from 'react';
  * backdrop. Only Chromium runs SVG filters on a backdrop; other browsers, and
  * slower machines, keep the plain frosted layer from globals.css.
  *
- * Used for the menu, the search box and the title page's bar, and nowhere else:
- * each one redraws whatever moves behind it.
+ * Used for the menu, the search box and the few buttons that float over a
+ * picture, and nowhere else: each one redraws whatever moves behind it.
  */
 const canBend = (() => {
   if (typeof window === 'undefined') return false;
@@ -109,4 +109,9 @@ export default function LiquidGlass({
       {children}
     </Tag>
   );
+}
+
+/** A button made of the same glass. */
+export function GlassButton({ className = '', ...rest }) {
+  return <LiquidGlass as="button" type="button" rim={15} bend={42} blur={2} className={`glass-btn ${className}`} {...rest} />;
 }

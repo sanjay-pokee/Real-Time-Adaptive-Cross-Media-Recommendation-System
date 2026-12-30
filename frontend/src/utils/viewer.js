@@ -1,11 +1,13 @@
 /**
  * What this browser remembers about the person using it: their age, asked once,
- * and what they searched for. Kept per signed-in account; every demo profile
- * shares one entry, because it is the same person trying each of them.
+ * what they searched for and whom they follow. Kept per signed-in account; every
+ * demo profile shares one entry, because it is the same person trying each of them.
  */
 const AGE_KEY = 'nexus_viewer_age';
 const RECENT_KEY = 'nexus_recent_searches';
+const FOLLOW_KEY = 'nexus_following';
 const MAX_RECENT = 8;
+const MAX_FOLLOWED = 60;
 
 export function viewerKey(user) {
   return user?.authType === 'account' ? user.id : 'demo';
@@ -56,5 +58,19 @@ export function addRecent(viewer, query) {
 export function removeRecent(viewer, query) {
   const next = query === undefined ? [] : readRecent(viewer).filter((entry) => !same(entry, query));
   write(RECENT_KEY, viewer, next);
+  return next;
+}
+
+/** The people this viewer follows, latest first: [{ ref, name, photo_url }]. */
+export function readFollowed(viewer) {
+  const saved = readAll(FOLLOW_KEY)[viewer];
+  return Array.isArray(saved) ? saved.filter((person) => person?.ref && person.name).slice(0, MAX_FOLLOWED) : [];
+}
+
+export function toggleFollowed(viewer, { ref, name, photo_url }) {
+  const before = readFollowed(viewer);
+  const others = before.filter((person) => person.ref !== ref);
+  const next = others.length < before.length ? others : [{ ref, name, photo_url }, ...others];
+  write(FOLLOW_KEY, viewer, next);
   return next;
 }

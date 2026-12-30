@@ -1,34 +1,40 @@
-import { ArrowLeft, ArrowUpRight, ChevronDown, Play, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Play, Sparkles } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSimilarItems } from '../api/client';
-import { splitCategories } from '../utils/categories';
 import { contentTypeLabel, contentTypeName } from '../utils/contentTypes';
 import { artShape, backdropArt, tinyArtUrl } from '../utils/images';
 import { bestLink } from '../utils/openLinks';
 import { tintPage } from '../utils/palette';
 import { factsOf, shortReason } from '../utils/reasons';
-import { plainText } from '../utils/text';
-import { useWatch } from '../utils/useWatch';
+import { plainText, runningTime } from '../utils/text';
+import { useCredits, useWatch } from '../utils/useWatch';
 import Art from './Art';
+import BrandIcon from './BrandIcon';
 import ContentFilter from './ContentFilter';
 import ExplainPanel from './ExplainPanel';
+import Facts from './Facts';
 import InteractionButtons from './InteractionButtons';
-import LiquidGlass from './LiquidGlass';
 import MaturityBadge from './MaturityBadge';
 import OpenIn from './OpenIn';
+import PageBar from './PageBar';
+import { Makers, PeopleRow } from './People';
+import PersonPage from './PersonPage';
 import PosterCard from './PosterCard';
 import Sheet from './Sheet';
+import StudioPage from './StudioPage';
 import AdvisoryBanner from './AdvisoryBanner';
 import TitleLogo from './TitleLogo';
 
 /**
- * One title, full screen, over the page it was opened from.
+ * One title, person or studio, full screen, over the page it was opened from.
  *
  * A modal <dialog> with its own scrolling, so the page behind keeps its place
  * and the browser handles focus and Esc. `onBack` steps back through history.
  */
-export default function TitlePage({ item, results, query, userId, audience, effectiveAge, similarTypes, advisory, onOpen, onBack, onToast }) {
+export default function TitlePage({ item, depth, audience, followed, onFollow, onOpen, onPerson, onStudio, onBack, onNavigate, onSearch, onSetAge, ...rest }) {
   const ref = useRef(null);
+  const heading = useRef(null);
+  const [scrolled, setScrolled] = useState(false);
   const back = useRef(onBack);
   useEffect(() => { back.current = onBack; }, [onBack]);
 
@@ -53,42 +59,51 @@ export default function TitlePage({ item, results, query, userId, audience, effe
     };
   }, []);
 
+  // A page opened starts at its top; one returned to is where it was left.
+  const places = useRef(new Map());
+  const lastDepth = useRef(0);
   useLayoutEffect(() => {
-    if (item._focus !== 'similar') ref.current.scrollTo({ top: 0, behavior: 'instant' });
-  }, [item.global_id, item._focus]);
+    const returning = depth < lastDepth.current;
+    lastDepth.current = depth;
+    if (returning || item._focus !== 'similar') {
+      ref.current.scrollTo({ top: (returning && places.current.get(item.global_id)) || 0, behavior: 'instant' });
+    }
+  }, [item.global_id, item._focus, depth]);
 
-  useEffect(() => tintPage(tinyArtUrl(item)), [item]);
+  // The bar names the page once its own heading has scrolled away.
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting && entry.boundingClientRect.top < 100), { rootMargin: '-84px 0px 0px 0px' });
+    observer.observe(heading.current);
+    return () => observer.disconnect();
+  }, [item.global_id]);
 
+  const page = { heading, audience, onOpen, onSetAge };
   return (
-    <dialog ref={ref} className="title-page" aria-label={item.title}>
-      <TitleContent
-        key={item.global_id}
-        {...{ item, results, query, userId, audience, effectiveAge, similarTypes, advisory, onOpen, onBack, onToast }}
-      />
+    <dialog ref={ref} className="title-page" aria-label={item.title} onScroll={(event) => { if (event.target === ref.current) places.current.set(item.global_id, ref.current.scrollTop); }}>
+      <PageBar name={scrolled ? item.title : ''} onBack={onBack} onNavigate={onNavigate} onSearch={onSearch} />
+      {item._kind === 'person' ? (
+        <PersonPage key={item.global_id} entry={item} following={followed.some((person) => person.ref === item.ref)} onFollow={onFollow} {...page} />
+      ) : item._kind === 'studio' ? (
+        <StudioPage key={item.global_id} entry={item} {...page} />
+      ) : (
+        <TitleContent key={item.global_id} item={item} onPerson={onPerson} onStudio={onStudio} {...page} {...rest} />
+      )}
     </dialog>
   );
 }
 
-function TitleContent({ item, results, query, userId, audience, effectiveAge, similarTypes, advisory, onOpen, onBack, onToast }) {
+function TitleContent({ item, heading, results, query, userId, audience, effectiveAge, similarTypes, advisory, onOpen, onPerson, onStudio, onToast }) {
   const watch = useWatch(item);
   const [trailer, setTrailer] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const heading = useRef(null);
+  const makers = useCredits(item)?.people;
   const wide = backdropArt(item);
   const { year, rating, creators } = factsOf(item);
   const about = plainText(item.description);
   const link = bestLink(item, watch);
   const result = results.find((entry) => entry.global_id === item.global_id);
-  const length = watch?.runtime
-    ? `${Math.floor(watch.runtime / 60) ? `${Math.floor(watch.runtime / 60)}h ` : ''}${watch.runtime % 60}m`
-    : watch?.seasons ? `${watch.seasons} season${watch.seasons > 1 ? 's' : ''}` : '';
+  const length = watch?.runtime ? runningTime(watch.runtime) : watch?.seasons ? `${watch.seasons} season${watch.seasons > 1 ? 's' : ''}` : '';
 
-  // The bar names the title once its own heading has scrolled away.
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting && entry.boundingClientRect.top < 100), { rootMargin: '-84px 0px 0px 0px' });
-    observer.observe(heading.current);
-    return () => observer.disconnect();
-  }, []);
+  useEffect(() => tintPage(tinyArtUrl(item)), [item]);
 
   const words = (
     <div className="rise min-w-0 max-w-[44rem]">
@@ -105,7 +120,7 @@ function TitleContent({ item, results, query, userId, audience, effectiveAge, si
       <div style={{ '--i': 3 }} className="mt-7 flex flex-wrap items-center gap-3">
         {link && (
           <a className="btn btn-primary btn-lg" href={link.url} target="_blank" rel="noreferrer">
-            {link.logo && <img src={link.logo} alt="" width="28" height="28" className="-ml-2 h-7 w-7 rounded-lg" />}
+            {link.logo ? <img src={link.logo} alt="" width="30" height="30" className="-ml-2.5 h-[30px] w-[30px] rounded-[9px]" /> : <span className="-ml-2.5"><BrandIcon name={link.name} size={30} /></span>}
             {link.verb} on {link.name}
             <ArrowUpRight size={19} aria-hidden="true" /><span className="sr-only"> (new tab)</span>
           </a>
@@ -122,16 +137,6 @@ function TitleContent({ item, results, query, userId, audience, effectiveAge, si
 
   return (
     <>
-      <div className="gutter pointer-events-none sticky top-0 z-30 h-0">
-        <div className={`absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-bg from-30% to-transparent transition-opacity duration-300 ${scrolled ? '' : 'opacity-0'}`} aria-hidden="true" />
-        <LiquidGlass radius={27} className="pointer-events-auto inline-flex h-[54px] max-w-full translate-y-3 items-center gap-1 px-1.5">
-          <button type="button" onClick={onBack} className={`btn btn-ghost h-[42px] !px-4 !text-ink ${scrolled ? '' : '!pr-5'}`}>
-            <ArrowLeft size={20} aria-hidden="true" /> Back
-          </button>
-          {scrolled && <span className="truncate pr-5 font-semibold" aria-hidden="true">{item.title}</span>}
-        </LiquidGlass>
-      </div>
-
       {wide ? (
         <header className="title-stage">
           <div className="absolute inset-0" data-stage-art>
@@ -154,36 +159,31 @@ function TitleContent({ item, results, query, userId, audience, effectiveAge, si
       )}
 
       <div className="gutter relative grid grid-cols-1 gap-16 pb-28 pt-8">
-        <section className={`grid gap-x-16 gap-y-8 ${about ? 'lg:grid-cols-[1.7fr_1fr]' : ''}`}>
+        <section className="grid gap-x-[clamp(2.5rem,6vw,7rem)] gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(340px,430px)]">
           <h2 className="sr-only">About</h2>
-          {(result || about) && (
-            <div>
-              {result && (
-                <p className="mb-5 flex items-start gap-2.5 text-[1.0625rem] font-semibold text-art">
-                  <Sparkles size={20} className="mt-[3px] flex-none" aria-hidden="true" />
-                  {shortReason(result, query)}
-                </p>
-              )}
-              {about && <p className="max-w-[68ch] whitespace-pre-line text-lg leading-relaxed text-ink">{about}</p>}
-            </div>
-          )}
-          <dl className={`m-0 gap-x-14 gap-y-4 text-[0.9375rem] ${about ? 'grid content-start' : 'flex flex-wrap'}`}>
-            {(wide || about) && <Fact label={wide ? 'People' : 'By'} value={creators.slice(0, 6).join(', ')} />}
-            <Fact label="Released" value={formatDate(item.release_date)} />
-            <Fact label="Tags" value={splitCategories(item.categories, 10).join(', ')} />
-          </dl>
+          <div>
+            {result && (
+              <p className="mb-5 flex items-start gap-2.5 text-[1.0625rem] font-semibold text-art">
+                <Sparkles size={20} className="mt-[3px] flex-none" aria-hidden="true" />
+                {shortReason(result, query)}
+              </p>
+            )}
+            {about && <p className="max-w-[68ch] whitespace-pre-line text-lg leading-relaxed text-ink">{about}</p>}
+            <div className={result || about ? 'mt-12' : ''}><OpenIn item={item} watch={watch} /></div>
+          </div>
+          <Facts item={item} watch={watch} makers={makers} onPerson={onPerson} onStudio={onStudio} />
         </section>
 
         <AdvisoryBanner advisory={advisory} />
-        <OpenIn item={item} watch={watch} />
-        <Cast people={watch?.cast} />
+        <PeopleRow title="Cast" people={watch?.cast} inset onPerson={onPerson} />
+        <Makers people={makers} kind={item.content_type} onPerson={onPerson} />
 
         <MoreLikeThis item={item} userId={userId} audience={audience} types={similarTypes} onOpen={onOpen} onToast={onToast} />
 
         {result && (
           <details className="panel p-6 sm:p-8">
             <summary className="flex items-center justify-between gap-4">
-              <h2 className="display text-2xl">Why it ranked here</h2>
+              <h2 className="display text-[clamp(1.35rem,2vw,1.9rem)]">Why it ranked here</h2>
               <ChevronDown size={24} className="chevron flex-none" aria-hidden="true" />
             </summary>
             <div className="mt-6"><ExplainPanel item={result} results={results} effectiveAge={effectiveAge} /></div>
@@ -207,44 +207,6 @@ function TitleContent({ item, results, query, userId, audience, effectiveAge, si
         </Sheet>
       )}
     </>
-  );
-}
-
-function formatDate(value) {
-  const text = String(value || '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return text.slice(0, 10);
-  return new Date(`${text}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-}
-
-function Fact({ label, value }) {
-  if (!value) return null;
-  return (
-    <div>
-      <dt className="text-ink-faint">{label}</dt>
-      <dd className="m-0 mt-0.5 text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function Cast({ people = [] }) {
-  if (!people.length) return null;
-  return (
-    <section>
-      <h2 className="display text-2xl">Cast</h2>
-      <ul className="row-track -mx-[var(--gutter)] mb-0 mt-3 list-none !gap-7">
-        {people.map((person) => (
-          <li key={`${person.name}-${person.role}`} className="w-[116px] text-center">
-            <span className="mx-auto flex h-[116px] w-[116px] items-center justify-center overflow-hidden rounded-full bg-white/10 text-2xl font-bold text-ink-faint">
-              {person.photo_url
-                ? <img src={person.photo_url} alt="" loading="lazy" width="116" height="116" className="h-full w-full object-cover object-[50%_20%]" />
-                : person.name.slice(0, 1)}
-            </span>
-            <span className="mt-3 block text-[0.9375rem] font-semibold leading-tight">{person.name}</span>
-            {person.role && <span className="mt-1 text-sm leading-tight text-ink-muted clamp-2">{person.role}</span>}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -280,7 +242,7 @@ function MoreLikeThis({ item, userId, audience, types, onOpen, onToast }) {
   return (
     <section ref={root} className="scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="display text-2xl">More like this</h2>
+        <h2 className="display text-[clamp(1.35rem,2vw,1.9rem)]">More like this</h2>
         {types.length > 1 && <ContentFilter value={type} onChange={setType} contentTypes={types} label="Kind of title" className="max-w-full overflow-x-auto [scrollbar-width:none]" />}
       </div>
       {loading ? (

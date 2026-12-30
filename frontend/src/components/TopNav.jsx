@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, Search, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, House, LogOut, Search, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import AccountDialog from './AccountDialog';
 import Avatar from './Avatar';
@@ -20,7 +20,6 @@ const MORE = [
 
 export default function TopNav({ page, user, activeUser, filters, onNavigate, onSearch, onFilters, onLogout, onAccountDeleted }) {
   const current = page.kind === 'browse' ? page.type : undefined;
-  const inMore = MORE.some(({ type }) => type === current);
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40">
@@ -30,10 +29,7 @@ export default function TopNav({ page, user, activeUser, filters, onNavigate, on
           <Wordmark />
         </button>
 
-        <LiquidGlass as="nav" aria-label="Main" radius={27} className="hidden h-[54px] items-center px-1.5 lg:flex">
-          {MAIN.map(({ type, label }) => <NavLink key={label} label={label} active={current === type} onClick={() => onNavigate(type)} />)}
-          <MoreMenu active={inMore} current={current} onNavigate={onNavigate} />
-        </LiquidGlass>
+        <MainMenu current={current} onNavigate={onNavigate} className="hidden lg:flex" />
 
         <div className="flex items-center gap-1 justify-self-end">
           <button type="button" className="btn btn-ghost btn-icon !text-ink" onClick={onSearch} aria-label="Search">
@@ -57,12 +53,22 @@ export default function TopNav({ page, user, activeUser, filters, onNavigate, on
   );
 }
 
+/** The sections in one glass bar. The light behind the current one flows to the next. `current` is undefined on a title page. */
+export function MainMenu({ current, onNavigate, className = '' }) {
+  return (
+    <LiquidGlass as="nav" aria-label="Main" radius={27} className={`menu-bar h-[54px] items-center px-1.5 ${className}`}>
+      {MAIN.map(({ type, label }) => <NavLink key={label} label={label} active={current === type} onClick={() => onNavigate(type)} />)}
+      <MoreMenu active={MORE.some(({ type }) => type === current)} current={current} onNavigate={onNavigate} />
+    </LiquidGlass>
+  );
+}
+
 /** Phones: the sections as a row along the bottom, where a thumb reaches them. */
 export function BottomNav({ page, onNavigate }) {
   const current = page.kind === 'browse' ? page.type : undefined;
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-      <LiquidGlass as="nav" aria-label="Main" radius={27} className="flex h-[54px] w-full max-w-[34rem] items-center px-1.5" style={{ '--glass-ink': 0.62 }}>
+      <LiquidGlass as="nav" aria-label="Main" radius={27} className="menu-bar flex h-[54px] w-full max-w-[34rem] items-center px-1.5" style={{ '--glass-ink': 0.62 }}>
         {MAIN.map(({ type, label }) => <NavLink key={label} label={label} active={current === type} onClick={() => onNavigate(type)} compact />)}
         <MoreMenu active={MORE.some(({ type }) => type === current)} current={current} onNavigate={onNavigate} upwards />
       </LiquidGlass>
@@ -76,10 +82,9 @@ function NavLink({ label, active, onClick, compact }) {
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`h-[42px] rounded-full font-semibold transition-colors duration-200 ${compact ? 'min-w-0 flex-1 px-1 text-[0.8125rem]' : 'px-5 text-[0.9375rem]'} ${
-        active ? 'bg-white text-[oklch(16%_0.01_262)]' : 'text-ink hover:bg-white/15'
-      }`}
+      className={`menu-link flex h-[42px] items-center justify-center gap-2 ${compact ? 'min-w-0 flex-1 px-1 text-[0.8125rem]' : 'px-5 text-[0.9375rem]'}`}
     >
+      {label === 'Home' && !compact && <House size={17} strokeWidth={2.4} aria-hidden="true" />}
       {label}
     </button>
   );
@@ -115,13 +120,14 @@ function MoreMenu({ active, current, onNavigate, upwards = false }) {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={id}
-        className={`flex h-[42px] items-center gap-1 rounded-full font-semibold transition-colors duration-200 ${upwards ? 'px-2.5 text-[0.8125rem]' : 'px-4 text-[0.9375rem]'} ${active ? 'bg-white text-[oklch(16%_0.01_262)]' : 'text-ink hover:bg-white/15'}`}
+        aria-current={active ? 'page' : undefined}
+        className={`menu-link flex h-[42px] items-center gap-1 ${upwards ? 'px-2.5 text-[0.8125rem]' : 'px-4 text-[0.9375rem]'}`}
       >
         {active ? MORE.find(({ type }) => type === current).label : 'More'}
         <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-200 ${open !== upwards ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <ul id={id} className={`absolute right-0 m-0 w-64 list-none rounded-[22px] bg-surface-2 p-2 shadow-[0_30px_80px_-10px_rgb(0_0_0/0.85),inset_0_0_0_1px_var(--line)] ${upwards ? 'bottom-[calc(100%+14px)]' : 'top-[calc(100%+14px)]'}`}>
+        <ul id={id} className={`menu-drop absolute right-0 m-0 w-64 list-none rounded-[22px] bg-surface-2 p-2 shadow-[0_30px_80px_-10px_rgb(0_0_0/0.85),inset_0_0_0_1px_var(--line)] ${upwards ? 'bottom-[calc(100%+14px)] origin-bottom-right' : 'top-[calc(100%+14px)] origin-top-right'}`}>
           {MORE.map(({ type, label, hint }) => (
             <li key={type}>
               <button

@@ -40,17 +40,11 @@ function WideArt({ item, sizes, priority, className }) {
   );
 }
 
-function followLight(event) {
-  const box = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty('--mx', `${event.clientX - box.left}px`);
-  event.currentTarget.style.setProperty('--my', `${event.clientY - box.top}px`);
-}
-
 /** The best answer, set large: the engine's claim is that this one is it. */
 export function LeadResult({ item, query, userId, onOpen, onSimilar, onToast }) {
   return (
     <article className="grid items-center gap-x-12 gap-y-7 lg:grid-cols-[1.35fr_1fr]">
-      <button type="button" className="card-link w-full" onClick={() => onOpen(item)} onPointerMove={followLight} aria-label={`Open ${item.title}`}>
+      <button type="button" className="card-link w-full" onClick={() => onOpen(item)} aria-label={`Open ${item.title}`}>
         <WideArt item={item} priority sizes="(min-width: 1024px) 56vw, 94vw" className="aspect-video !rounded-[22px]" />
       </button>
       <div className="rise min-w-0">
@@ -76,7 +70,7 @@ export function LeadResult({ item, query, userId, onOpen, onSimilar, onToast }) 
 export function ResultCard({ item, index, query, userId, onOpen, onToast }) {
   return (
     <article className="flex min-w-0 flex-col" style={{ '--i': index }}>
-      <button type="button" className="card-link w-full" onClick={() => onOpen(item)} onPointerMove={followLight} aria-label={`Open ${item.title}`}>
+      <button type="button" className="card-link w-full" onClick={() => onOpen(item)} aria-label={`Open ${item.title}`}>
         <WideArt item={item} sizes="(min-width: 1280px) 30vw, (min-width: 640px) 46vw, 94vw" className="aspect-video" />
       </button>
       <div className="mt-4 flex items-start justify-between gap-3">

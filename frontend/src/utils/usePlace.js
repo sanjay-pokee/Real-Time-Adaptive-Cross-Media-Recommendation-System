@@ -11,7 +11,9 @@ function savedPlace() {
 }
 
 const findArt = (id) => {
-  const matches = [...document.querySelectorAll(`[data-art="${CSS.escape(id)}"]`)];
+  // A page open on top hides the same picture on the page below it.
+  const top = document.querySelector('.title-page[open]') || document;
+  const matches = [...top.querySelectorAll(`[data-art="${CSS.escape(id)}"]`)];
   return matches.find((node) => {
     const box = node.getBoundingClientRect();
     return box.width > 0 && box.bottom > 0 && box.top < window.innerHeight && box.right > 0 && box.left < window.innerWidth;
@@ -20,8 +22,8 @@ const findArt = (id) => {
 const stageArt = () => document.querySelector('.title-page[open] [data-stage-art]');
 
 /**
- * Where the viewer is: a browsing page or a search, with any title pages opened
- * on top. Each step is a browser history entry, so Back, a swipe and a reload
+ * Where the viewer is: a browsing page or a search, with any title, person or
+ * studio pages opened on top. Each step is a browser history entry, so Back, a swipe and a reload
  * all do what they do everywhere else.
  *
  * Opening a title names its picture `title-art` before the change and the new
@@ -43,15 +45,26 @@ export function usePlace() {
       apply();
       return;
     }
+    if (!next.titles.length && !placeRef.current.titles.length) {
+      // Another section: the menu stays live, so its light can flow across, and only the page below it arrives.
+      apply();
+      document.querySelector('main')?.animate(
+        [{ opacity: 0, translate: '0 22px' }, { opacity: 1, translate: '0 0' }],
+        { duration: 520, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      );
+      return;
+    }
     const opening = next.titles.length > placeRef.current.titles.length;
     const before = artId ? (opening ? findArt(artId) : stageArt()) : null;
-    if (before) before.style.viewTransitionName = 'title-art';
+    // A face stays round on its way; a poster keeps its corners.
+    const name = artId?.startsWith('person:') ? 'person-art' : 'title-art';
+    if (before) before.style.viewTransitionName = name;
     let after = null;
     const transition = document.startViewTransition(() => {
       if (before) before.style.viewTransitionName = '';
       apply();
       after = before ? (opening ? stageArt() : findArt(artId)) : null;
-      if (after) after.style.viewTransitionName = 'title-art';
+      if (after) after.style.viewTransitionName = name;
     });
     const clean = () => { if (after) after.style.viewTransitionName = ''; };
     transition.finished.then(clean, clean);
@@ -105,9 +118,17 @@ export function usePlace() {
     go({ page, titles: [...titles, { ...item, _focus: options.focus || null }] }, { artId: item.global_id });
   }, [go]);
 
+  const openPerson = useCallback(({ ref, name, photo_url }) => {
+    openTitle({ global_id: `person:${ref}`, _kind: 'person', ref, title: name, photo_url });
+  }, [openTitle]);
+
+  const openStudio = useCallback(({ ref, name, logo_url, country }) => {
+    openTitle({ global_id: `studio:${ref}`, _kind: 'studio', ref, title: name, logo_url, country });
+  }, [openTitle]);
+
   const back = useCallback(() => window.history.back(), []);
 
-  return { page: place.page, titles: place.titles, openPage, updatePage, openTitle, back };
+  return { page: place.page, titles: place.titles, openPage, updatePage, openTitle, openPerson, openStudio, back };
 }
 
 /** Forget the place, so the next person to sign in starts at the front page. */

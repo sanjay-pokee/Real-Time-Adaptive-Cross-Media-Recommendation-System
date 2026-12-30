@@ -8,23 +8,49 @@ import { factsOf } from '../utils/reasons';
 import { plainText } from '../utils/text';
 import { lookUpWatch, useWatch } from '../utils/useWatch';
 import Art from './Art';
+import { GlassButton } from './LiquidGlass';
 import LiquidStage from './LiquidStage';
 import MaturityBadge from './MaturityBadge';
 import TitleLogo from './TitleLogo';
 
 const SLIDE_MS = 9000;
+// Matches words-out in globals.css.
+const WORDS_OUT_MS = 420;
 const stillPreferred = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function Hero({ items, onOpen, onSimilar, covered }) {
   const [index, setIndex] = useState(0);
+  // The title whose words are still on their way out, and whether any has left yet.
+  const [leaving, setLeaving] = useState(null);
+  const [moved, setMoved] = useState(false);
+  const origin = useRef({ x: 0.5, y: 0.85 });
   const [playing, setPlaying] = useState(() => !stillPreferred());
   const [held, setHeld] = useState(false);
   const [visible, setVisible] = useState(true);
   const root = useRef(null);
   const item = items[index % items.length];
-  const watch = useWatch(item);
   const running = playing && !held && visible && !covered;
   const next = items[(index + 1) % items.length];
+
+  /** Change the slide; the new photograph opens out of its own small picture. */
+  function show(position) {
+    const target = position % items.length;
+    if (items[target] === item) return;
+    const thumb = [...root.current.querySelectorAll(`[data-slide="${target}"]`)].find((node) => node.offsetWidth);
+    if (thumb) {
+      const [stage, box] = [root.current.getBoundingClientRect(), thumb.getBoundingClientRect()];
+      origin.current = { x: (box.left + box.width / 2 - stage.left) / stage.width, y: (box.top + box.height / 2 - stage.top) / stage.height };
+    }
+    setLeaving(item);
+    setMoved(true);
+    setIndex(target);
+  }
+
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const timer = setTimeout(() => setLeaving(null), WORDS_OUT_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
 
   // Off screen or behind a title page, the slides wait.
   useEffect(() => {
@@ -48,9 +74,22 @@ export default function Hero({ items, onOpen, onSimilar, covered }) {
     return () => clearTimeout(timer);
   }, [next]);
 
-  const { year, rating, creators } = factsOf(item);
   const wide = backdropArt(item);
-  const facts = [year, contentTypeName(item.content_type), ...splitCategories(item.categories, 2)].filter(Boolean);
+  const thumbs = (position) => ({
+    'data-slide': position,
+    onClick: () => show(position),
+    'aria-label': `Show ${items[position].title}`,
+    'aria-current': position === index || undefined,
+  });
+  const progress = (
+    <span
+      key={`${index}-${playing}`}
+      className={`block h-full origin-left rounded-full bg-white ${playing ? 'thumb-progress' : ''}`}
+      style={{ '--slide-ms': `${SLIDE_MS}ms` }}
+      data-paused={!running}
+      onAnimationEnd={() => show(index + 1)}
+    />
+  );
 
   return (
     <section
@@ -66,7 +105,7 @@ export default function Hero({ items, onOpen, onSimilar, covered }) {
       <div className="hero-parallax absolute inset-0" data-art={wide ? item.global_id : undefined}>
         <div className="stage-drift absolute inset-0" data-paused={!visible || covered}>
           {wide ? (
-            <LiquidStage src={backdropUrlFor(item, window.innerWidth)} preview={wide.preview} />
+            <LiquidStage src={backdropUrlFor(item, window.innerWidth)} preview={wide.preview} origin={origin} />
           ) : (
             <Art item={item} sizes="100vw" priority className="h-full w-full scale-125 opacity-60 blur-3xl saturate-150" />
           )}
@@ -88,83 +127,66 @@ export default function Hero({ items, onOpen, onSimilar, covered }) {
       )}
 
       <div className="gutter absolute inset-x-0 bottom-[clamp(5.5rem,13svh,8.5rem)] flex items-end justify-between gap-10">
-        {/* Keyed so each title's words rise in afresh. */}
-        <div key={item.global_id} className="rise min-w-0 max-w-[40rem] flex-1" aria-live={running ? 'off' : 'polite'}>
-          <TitleLogo title={item.title} logo={watch ? watch.logo_url || '' : null} />
-          <p style={{ '--i': 1 }} className="num mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9375rem] font-semibold text-ink">
-            {rating && <span>★ {rating.toFixed(1)}</span>}
-            {facts.map((fact) => <span key={fact} className="capitalize text-ink-muted">{fact}</span>)}
-            <MaturityBadge minAge={item.audience_min_age} />
-          </p>
-          <p style={{ '--i': 2 }} className="mt-3 max-w-[36rem] text-[1.0625rem] leading-relaxed text-ink clamp-3">
-            {watch?.tagline || plainText(item.description) || creators.join(', ')}
-          </p>
-          <div style={{ '--i': 3 }} className="mt-7 flex flex-wrap gap-3">
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => onOpen(item)}>
-              Open <span className="sr-only">{item.title}</span>
-              <ArrowRight size={20} aria-hidden="true" />
-            </button>
-            <button type="button" className="btn btn-lg" onClick={() => onSimilar(item)}>
-              <Sparkles size={18} aria-hidden="true" />
-              More like this
-            </button>
-          </div>
+        {/* Both in one cell: the old words lift off while the new ones settle. */}
+        <div className="grid min-w-0 max-w-[40rem] flex-1 items-end *:[grid-area:1/1]" aria-live={running ? 'off' : 'polite'}>
+          {(leaving ? [leaving, item] : [item]).map((entry) => (
+            <Words key={entry.global_id} item={entry} state={entry === leaving ? 'out' : moved ? 'in' : 'first'} onOpen={onOpen} onSimilar={onSimilar} />
+          ))}
         </div>
 
         <div className="hidden flex-none items-center gap-2.5 min-[1180px]:flex">
-          {items.map((entry, position) => {
-            const active = entry === item;
-            return (
-              <button
-                key={entry.global_id}
-                type="button"
-                onClick={() => setIndex(position)}
-                aria-label={`Show ${entry.title}`}
-                aria-current={active || undefined}
-                className={`relative overflow-hidden rounded-[12px] transition-[scale,opacity] duration-300 ${active ? 'scale-110 opacity-100' : 'opacity-60 hover:opacity-100'}`}
-              >
-                <Art item={entry} wide sizes="120px" className={backdropArt(entry) ? 'aspect-video w-[clamp(78px,6.4vw,122px)]' : 'aspect-[3/4] w-[clamp(54px,4vw,72px)]'} />
-                {active && (
-                  <span className="absolute inset-x-1.5 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-white/30">
-                    <span
-                      key={`${index}-${playing}`}
-                      className={`block h-full origin-left rounded-full bg-white ${playing ? 'thumb-progress' : ''}`}
-                      style={{ '--slide-ms': `${SLIDE_MS}ms` }}
-                      data-paused={!running}
-                      onAnimationEnd={() => setIndex((current) => (current + 1) % items.length)}
-                    />
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {items.map((entry, position) => (
+            <button key={entry.global_id} type="button" className="hero-thumb" {...thumbs(position)}>
+              <Art item={entry} wide sizes="140px" className={backdropArt(entry) ? 'aspect-video w-[clamp(78px,6.4vw,122px)]' : 'aspect-[3/4] w-[clamp(54px,4vw,72px)]'} />
+              {position === index && <span className="absolute inset-x-2 bottom-2 h-[3px] overflow-hidden rounded-full bg-white/30">{progress}</span>}
+            </button>
+          ))}
           <PauseButton playing={playing} onToggle={() => setPlaying((value) => !value)} />
         </div>
       </div>
 
       {/* Phones: dots instead of pictures, with the same progress. */}
       <div className="absolute inset-x-0 bottom-14 flex items-center justify-center gap-1 min-[1180px]:hidden">
-        {items.map((entry, position) => {
-          const active = entry === item;
-          return (
-            <button key={entry.global_id} type="button" onClick={() => setIndex(position)} aria-label={`Show ${entry.title}`} aria-current={active || undefined} className="flex h-7 items-center px-1">
-              <span className={`block h-1.5 overflow-hidden rounded-full bg-white/35 transition-[width] duration-300 ${active ? 'w-9' : 'w-1.5'}`}>
-                {active && (
-                  <span
-                    key={`${index}-${playing}`}
-                    className={`block h-full origin-left rounded-full bg-white ${playing ? 'thumb-progress' : ''}`}
-                    style={{ '--slide-ms': `${SLIDE_MS}ms` }}
-                    data-paused={!running}
-                    onAnimationEnd={() => setIndex((current) => (current + 1) % items.length)}
-                  />
-                )}
-              </span>
-            </button>
-          );
-        })}
+        {items.map((entry, position) => (
+          <button key={entry.global_id} type="button" className="flex h-7 items-center px-1" {...thumbs(position)}>
+            <span className={`block h-1.5 overflow-hidden rounded-full bg-white/35 transition-[width] duration-300 ${position === index ? 'w-9' : 'w-1.5'}`}>
+              {position === index && progress}
+            </span>
+          </button>
+        ))}
         <PauseButton playing={playing} onToggle={() => setPlaying((value) => !value)} />
       </div>
     </section>
+  );
+}
+
+/** One title's lettering, facts and buttons. `state` is "first" on arrival, then "in" or "out". */
+function Words({ item, state, onOpen, onSimilar }) {
+  const watch = useWatch(item);
+  const { year, rating, creators } = factsOf(item);
+  const facts = [year, contentTypeName(item.content_type), ...splitCategories(item.categories, 2)].filter(Boolean);
+  return (
+    <div className="hero-words min-w-0" data-state={state} inert={state === 'out'}>
+      <div><TitleLogo title={item.title} logo={watch ? watch.logo_url || '' : null} /></div>
+      <p style={{ '--i': 1 }} className="num mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.9375rem] font-semibold text-ink">
+        {rating && <span>★ {rating.toFixed(1)}</span>}
+        {facts.map((fact) => <span key={fact} className="capitalize text-ink-muted">{fact}</span>)}
+        <MaturityBadge minAge={item.audience_min_age} />
+      </p>
+      <p style={{ '--i': 2 }} className="mt-3 max-w-[36rem] text-[1.0625rem] leading-relaxed text-ink clamp-3">
+        {watch?.tagline || plainText(item.description) || creators.join(', ')}
+      </p>
+      <div style={{ '--i': 3 }} className="mt-7 flex flex-wrap gap-3">
+        <button type="button" className="btn btn-primary btn-lg" onClick={() => onOpen(item)}>
+          Open <span className="sr-only">{item.title}</span>
+          <ArrowRight size={20} aria-hidden="true" />
+        </button>
+        <GlassButton className="h-[54px] px-7 text-[1.0625rem]" onClick={() => onSimilar(item)}>
+          <Sparkles size={18} aria-hidden="true" />
+          More like this
+        </GlassButton>
+      </div>
+    </div>
   );
 }
 

@@ -11,12 +11,14 @@ const q = encodeURIComponent;
 
 const SERVICE_SEARCH = [
   [/^netflix/i, (title) => `https://www.netflix.com/search?q=${q(title)}`],
-  [/^amazon (prime )?video$| amazon channel$/i, (title) => `https://www.primevideo.com/search?phrase=${q(title)}`],
+  // MX Player's own site now forwards to Prime Video, which carries its titles.
+  [/^amazon (prime )?video$| amazon channel$|^(amazon )?mx player$/i, (title) => `https://www.primevideo.com/search?phrase=${q(title)}`],
   [/^jiohotstar/i, (title) => `https://www.hotstar.com/in/explore?search_query=${q(title)}`],
   [/^apple tv( store)?$| apple tv channel$/i, (title) => `https://tv.apple.com/in/search?term=${q(title)}`],
   // The title alone: adding "full movie" brings up pirated uploads before the official rental.
   [/^youtube/i, (title) => `https://www.youtube.com/results?search_query=${q(title)}`],
   [/^crunchyroll$/i, (title) => `https://www.crunchyroll.com/search?q=${q(title)}`],
+  [/^mubi$/i, (title) => `https://mubi.com/en/search/films?query=${q(title)}`],
 ];
 
 /** That service's search for a title, or '' when there is no link known to work. */

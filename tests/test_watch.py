@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from backend import watch
+from backend import web_lookup
 from backend.app import app, get_watch_lookup
 from backend.watch import WatchLookup, WatchUnavailable, group_offers, tmdb_reference
 
@@ -109,10 +109,10 @@ def test_a_cached_answer_expires(monkeypatch):
     session = FakeSession(india(flatrate=[offer("Netflix")]), india(flatrate=[offer("Zee5")]))
     lookup = WatchLookup(KEY, session=session)
     now = [1000.0]
-    monkeypatch.setattr(watch.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(web_lookup.time, "monotonic", lambda: now[0])
 
     lookup.options("movie:tmdb_api:1")
-    now[0] += watch.CACHE_SECONDS + 1
+    now[0] += web_lookup.CACHE_SECONDS + 1
 
     assert lookup.options("movie:tmdb_api:1")["groups"][0]["providers"][0]["name"] == "Zee5"
 
@@ -157,7 +157,7 @@ def test_the_english_logo_the_real_trailer_and_the_cast_come_with_it(client):
             {"site": "YouTube", "type": "Teaser", "official": True, "key": "teaser", "published_at": "1995"},
             {"site": "YouTube", "type": "Trailer", "official": True, "key": "trailer", "published_at": "1996"},
         ]},
-        "credits": {"cast": [{"name": "Tom Hanks", "character": "Woody", "profile_path": "/t.jpg"}, {"name": "Tim Allen"}]},
+        "credits": {"cast": [{"id": 31, "name": "Tom Hanks", "character": "Woody", "profile_path": "/t.jpg"}, {"name": "Tim Allen"}]},
     }
     body = client(WatchLookup(KEY, session=FakeSession(FakeResponse(details)))).get("/watch/movie:tmdb_api:862").json()
 
@@ -165,9 +165,41 @@ def test_the_english_logo_the_real_trailer_and_the_cast_come_with_it(client):
     assert body["trailer_key"] == "trailer"
     assert (body["tagline"], body["runtime"], body["seasons"]) == ("To infinity and beyond.", 81, None)
     assert body["cast"] == [
-        {"name": "Tom Hanks", "role": "Woody", "photo_url": "https://image.tmdb.org/t/p/w185/t.jpg"},
-        {"name": "Tim Allen", "role": "", "photo_url": ""},
+        {"ref": "tmdb:31", "name": "Tom Hanks", "role": "Woody", "photo_url": "https://image.tmdb.org/t/p/w185/t.jpg"},
+        {"ref": "", "name": "Tim Allen", "role": "", "photo_url": ""},
     ]
+
+
+def test_a_film_comes_with_its_facts_director_and_studios(client):
+    details = {
+        "status": "Released", "original_language": "hi", "budget": 180000000, "revenue": 0,
+        "spoken_languages": [{"iso_639_1": "en", "english_name": "English"}, {"iso_639_1": "hi", "english_name": "Hindi"}],
+        "production_companies": [
+            {"id": 7, "name": "No Logo Films"}, {"id": 923, "name": "Legendary Pictures", "logo_path": "/l.png", "origin_country": "US"},
+        ],
+        "credits": {"crew": [{"id": 1, "name": "A Producer", "job": "Producer"}, {"id": 2, "name": "A Director", "job": "Director"}]},
+    }
+    body = client(WatchLookup(KEY, session=FakeSession(FakeResponse(details)))).get("/watch/movie:tmdb_api:1").json()
+
+    assert (body["language"], body["budget"], body["revenue"]) == ("Hindi", 180000000, None)
+    assert [(person["ref"], person["role"]) for person in body["made_by"]] == [("tmdb:2", "Director")]
+    assert body["studios"] == [
+        {"ref": "company:923", "name": "Legendary Pictures", "logo_url": "https://image.tmdb.org/t/p/w300/l.png", "country": "US"},
+        {"ref": "company:7", "name": "No Logo Films", "logo_url": "", "country": ""},
+    ]
+
+
+def test_a_show_names_its_creator_and_its_channel_once():
+    netflix = {"id": 213, "name": "Netflix", "logo_path": "/n.png"}
+    details = {
+        "created_by": [{"id": 5, "name": "A Creator"}], "networks": [netflix],
+        "production_companies": [{**netflix, "id": 178464}, {"id": 9, "name": "Some Studio", "logo_path": "/s.png"}],
+        "credits": {"crew": [{"id": 6, "name": "One Episode", "job": "Director"}]},
+    }
+    answer = WatchLookup(KEY, session=FakeSession(FakeResponse(details))).options("show:tmdb_tv_api:1")
+
+    assert [person["name"] for person in answer["made_by"]] == ["A Creator"]
+    assert [studio["ref"] for studio in answer["studios"]] == ["network:213", "company:9"]
 
 
 def test_the_error_does_not_chain_the_request_that_held_the_key():

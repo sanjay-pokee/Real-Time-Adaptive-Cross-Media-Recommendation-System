@@ -1,15 +1,17 @@
 import { ArrowUpRight, RefreshCw, ShieldAlert } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkHealth, getDomains } from '../api/client';
 import AdvisoryBanner from '../components/AdvisoryBanner';
 import AgeDialog from '../components/AgeDialog';
 import ContentFilter from '../components/ContentFilter';
 import FiltersSheet from '../components/FiltersSheet';
 import Hero, { HeroSkeleton } from '../components/Hero';
+import { PeopleRow } from '../components/People';
 import { LeadResult, ResultCard, ResultsSkeleton } from '../components/ResultCard';
 import Row, { RowSkeleton } from '../components/Row';
 import SearchBar from '../components/SearchBar';
 import Sheet from '../components/Sheet';
+import StudioRow from '../components/StudioRow';
 import TitlePage from '../components/TitlePage';
 import Toast from '../components/Toast';
 import TopNav, { BottomNav } from '../components/TopNav';
@@ -20,8 +22,9 @@ import { createToast } from '../utils/toast';
 import { useBrowse } from '../utils/useBrowse';
 import { usePlace } from '../utils/usePlace';
 import { useSearch } from '../utils/useSearch';
+import { usePerson } from '../utils/useWatch';
 import { USERS } from '../utils/users';
-import { addRecent, readAudience, readRecent, removeRecent, saveAudience, viewerKey } from '../utils/viewer';
+import { addRecent, readAudience, readFollowed, readRecent, removeRecent, saveAudience, toggleFollowed, viewerKey } from '../utils/viewer';
 
 const TEEN_CEILING = 13;
 const SAFE_AGE = 7;
@@ -61,10 +64,11 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [recent, setRecent] = useState(() => readRecent(viewer));
+  const [followed, setFollowed] = useState(() => readFollowed(viewer));
   const [toasts, setToasts] = useState([]);
   const pageSearch = useRef(null);
 
-  const { page, titles, openPage, updatePage, openTitle, back } = usePlace();
+  const { page, titles, openPage, updatePage, openTitle, openPerson, openStudio, back } = usePlace();
   const title = titles.at(-1) || null;
   const activeUser = users.find((user) => user.id === userId) || users[0];
 
@@ -77,6 +81,12 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
     setToasts((current) => [...current.slice(-2), createToast(message, type, heading, duration)]);
   }, []);
   const dismissToast = useCallback((id) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
+
+  const onFollow = useCallback((person) => {
+    const next = toggleFollowed(viewer, person);
+    setFollowed(next);
+    if (next[0]?.ref === person.ref) addToast({ type: 'success', message: `Following ${person.name}. Their titles are on your home page.` });
+  }, [viewer, addToast]);
 
   const connect = useCallback(async () => {
     setStatus('checking');
@@ -176,8 +186,10 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
         {page.kind === 'browse' ? (
           <BrowsePage
             key={String(page.type)}
-            {...{ browse, page, searchBox, pageSearch, offline, covered, audience }}
+            {...{ browse, page, searchBox, pageSearch, offline, covered, audience, followed }}
             onOpen={openTitle}
+            onPerson={openPerson}
+            onStudio={openStudio}
             onSimilar={openSimilar}
             onSetAge={() => setAskAgain(true)}
             onRetry={() => { connect(); browse.retry(); }}
@@ -201,6 +213,14 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
       {title && (
         <TitlePage
           item={title}
+          depth={titles.length}
+          followed={followed}
+          onFollow={onFollow}
+          onPerson={openPerson}
+          onStudio={openStudio}
+          onNavigate={navigate}
+          onSearch={() => setSearchOpen(true)}
+          onSetAge={() => setAskAgain(true)}
           results={page.kind === 'search' ? search.results : []}
           query={page.kind === 'search' ? page.query : ''}
           userId={userId}
@@ -249,12 +269,13 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
   );
 }
 
-function BrowsePage({ browse, page, searchBox, pageSearch, offline, covered, audience, onOpen, onSimilar, onSetAge, onRetry }) {
+function BrowsePage({ browse, page, searchBox, pageSearch, offline, covered, audience, followed, onOpen, onPerson, onStudio, onSimilar, onSetAge, onRetry }) {
   const { hero, liked, status } = browse;
   // What someone likes comes right after the charts everyone sees.
   const lead = page.type ? 1 : 2;
   const rows = [...browse.rows.slice(0, lead), ...liked, ...browse.rows.slice(lead)];
   const empty = status === 'ready' && !rows.length;
+  const screen = page.type === null || page.type === 'movie' || page.type === 'show';
 
   return (
     <>
@@ -278,11 +299,33 @@ function BrowsePage({ browse, page, searchBox, pageSearch, offline, covered, aud
         <div className="mt-14 grid grid-cols-1 gap-12 lg:gap-16">
           {status === 'loading'
             ? [0, 1, 2].map((n) => <RowSkeleton key={n} />)
-            : rows.map((row, index) => <Row key={row.title} row={row} onOpen={onOpen} deferred={index > 1} />)}
+            : rows.map((row, index) => (
+              <Fragment key={row.title}>
+                <Row row={row} onOpen={onOpen} deferred={index > 1} />
+                {index === lead - 1 && page.type === null && <Followed people={followed} audience={audience} onOpen={onOpen} onPerson={onPerson} />}
+                {index === lead && screen && <StudioRow onStudio={onStudio} />}
+              </Fragment>
+            ))}
         </div>
       )}
     </>
   );
+}
+
+/** The people this viewer follows, and what the two latest are known for. */
+function Followed({ people, audience, onOpen, onPerson }) {
+  if (!people.length) return null;
+  return (
+    <>
+      <PeopleRow title="People you follow" people={people} onPerson={onPerson} />
+      {people.slice(0, 2).map((person) => <FollowedRow key={person.ref} person={person} audience={audience} onOpen={onOpen} />)}
+    </>
+  );
+}
+
+function FollowedRow({ person, audience, onOpen }) {
+  const items = usePerson(person.ref, audience)?.items || [];
+  return items.length > 2 ? <Row row={{ title: `From ${person.name}`, items: items.slice(0, 18) }} onOpen={onOpen} deferred /> : null;
 }
 
 function Examples({ onSearch }) {

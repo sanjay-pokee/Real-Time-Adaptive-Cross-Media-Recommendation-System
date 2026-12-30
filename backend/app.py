@@ -15,7 +15,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from backend import auth, browse, suggest
+from backend import auth, browse, people, suggest
 from backend.audience import AudienceContext
 from backend.domains import get_registry
 from backend.ema_recommender import EMAEmbeddingStore
@@ -25,6 +25,7 @@ from backend.schemas import (
     AccountResponse,
     AuthConfigResponse,
     BrowseResponse,
+    CreditsResponse,
     DomainSummary,
     DomainsResponse,
     GoogleLoginRequest,
@@ -33,17 +34,20 @@ from backend.schemas import (
     ItemRecommendRequest,
     ItemRecommendResponse,
     LoginRequest,
+    PersonResponse,
     RecommendRequest,
     RecommendResponse,
     SignupRequest,
     StarterItem,
     StarterItemsResponse,
+    StudioResponse,
     SuggestResponse,
     UserInteractionState,
     WatchOptionsResponse,
 )
 from backend.settings import get_settings
 from backend.watch import WatchLookup, WatchUnavailable
+from backend.web_lookup import LookupUnavailable
 
 
 def _audience_for(payload: RecommendRequest | ItemRecommendRequest) -> AudienceContext:
@@ -176,6 +180,11 @@ def get_ema_store(request: Request) -> EMAEmbeddingStore | None:
 def get_watch_lookup() -> WatchLookup:
     settings = get_settings()
     return WatchLookup(settings.tmdb_api_key, settings.watch_country)
+
+
+@lru_cache(maxsize=1)
+def get_people_lookup() -> people.PeopleLookup:
+    return people.PeopleLookup(get_settings().tmdb_api_key)
 
 
 @app.get("/")
@@ -577,6 +586,60 @@ def watch_options(global_id: str, lookup: WatchLookup = Depends(get_watch_lookup
     if options is None:
         raise HTTPException(status_code=404, detail="Only films and shows have watch options.")
     return WatchOptionsResponse(**options)
+
+
+@app.get("/credits/{global_id:path}", response_model=CreditsResponse)
+def title_credits(
+    global_id: str,
+    recommender: QdrantRecommender = Depends(get_recommender),
+    lookup: people.PeopleLookup = Depends(get_people_lookup),
+) -> CreditsResponse:
+    """Who wrote a book or performs a song. Films and shows list their people in /watch."""
+    position = recommender._catalog_position().get(global_id)
+    if position is None:
+        raise HTTPException(status_code=404, detail=f"Unknown item: {global_id}")
+    row = recommender.catalog.iloc[position].fillna("")
+    try:
+        return CreditsResponse(people=lookup.credits(global_id, str(row["content_type"]).lower(), str(row["creators"])))
+    except LookupUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.get("/people/{ref:path}", response_model=PersonResponse, response_model_exclude_none=True)
+def person_page(
+    ref: str,
+    age: int | None = Query(None, ge=0, le=120),
+    safe_mode: bool = False,
+    recommender: QdrantRecommender = Depends(get_recommender),
+    lookup: people.PeopleLookup = Depends(get_people_lookup),
+) -> PersonResponse:
+    """One actor, director, author or musician, and their titles this viewer may see."""
+    try:
+        person = lookup.person(ref)
+    except LookupUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if person is None:
+        raise HTTPException(status_code=404, detail="Nobody is known by that reference.")
+    ids = people.titles_by(recommender, person)
+    return PersonResponse(**person, **people.page_items(recommender, ids, _viewer(age, safe_mode)))
+
+
+@app.get("/studios/{ref}", response_model=StudioResponse, response_model_exclude_none=True)
+def studio_page(
+    ref: str,
+    age: int | None = Query(None, ge=0, le=120),
+    safe_mode: bool = False,
+    recommender: QdrantRecommender = Depends(get_recommender),
+    lookup: people.PeopleLookup = Depends(get_people_lookup),
+) -> StudioResponse:
+    """One production company or channel, and its titles this viewer may see."""
+    try:
+        studio = lookup.studio(ref)
+    except LookupUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if studio is None:
+        raise HTTPException(status_code=404, detail="No studio has that reference.")
+    return StudioResponse(**studio, **people.page_items(recommender, studio["credits"], _viewer(age, safe_mode)))
 
 
 @app.post("/interactions", response_model=InteractionResponse)

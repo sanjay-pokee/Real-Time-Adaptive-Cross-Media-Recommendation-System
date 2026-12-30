@@ -16,6 +16,9 @@ Qdrant is the one part swapped out: the embedded store allows a single process,
 so vectors are searched exactly over the in-memory item matrix, behind the same
 eligibility mask the Qdrant filter compiles to. Personalisation reads MySQL as
 the API does, so the MySQL80 service must be running.
+
+Run ``scripts.record_demo_details`` afterwards: it records what the title, person
+and studio pages show for these items.
 """
 
 from __future__ import annotations
@@ -35,7 +38,6 @@ from backend.audience import AudienceContext
 from backend.domains import get_registry
 from backend.knowledge_graph import CatalogKnowledgeGraph, load_franchises
 from backend.qdrant_recommender import QdrantRecommender
-from backend.watch import WatchLookup, WatchUnavailable
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = PROJECT_ROOT / "frontend" / "public" / "demo-snapshot.json"
@@ -151,10 +153,9 @@ def _asked(age: str) -> str:
     return age and str(next(floor for floor in ASKED_AGES if floor <= max(int(age), ASKED_AGES[-1])))
 
 
-def record_browse(rec: QdrantRecommender) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Every front page ("<type>|<age>", ids only), and the title lettering of the films and shows in a hero."""
-    pages, logos = {}, {}
-    lookup = WatchLookup(rec.settings.tmdb_api_key, rec.settings.watch_country)
+def record_browse(rec: QdrantRecommender) -> dict[str, Any]:
+    """Every front page ("<type>|<age>", ids only)."""
+    pages = {}
     for content_type in ("", *browse.TYPE_ROWS):
         for age in BROWSE_AGES:
             audience = AudienceContext(age=age)
@@ -164,14 +165,7 @@ def record_browse(rec: QdrantRecommender) -> tuple[dict[str, Any], dict[str, Any
                 "hero": hero,
                 "rows": [{**row, "items": [str(item["global_id"]) for item in row["items"]]} for row in rows],
             }
-            for global_id in hero:
-                if global_id in logos or not global_id.startswith(("movie:", "show:")):
-                    continue
-                try:
-                    logos[global_id] = {"logo_url": (lookup.options(global_id) or {}).get("logo_url", "")}
-                except WatchUnavailable:
-                    pass  # the page then sets the title in type
-    return pages, {key: value for key, value in logos.items() if value["logo_url"]}
+    return pages
 
 
 def main() -> None:
@@ -221,7 +215,7 @@ def main() -> None:
         if number % 25 == 0:
             print(f"  searches {number}/{len(recommend_keys)}")
 
-    pages, logos = record_browse(rec)
+    pages = record_browse(rec)
     shown.update(gid for page in pages.values() for gid in page["hero"])
     shown.update(gid for page in pages.values() for row in page["rows"] for gid in row["items"])
     # What the home page shows gets the list for All only: the page has hundreds of titles.
@@ -230,7 +224,7 @@ def main() -> None:
         for age, asked in ((18, "18"), (13, ""))
         for gid in [*pages[f"|{age}"]["hero"], *(gid for row in pages[f"|{age}"]["rows"] for gid in row["items"])]
     } - set(similar_wanted)
-    print(f"front page: {len(pages)} pages, {len(logos)} title logos")
+    print(f"front page: {len(pages)} pages")
 
     similar: dict[str, Any] = {}
     registry = get_registry()
@@ -277,7 +271,6 @@ def main() -> None:
         "health": {"status": "ok"},
         "domains": domains().model_dump(),
         "browse": pages,
-        "watch": logos,
         "items": {gid: item for gid, item in items.items() if gid in on_front},
     }
     for path, content in ((SNAPSHOT, snapshot), (FRONT, front)):

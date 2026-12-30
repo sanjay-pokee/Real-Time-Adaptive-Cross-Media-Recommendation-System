@@ -4,7 +4,7 @@ import { imageFor } from './cover';
  * Every size a picture's host can serve, so the browser can pick the sharpest
  * one the screen shows. `sources` is [url, width] from smallest to largest.
  */
-const TMDB = /(image\.tmdb\.org\/t\/p\/)(?:w\d+|original)(\/)/;
+const TMDB = /(image\.tmdb\.org\/t\/p\/)(?:[wh]\d+|original)(\/)/;
 const APPLE = /(mzstatic\.com\/image\/thumb\/.+\/)\d+x\d+(bb\.\w+)$/;
 const LASTFM = /(lastfm[^/]*\.fastly\.net\/i\/u\/)[^/]+(\/)/;
 const AMAZON = /(m\.media-amazon\.com\/images\/I\/[^.]+)\.[^/]*?(\.\w+)$/;
@@ -64,13 +64,20 @@ export function backdropUrlFor(item, cssWidth) {
 }
 
 /**
- * The address to load a picture from when its pixels will be read (the melt, the
+ * The address to load a picture from when its pixels will be read (the hero's drop, the
  * page's colour). Some hosts leave out the permission header on ordinary
  * requests, and a browser that has cached such a copy refuses it here, so these
  * requests are kept apart from the ordinary ones.
  */
 export function readableUrl(url) {
   return `${url}${url.includes('?') ? '&' : '?'}cors=1`;
+}
+
+/** { src, srcSet } for someone's photograph, for the size it is shown at. */
+export function photoArt(url) {
+  if (!TMDB.test(url)) return { src: url };
+  const [small, large] = ['w185', 'h632'].map((size) => url.replace(TMDB, `$1${size}$2`));
+  return { src: small, srcSet: `${small} 185w, ${large} 421w` };
 }
 
 /** A small copy for reading colours from. */

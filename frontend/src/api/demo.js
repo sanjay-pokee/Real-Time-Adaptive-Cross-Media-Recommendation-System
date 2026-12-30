@@ -256,10 +256,69 @@ export async function demoBrowse({ type, age, safeMode }) {
   });
 }
 
-// The title's lettering where recorded. Where to watch changes daily, so the page links to TMDB instead.
+// ---- title, person and studio pages: small files recorded by scripts/record_demo_details.py ----
+
+// Must match SHARDS there.
+const SHARDS = { title: 128, person: 128, studio: 8 };
+
+/** What was recorded about one title, person or studio, or null. */
+async function recordedDetails(kind, ref) {
+  let hash = 0;
+  for (let index = 0; index < ref.length; index += 1) hash = (Math.imul(hash, 31) + ref.charCodeAt(index)) >>> 0;
+  const file = await load(`demo/${kind}-${hash % SHARDS[kind]}`);
+  const entry = file.entries[ref];
+  return entry ? { ...entry, recorded: file.recorded } : null;
+}
+
+const fromTmdb = (path) => (path && !path.startsWith('http') ? `https://image.tmdb.org/t/p/${path}` : path || '');
+const people = (entries = []) => entries.map((person) => ({ role: '', ref: '', ...person, photo_url: fromTmdb(person.photo_url) }));
+
 export async function demoWatch(globalId) {
-  const snap = await loadFront();
-  return snap.watch?.[globalId] || {};
+  const found = await recordedDetails('title', globalId);
+  if (!found) return {};
+  return {
+    ...found,
+    logo_url: fromTmdb(found.logo_url),
+    groups: (found.groups || []).map((group) => ({
+      ...group, providers: group.providers.map((provider) => ({ ...provider, logo_url: fromTmdb(provider.logo_url) })),
+    })),
+    studios: (found.studios || []).map((studio) => ({ ref: '', ...studio, logo_url: fromTmdb(studio.logo_url) })),
+    made_by: people(found.made_by),
+    cast: people(found.cast),
+  };
+}
+
+const personOf = (person) => ({ jobs: [], links: [], bio: '', born: '', died: '', place: '', ...person, photo_url: fromTmdb(person.photo_url) });
+
+export async function demoCredits(globalId) {
+  const snap = await loadSnapshot();
+  const item = snap.items[globalId];
+  // A song names its musicians; whose book it is was recorded.
+  const refs = item?.content_type === 'music'
+    ? [...new Set(String(item.creators || '').split(',').map((name) => name.trim()).filter(Boolean))].slice(0, 3).map((name) => `artist:${name}`)
+    : (await recordedDetails('title', globalId))?.people || [];
+  const found = await Promise.all(refs.map((ref) => recordedDetails('person', ref)));
+  return { people: found.filter(Boolean).map(personOf) };
+}
+
+/** The titles on a person's or studio's page, as backend/people.py's page_items gives them. */
+async function pageItems(ids, { age, safeMode }) {
+  const snap = await loadSnapshot();
+  const held = ids.map((id) => snap.items[id]).filter(Boolean);
+  const items = held.filter((item) => eligible(item, { age, safe_mode: safeMode }));
+  return { items: items.slice(0, 60), hidden: age == null && !safeMode ? held.length - items.length : 0 };
+}
+
+export async function demoPerson(ref, viewer) {
+  const found = await recordedDetails('person', ref);
+  if (!found) throw new Error('This person is not in the demo.');
+  return { ...personOf(found), ...(await pageItems(found.ids || [], viewer)) };
+}
+
+export async function demoStudio(ref, viewer) {
+  const found = await recordedDetails('studio', ref);
+  if (!found) throw new Error('This studio is not in the demo.');
+  return { country: '', ...found, logo_url: fromTmdb(found.logo_url), ...(await pageItems(found.ids || [], viewer)) };
 }
 
 export async function demoSuggest(q, limit = 8, { age = null, safeMode = false, domain = null } = {}) {

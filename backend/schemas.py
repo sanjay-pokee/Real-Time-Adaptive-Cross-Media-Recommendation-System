@@ -281,9 +281,20 @@ class WatchGroup(BaseModel):
 
 
 class CastMember(BaseModel):
+    # Opens their page through GET /people/{ref}; empty when they have none.
+    ref: str = ""
     name: str
     role: str = ""
     photo_url: str = ""
+
+
+class StudioSummary(BaseModel):
+    # Opens its page through GET /studios/{ref}.
+    ref: str
+    name: str
+    logo_url: str = ""
+    # ISO code of where it is based.
+    country: str = ""
 
 
 class WatchOptionsResponse(BaseModel):
@@ -298,7 +309,58 @@ class WatchOptionsResponse(BaseModel):
     tagline: str = ""
     runtime: int | None = None
     seasons: int | None = None
+    episodes: int | None = None
+    # TMDB's word for it: "Released", "Ended", "Returning Series".
+    status: str = ""
+    language: str = ""
+    # US dollars, as TMDB records them.
+    budget: int | None = None
+    revenue: int | None = None
+    # The director of a film, the creators of a show.
+    made_by: list[CastMember] = []
+    studios: list[StudioSummary] = []
     cast: list[CastMember] = []
+
+
+class WebLink(BaseModel):
+    name: str
+    url: str
+
+
+class PersonSummary(BaseModel):
+    """An actor, director, author or musician."""
+
+    ref: str
+    # "screen", "author" or "artist".
+    kind: str
+    name: str
+    jobs: list[str] = []
+    photo_url: str = ""
+    # As the source writes it: "1962-07-03", but also "8 October 1920" or "1947".
+    born: str = ""
+    died: str = ""
+    place: str = ""
+    bio: str = ""
+    # Where the text comes from, which has to be credited.
+    source: WebLink | None = None
+    links: list[WebLink] = []
+
+
+class CreditsResponse(BaseModel):
+    people: list[PersonSummary]
+
+
+class PersonResponse(PersonSummary):
+    items: list[BrowseItem]
+    # How many more there are for someone who sets an age; 0 when one is set.
+    hidden: int = 0
+
+
+class StudioResponse(StudioSummary):
+    # "Studio" or "Channel".
+    kind: str
+    items: list[BrowseItem]
+    hidden: int = 0
 
 
 class StarterItem(BaseModel):

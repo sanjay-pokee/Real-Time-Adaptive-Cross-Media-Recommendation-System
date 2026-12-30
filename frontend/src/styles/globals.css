@@ -74,6 +74,8 @@
   --dur-fast: 160ms;
   --dur: 320ms;
   --dur-slow: 700ms;
+  /* Overshoots and settles: for movement only, never for colour or opacity. The true spring is set below, where linear() works. */
+  --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
 
   --font-sans: 'Mona Sans Variable', 'Segoe UI', system-ui, sans-serif;
   --font-display: var(--font-sans);
@@ -81,6 +83,9 @@
   /* One left edge for everything on the page, hero text included. */
   --gutter: clamp(1.1rem, 4.2vw, 4.5rem);
   --nav-h: 76px;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, 0.023, 0.084, 0.172, 0.277, 0.391, 0.506, 0.617, 0.721, 0.814, 0.895, 0.962, 1.016, 1.058, 1.087, 1.107, 1.117, 1.12, 1.117, 1.109, 1.098, 1.086, 1.072, 1.058, 1.045, 1.033, 1.022, 1.012, 1.004, 0.998, 0.993, 0.989, 0.987, 0.986, 0.988, 0.994, 1); }
 }
 
 @layer base {
@@ -148,8 +153,13 @@
 
   .gutter { padding-inline: var(--gutter); }
 
-  /* ---------- buttons ---------- */
+  /* ---------- buttons ----------
+     Liquid glass without the lens: a lit rim, a light that follows the pointer
+     (utils/pointerLight.js), a ring that runs out from where it is pressed, and
+     a body that gives and springs back. */
   .btn {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -158,23 +168,89 @@
     padding: 0.55rem 1.25rem;
     border: 0;
     border-radius: 999px;
-    background: oklch(100% 0 0 / 0.13);
+    background: linear-gradient(180deg, oklch(100% 0 0 / 0.2), oklch(100% 0 0 / 0.08) 55%, oklch(100% 0 0 / 0.14));
+    box-shadow: var(--rim);
     color: var(--ink);
     font-size: 0.9375rem;
     font-weight: 620;
     white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color var(--dur-fast), color var(--dur-fast), scale var(--dur-fast) var(--ease-out);
+    --rim:
+      inset 0 1px 0 oklch(100% 0 0 / 0.42),
+      inset 0 0 0 1px oklch(100% 0 0 / 0.1),
+      inset 0 -8px 14px -10px oklch(100% 0 0 / 0.3);
   }
-  .btn:hover { background: oklch(100% 0 0 / 0.22); }
-  .btn:active { scale: 0.97; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  .btn-primary { background: var(--ink); color: oklch(16% 0.01 262); }
-  .btn-primary:hover { background: color-mix(in oklab, var(--ink) 82%, var(--art)); }
-  .btn-ghost { background: transparent; color: var(--ink-muted); }
-  .btn-ghost:hover { background: oklch(100% 0 0 / 0.1); color: var(--ink); }
+  .btn-primary {
+    background: linear-gradient(180deg, oklch(100% 0 0), oklch(95% 0.012 262) 55%, oklch(99% 0.004 262));
+    color: oklch(16% 0.01 262);
+    --rim:
+      inset 0 1px 0 oklch(100% 0 0),
+      inset 0 -9px 16px -9px color-mix(in oklab, var(--art) 70%, oklch(60% 0.02 262)),
+      0 14px 34px -16px color-mix(in oklab, var(--art) 80%, transparent);
+  }
+  .btn-ghost { background: transparent; color: var(--ink-muted); --rim: none; }
+  .btn-ghost:hover { color: var(--ink); }
+  /* Over a photograph there is something to see through it. */
+  .title-stage .btn:not(.btn-primary) { -webkit-backdrop-filter: blur(14px) saturate(1.7); backdrop-filter: blur(14px) saturate(1.7); }
+
+  .btn::before, .glass-btn::before, .pill::before, .service::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+      radial-gradient(circle at var(--mx, 50%) var(--my, 50%), transparent calc(var(--wave) - 34%), oklch(100% 0 0 / 0.34) var(--wave), transparent calc(var(--wave) + 3%)),
+      radial-gradient(5.5rem circle at var(--mx, 50%) var(--my, 0%), oklch(100% 0 0 / 0.3), transparent 70%);
+    opacity: 0;
+    transition: opacity var(--dur) var(--ease-out), --wave 760ms var(--ease-out);
+    pointer-events: none;
+  }
+  .btn-primary::before {
+    background:
+      radial-gradient(circle at var(--mx, 50%) var(--my, 50%), transparent calc(var(--wave) - 40%), color-mix(in oklab, var(--art) 85%, transparent) var(--wave), transparent calc(var(--wave) + 3%)),
+      radial-gradient(6rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in oklab, var(--art) 75%, white), transparent 72%);
+  }
+  .btn:hover::before, .glass-btn:hover::before, .pill:hover::before, .service:hover::before,
+  .btn:active::before, .glass-btn:active::before, .pill:active::before, .service:active::before { opacity: 1; }
+  .btn:active::before, .glass-btn:active::before, .pill:active::before, .service:active::before { --wave: 0%; transition-duration: 0s; }
+  .btn:disabled::before { opacity: 0; }
+
+  .btn, .glass-btn, .pill, .service, .studio-tile {
+    transition: color var(--dur-fast), background-color var(--dur-fast), scale 620ms var(--spring), translate 620ms var(--spring);
+  }
+  .btn:active, .glass-btn:active, .pill:active { scale: 1.03 0.9; transition-duration: var(--dur-fast), var(--dur-fast), 90ms, 90ms; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .btn:not(:disabled):hover, .glass-btn:hover, .service:hover, .studio-tile:is(button):hover {
+      scale: 1.045;
+      translate: calc(var(--dx, 0) * 7px) calc(var(--dy, 0) * 6px);
+    }
+    .btn:not(:disabled):active, .glass-btn:active { scale: 1.03 0.9; }
+    .service:active, .studio-tile:is(button):active { scale: 0.97; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn:active, .glass-btn:active, .pill:active { scale: none; opacity: 0.8; }
+  }
+
+  /* The same with the lens (components/LiquidGlass.jsx), floating over a picture. */
+  .glass-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    height: 50px;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+    font-weight: 620;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
   .btn-danger { background: var(--bad); color: oklch(16% 0.03 22); }
   .btn-lg { min-height: 54px; padding-inline: 1.7rem; font-size: 1.0625rem; }
 
@@ -195,15 +271,28 @@
     padding: 0.35rem 1rem;
     border: 0;
     border-radius: 999px;
-    background: oklch(100% 0 0 / 0.08);
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(180deg, oklch(100% 0 0 / 0.13), oklch(100% 0 0 / 0.05) 60%, oklch(100% 0 0 / 0.09));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.2), inset 0 0 0 1px oklch(100% 0 0 / 0.06);
     color: var(--ink-muted);
     font-size: 0.9375rem;
     font-weight: 560;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color var(--dur-fast), color var(--dur-fast);
   }
-  .pill:hover { background: oklch(100% 0 0 / 0.16); color: var(--ink); }
+  .pill:hover { color: var(--ink); }
+  .sort-select {
+    appearance: none;
+    padding-right: 2.6rem;
+    color: var(--ink);
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, oklch(100% 0 0 / 0.13), oklch(100% 0 0 / 0.05) 60%, oklch(100% 0 0 / 0.09));
+    background-repeat: no-repeat;
+    background-position: right 1rem center, 0 0;
+  }
+  .sort-select option { background: var(--surface-2); color: var(--ink); }
   .pill[aria-pressed='true'], .pill[aria-checked='true'] { background: var(--ink); color: oklch(16% 0.01 262); }
 
   .chip {
@@ -218,11 +307,6 @@
     font-weight: 600;
     white-space: nowrap;
   }
-  .chip-tinted {
-    border-color: color-mix(in oklab, var(--tint) 45%, transparent);
-    color: color-mix(in oklab, var(--tint) 85%, var(--ink));
-  }
-
   /* ---------- fields ---------- */
   .field {
     min-height: 48px;
@@ -307,7 +391,7 @@
   .glass-lens {
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: -2; /* under the light on a button and the pill in the menu, both at -1 */
     border-radius: inherit;
     background: linear-gradient(180deg, oklch(100% 0 0 / 0.16), oklch(100% 0 0 / 0.05) 55%, oklch(100% 0 0 / 0.1)),
       oklch(18% 0.012 262 / var(--glass-ink, 0.42));
@@ -320,6 +404,119 @@
       0 18px 50px -18px oklch(0% 0 0 / 0.7);
     pointer-events: none;
   }
+
+  /* The light behind the current section. Where the browser can anchor it, one
+     drop flows from section to section, its front edge arriving before its back. */
+  .menu-link { border-radius: 999px; font-weight: 620; color: var(--ink); transition: color 220ms; }
+  .menu-link[aria-current='page'] { background: var(--ink); color: oklch(16% 0.01 262); }
+  .segments > button { border-radius: 999px; min-height: 42px; padding: 0 1.4rem; font-weight: 620; color: var(--ink-muted); transition: color 220ms; }
+  .segments > button:hover { color: var(--ink); }
+  .segments > button[aria-pressed='true'] { background: var(--ink); color: oklch(16% 0.01 262); }
+  .segments {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    padding: 6px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, oklch(100% 0 0 / 0.14), oklch(100% 0 0 / 0.06));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.24), inset 0 0 0 1px oklch(100% 0 0 / 0.08);
+  }
+  @supports (anchor-scope: --spot) and (position-anchor: --spot) {
+    .menu-bar, .segments { anchor-scope: --spot, --near; }
+    .menu-link[aria-current='page'], .segments > button[aria-pressed='true'] { anchor-name: --spot; background: none; }
+    .menu-bar:has(> .menu-link[aria-current='page'], > div > .menu-link[aria-current='page'])::after, .segments::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      position-anchor: --spot;
+      top: anchor(top);
+      bottom: anchor(bottom);
+      left: anchor(left);
+      right: anchor(right);
+      border-radius: 999px;
+      background: linear-gradient(180deg, oklch(100% 0 0), oklch(94% 0.012 262));
+      box-shadow: inset 0 1px 0 oklch(100% 0 0), inset 0 -8px 14px -9px color-mix(in oklab, var(--art) 70%, oklch(60% 0.02 262));
+    }
+    @media (forced-colors: active) { .menu-bar::after, .segments::after { background: Highlight; } }
+    @media (prefers-reduced-motion: no-preference) {
+      .menu-bar::after, .segments::after { transition: left 520ms var(--spring), right 380ms var(--ease-out); }
+    }
+    @media (hover: hover) {
+      .menu-link:not([aria-current='page']):hover { anchor-name: --near; }
+      .menu-bar:has(.menu-link:not([aria-current='page']):hover)::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        position-anchor: --near;
+        inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+        border-radius: 999px;
+        background: oklch(100% 0 0 / 0.17);
+        transition: left 300ms var(--ease-out), right 300ms var(--ease-out);
+      }
+    }
+  }
+  @supports not (anchor-scope: --spot) {
+    .menu-link:not([aria-current='page']):hover { background: oklch(100% 0 0 / 0.15); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .menu-drop { animation: menu-drop 420ms var(--spring) backwards, fade-in 160ms ease-out backwards; }
+    @keyframes menu-drop { from { scale: 0.86; } }
+  }
+
+  /* ---------- title, person and studio pages ---------- */
+  .facts {
+    border-radius: 24px;
+    background: linear-gradient(170deg, color-mix(in oklab, var(--art) 13%, oklch(100% 0 0 / 0.07)), oklch(100% 0 0 / 0.045));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.16), inset 0 0 0 1px oklch(100% 0 0 / 0.07);
+  }
+  .facts-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; padding: 0.95rem 1.4rem; }
+  .facts-row + .facts-row { border-top: 1px solid oklch(100% 0 0 / 0.08); }
+
+  .service {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-height: 62px;
+    padding: 0.6rem 1.2rem 0.6rem 0.65rem;
+    border-radius: 20px;
+    background: linear-gradient(180deg, oklch(100% 0 0 / 0.15), oklch(100% 0 0 / 0.06) 60%, oklch(100% 0 0 / 0.1));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.28), inset 0 0 0 1px oklch(100% 0 0 / 0.08);
+    color: var(--ink);
+    font-weight: 620;
+    text-decoration: none;
+  }
+
+  .studio-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 16px;
+    background: linear-gradient(180deg, oklch(99% 0.003 262), oklch(92% 0.008 262));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0);
+    color: oklch(20% 0.01 262);
+  }
+  .studio-tile:is(button) { cursor: pointer; }
+
+  .avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-3);
+    transition: scale 620ms var(--spring), box-shadow var(--dur);
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 26%; }
+  .face { border: 0; padding: 0; background: none; cursor: pointer; }
+  .face:hover .avatar, .face:focus-visible .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--art); }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) { .face:hover .avatar { scale: 1.05; } }
+  .face:active .avatar { scale: 0.96; }
+
   @media (prefers-reduced-transparency: reduce) {
     .glass-lens { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
@@ -413,6 +610,7 @@
   .card-link:hover .card-art::after { opacity: 1; }
 }
 
+@property --wave { syntax: '<percentage>'; inherits: true; initial-value: 170%; }
 @property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
 
@@ -510,6 +708,17 @@ html:has(.title-page[open]) { overflow: hidden; }
     to { transform: scale(1.1) translate3d(-1.2%, -1.2%, 0); }
   }
 
+  /* The old words lift off as the drop leaves; the new ones come out of a blur behind it. */
+  .hero-words[data-state='out'] > * { animation: words-out 420ms cubic-bezier(0.5, 0, 0.8, 0.4) both; animation-delay: calc(var(--i, 0) * 26ms); }
+  .hero-words[data-state='in'] > * { animation: words-in 980ms var(--ease-out) backwards; animation-delay: calc(460ms + var(--i, 0) * 85ms); }
+  .hero-words[data-state='first'] > * { animation: rise 760ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+  @keyframes words-out { to { opacity: 0; translate: 0 -34px; filter: blur(12px); } }
+  @keyframes words-in { from { opacity: 0; translate: 0 44px; filter: blur(16px); } }
+
+  .pop { animation: pop 620ms var(--spring); }
+  @keyframes pop { from { scale: 0.4; rotate: -24deg; } }
+  .fade-in { animation: fade-in 260ms ease-out; }
+
   .rise > * { animation: rise 760ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
   @keyframes rise { from { opacity: 0; translate: 0 26px; } }
 
@@ -527,6 +736,18 @@ html:has(.title-page[open]) { overflow: hidden; }
     @keyframes reveal { from { translate: 0 46px; } }
   }
 }
+
+.hero-thumb {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  opacity: 0.62;
+  box-shadow: 0 0 0 0 oklch(100% 0 0 / 0);
+  transition: opacity var(--dur), scale 620ms var(--spring), box-shadow var(--dur);
+}
+.hero-thumb:hover { opacity: 1; scale: 1.06; }
+.hero-thumb[aria-current] { opacity: 1; scale: 1.12; margin-inline: 0.4rem; box-shadow: 0 0 0 2px oklch(100% 0 0 / 0.85), 0 18px 40px -14px oklch(0% 0 0 / 0.9); }
+@keyframes fade-in { from { opacity: 0; } }
 
 /* Colour cast by the artwork on the page behind it. */
 .ambience {
@@ -565,6 +786,12 @@ html:has(.title-page[open]) { overflow: hidden; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 340ms; }
 ::view-transition-group(title-art) { animation-duration: 560ms; animation-timing-function: var(--ease-out); }
 ::view-transition-image-pair(title-art) { isolation: auto; overflow: clip; border-radius: 14px; }
+::view-transition-group(person-art) { animation-duration: 560ms; animation-timing-function: var(--ease-out); }
+::view-transition-image-pair(person-art) { isolation: auto; overflow: clip; border-radius: 50%; }
+/* Cards on a person's or studio's page, named only while they are being put in another order. */
+.sorting > * { view-transition-name: match-element; view-transition-class: card; }
+::view-transition-group(*.card) { animation-duration: 520ms; animation-timing-function: var(--ease-out); }
+::view-transition-old(person-art), ::view-transition-new(person-art),
 ::view-transition-old(title-art), ::view-transition-new(title-art) {
   width: 100%;
   height: 100%;

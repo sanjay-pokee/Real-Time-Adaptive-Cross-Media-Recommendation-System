@@ -1,7 +1,7 @@
 import axios from 'axios';
 import {
-  demoBrowse, demoDomains, demoHealth, demoInteractionState, demoPostInteraction,
-  demoRecommend, demoSimilar, demoSuggest, demoWatch,
+  demoBrowse, demoCredits, demoDomains, demoHealth, demoInteractionState, demoPerson, demoPostInteraction,
+  demoRecommend, demoSimilar, demoStudio, demoSuggest, demoWatch,
 } from './demo';
 
 // `VITE_DEMO=1` builds the hosted static demo, which answers from recorded
@@ -159,12 +159,35 @@ export async function getLikedRows({ userId, type, age, safeMode }) {
 }
 
 /**
- * Services that stream, rent or sell a film or show in the backend's country.
- * Returns: { global_id, country, link, groups: [{ kind, label, providers: [{ name, logo_url }] }] }
+ * A film or show beyond the catalogue: services that stream, rent or sell it in the
+ * backend's country, its facts, studios and cast.
+ * Returns: { country, link, groups: [{ kind, label, providers: [{ name, logo_url }] }], runtime, budget, ...,
+ *            studios: [{ ref, name, logo_url }], made_by and cast: [{ ref, name, role, photo_url }] }
  */
 export async function getWatchOptions(globalId) {
   if (DEMO) return demoWatch(globalId);
   const res = await api.get(`/watch/${encodeURIComponent(globalId)}`);
+  return res.data;
+}
+
+/** Who wrote a book or performs a song: { people: [{ ref, name, photo_url, bio, source }] }. */
+export async function getCredits(globalId) {
+  if (DEMO) return demoCredits(globalId);
+  const res = await api.get(`/credits/${encodeURIComponent(globalId)}`);
+  return res.data;
+}
+
+/** One person and their titles this viewer may see; `hidden` counts those kept back because no age is set. */
+export async function getPerson(ref, { age, safeMode }) {
+  if (DEMO) return demoPerson(ref, { age, safeMode });
+  const res = await api.get(`/people/${encodeURIComponent(ref)}`, { params: { age, safe_mode: safeMode } });
+  return res.data;
+}
+
+/** One studio or channel, and its titles this viewer may see. */
+export async function getStudio(ref, { age, safeMode }) {
+  if (DEMO) return demoStudio(ref, { age, safeMode });
+  const res = await api.get(`/studios/${encodeURIComponent(ref)}`, { params: { age, safe_mode: safeMode } });
   return res.data;
 }
 
