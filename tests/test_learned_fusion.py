@@ -21,6 +21,12 @@ from models.graph.evaluate_hybrid_ablation import (
 from models.graph.evaluate_learned_fusion import (
     FEATURES,
     FULL,
+    FULL_NEARBY,
+    GATE_NEARBY,
+    GLOBAL_NEARBY,
+    NEARBY,
+    NEARBY_STEPS,
+    NEARBY_SYSTEMS,
     SIGNALS,
     STEPS,
     SYSTEMS,
@@ -38,6 +44,7 @@ from models.graph.evaluate_learned_fusion import (
     weight_grid,
 )
 from models.graph.learned_fusion import FusionGate, LearnedKG, history_mask, train_gate, train_kg
+from models.graph.nearby import Nearby, nearby_counts
 
 CPU = torch.device("cpu")
 _ENTITIES = [
@@ -173,6 +180,8 @@ def test_gate_learns_which_signal_each_group_needs():
 def test_steps_compare_systems_that_run():
     names = {label(s) for s in SYSTEMS} | {GATE, GLOBAL}
     assert set(itertools.chain.from_iterable(STEPS)) <= names
+    names |= {label(s) for s in NEARBY_SYSTEMS} | {GATE_NEARBY, GLOBAL_NEARBY}
+    assert set(itertools.chain.from_iterable(NEARBY_STEPS)) <= names
     assert set(itertools.chain.from_iterable(SYSTEMS)) == set(SIGNALS) and set(FULL) <= set(SIGNALS)
 
 
@@ -190,7 +199,8 @@ def test_pool_ndcg_counts_items_above(own):
     assert pool_ndcg(gaps, torch.tensor([[False, True, True]]), weights).item() == pytest.approx(1 / np.log2(3))
 
 
-def test_whole_run_from_files(tmp_path, monkeypatch):
+@pytest.mark.parametrize("nearby", [False, True])
+def test_whole_run_from_files(tmp_path, monkeypatch, nearby):
     """Files in, report out: every system is tested, and the per-user scores match the report."""
     import json
 
@@ -199,6 +209,8 @@ def test_whole_run_from_files(tmp_path, monkeypatch):
     import models.graph.evaluate_learned_fusion as bench
 
     monkeypatch.setattr(bench, "GATE_GRID", ((0.03, 1e-2),))
+    if nearby:  # six signals: 2 ** 5 weightings are enough here
+        monkeypatch.setattr(bench, "RATIO_GRID", (0.2, 1.6))
     monkeypatch.setattr(bench.torch.cuda, "is_available", lambda: False)
     rng = np.random.default_rng(0)
     rows = [(f"u{u:03d}", f"i{i:02d}", "like", 1.0, 1000 * u + t)
@@ -223,12 +235,50 @@ def test_whole_run_from_files(tmp_path, monkeypatch):
         "--graph-cache", str(tmp_path / "graph.npz"), "--vector-cache", str(tmp_path / "vectors.npz"),
         "--encoder", "test", "--factorial", "--kg-epochs", "1",
         "--report", str(tmp_path / "out" / "r.json"), "--per-user-out", str(tmp_path / "out" / "u.npz"),
+        *(["--nearby"] if nearby else []),
     ]))
     report = json.loads((tmp_path / "out" / "r.json").read_text(encoding="utf-8"))
     combinations = {"+".join(c) for n in range(1, 6) for c in itertools.combinations(FULL, n)}
-    assert set(report["results"]) == combinations | {label(s) for s in SYSTEMS} | {GATE, GLOBAL}
-    assert len(report["paired_ndcg@20"]) == len(STEPS) and report["protocol"]["pool_error_ndcg@20"] < 1e-4
+    expected = combinations | {label(s) for s in SYSTEMS} | {GATE, GLOBAL}
+    if nearby:
+        expected |= {label(s) for s in NEARBY_SYSTEMS} | {GATE_NEARBY, GLOBAL_NEARBY}
+        assert len(report["gate_nearby"]["features"]) == len(FEATURES) + 1
+    assert set(report["results"]) == expected
+    assert len(report["paired_ndcg@20"]) == len(STEPS) + nearby * len(NEARBY_STEPS) and report["protocol"]["pool_error_ndcg@20"] < 1e-4
     assert sum(row["users"] for row in report["by_history"]) == report["protocol"]["test_users"] == 90
     with np.load(tmp_path / "out" / "u.npz") as stored:
         for name, metrics in report["results"].items():
             assert stored[f"ndcg20_{name}"].mean() == pytest.approx(metrics["ndcg@20"], abs=1e-6)
+
+
+def test_nearby_counts_weigh_closeness_and_stay_within_a_user():
+    counts = nearby_counts([np.array([0, 1, 2]), np.array([3, 0])], 5, window=2).toarray()
+    assert counts[0, 1] == counts[1, 0] == counts[1, 2] == counts[0, 3] == 1.0
+    assert counts[0, 2] == counts[2, 0] == 0.5  # two purchases apart
+    assert counts[2, 3] == 0.0  # the end of one user and the start of the next
+    assert not counts[4].any()
+    assert nearby_counts([np.array([0, 1, 2])], 3, window=1).toarray()[0, 2] == 0.0
+
+
+def test_nearby_signal_favours_the_latest_purchase():
+    pairs = [np.array(p) for p in [(0, 1)] * 6 + [(2, 3)] * 6 + [(5, 6)]]
+    signal = Nearby(pairs, 8)
+    scores = signal([np.array([0, 2]), np.array([2, 0]), np.array([7])], CPU)
+    assert scores[0, 3] > scores[0, 1] > 0 and scores[1, 1] > scores[1, 3] > 0
+    assert not scores[2].any() and scores.shape == (3, 8)  # nothing is known about item 7
+
+
+def test_nearby_pool_and_features():
+    bench, histories, targets = _bench()
+    plain = bench.signals([0], [histories["0"]])[0]
+    bench.nearby = Nearby(list(histories.values()), bench.ctx.num_items)
+    users, rows = list(histories), {u: int(u) for u in histories}
+    signals = bench.signals([0], [histories["0"]])[0]
+    assert set(signals) == set(plain) | {NEARBY}
+    for name, values in plain.items():
+        torch.testing.assert_close(signals[name], values)
+    pool = build_pool(users, rows, histories, targets, bench, batch_size=5, top=60)
+    grid = weight_grid(len(FULL_NEARBY))
+    tests = [(FULL_NEARBY, w) for w in grid[:: len(grid) // 5]] + [((NEARBY,), np.ones(1, dtype=np.float32)), (FULL, weight_grid(5)[7])]
+    assert pool_error(users, rows, histories, targets, bench, pool, tests, batch_size=5) < 1e-6
+    assert pool.features.shape == (len(users), len(FEATURES) + 1)

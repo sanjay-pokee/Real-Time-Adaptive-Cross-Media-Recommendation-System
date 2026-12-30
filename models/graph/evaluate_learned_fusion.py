@@ -14,6 +14,10 @@ come from a grid search on validation users; ``gate`` then adapts the full syste
 to each user (``models.graph.learned_fusion``). The graph's own weights are fitted on
 training interactions only.
 
+``--nearby`` adds N, what others bought close to the user's own purchases
+(``models.graph.nearby``), and a second gate that uses it. The systems without it still run,
+so the two can be paired.
+
     python -m models.graph.evaluate_learned_fusion \\
         --dataset datasets/amazon/kaggle_dec14/prepared_industrial_and_scientific_0.parquet \\
         --metadata datasets/amazon/kaggle_dec14/Industrial_and_Scientific_benchmark.csv \\
@@ -59,6 +63,7 @@ from models.graph.evaluate_hybrid_ablation import (
 from models.graph.kg_entities import with_people
 from models.graph.learned_fusion import FusionGate, LearnedKG, train_gate, train_kg
 from models.graph.lightgcn import LightGCNConfig
+from models.graph.nearby import Nearby
 from models.graph.splits import SPLITS, split_interactions
 
 SIGNALS = ("S", "E", "Gc", "G", "Ko", "Kt", "K", "P")
@@ -95,6 +100,18 @@ STEPS = (
     (GATE, GLOBAL),
     (GATE, "S+E+Gc+Ko+P"),
 )
+# With --nearby. N comes first: its weight is the 1 the other weights are relative to.
+NEARBY = "N"
+FULL_NEARBY = (NEARBY, *FULL)
+GATE_NEARBY, GLOBAL_NEARBY = f"{GATE}+N", f"{GLOBAL}+N"
+NEARBY_SYSTEMS: tuple[tuple[str, ...], ...] = ((NEARBY,), (NEARBY, "P"), (NEARBY, "G", "P"), FULL_NEARBY)
+NEARBY_STEPS = (
+    ("N+S+E+G+K+P", "S+E+G+K+P"),
+    ("N+S+E+G+K+P", "N"),
+    (GATE_NEARBY, "N+S+E+G+K+P"),
+    (GATE_NEARBY, GLOBAL_NEARBY),
+    (GATE_NEARBY, GATE),
+)
 FEATURES = ("log_history", "focus", "history_popularity", "text_share", "top_S", "top_E", "top_G", "top_K")
 HISTORY_EDGES = (9, 12, 18, 30)
 GATE_GRID = tuple(itertools.product((0.01, 0.03), (1e-3, 1e-2)))  # temperature, l2
@@ -119,13 +136,20 @@ class Bench:
     popularity: torch.Tensor  # N, 0-1
     item_order: torch.Tensor  # N, one fixed random number per item
     user_order: torch.Tensor  # U, one per user
+    nearby: Nearby | None = None
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return (*SIGNALS, NEARBY) if self.nearby else SIGNALS
 
     def signals(self, rows: list[int], histories: list[np.ndarray]) -> tuple[dict[str, torch.Tensor], torch.Tensor]:
         base, seen = batch_signals(rows, histories, self.ctx)
         index = torch.as_tensor(rows, device=self.ctx.device)
         with torch.no_grad():
             learned = self.kg(seen)
+        extra = {NEARBY: self.nearby(histories, self.ctx.device)} if self.nearby else {}
         return {
+            **extra,
             "S": base["sem"], "E": base["ema"], "G": base["graph"], "Ko": base["kg"],
             "Gc": self.user_cosine[index] @ self.item_cosine.T,
             "Kt": typed_kg_scores(seen, *self.typed),
@@ -148,7 +172,8 @@ def fuse(signals: dict[str, torch.Tensor], system: tuple[str, ...], weights: tor
 
 def user_features(signals: dict[str, torch.Tensor], seen: torch.Tensor, histories: list[np.ndarray],
                   ctx: Context, popularity: torch.Tensor) -> torch.Tensor:
-    """B x F: what the ranker knows about a user when the request arrives."""
+    """B x F: what the ranker knows about a user when the request arrives. With N among the
+    signals its column comes last, after ``FEATURES``."""
     mask = seen.float()
     count = mask.sum(dim=1)
     with_text = mask * ctx.has_text
@@ -157,7 +182,7 @@ def user_features(signals: dict[str, torch.Tensor], seen: torch.Tensor, historie
     # How sure each signal is: the mean of its ten best unseen scores.
     top = [
         signals[name].masked_fill(seen, float("-inf")).topk(10, dim=1).values.mean(dim=1)
-        for name in ("S", "E", "G", "K")
+        for name in ("S", "E", "G", "K", NEARBY) if name in signals
     ]
     return torch.stack([
         torch.as_tensor([len(h) for h in histories], dtype=torch.float32, device=ctx.device).log(),
@@ -182,9 +207,10 @@ class Pool:
     gaps: torch.Tensor  # U x M x (signals + tie)
     valid: torch.Tensor  # U x M
     features: torch.Tensor  # U x F
+    names: tuple[str, ...] = SIGNALS
 
 
-def _anchors() -> list[dict[str, float]]:
+def _anchors(names: tuple[str, ...] = SIGNALS) -> list[dict[str, float]]:
     """Weightings whose top items make up the pool, besides each signal alone."""
     out = [{name: 1.0} for name in SIGNALS]
     out += [{name: 1.0, "P": p} for name in SIGNALS[:-1] for p in (0.05, 0.4)]
@@ -195,12 +221,15 @@ def _anchors() -> list[dict[str, float]]:
             {"S": 1.0, "E": 0.2, graph: 1.6, kg: 0.4, "P": 0.05},
             {"S": 0.2, "E": 0.2, graph: 1.0, kg: 1.0, "P": 0.2},
         ]
+    if NEARBY in names:
+        out += [{NEARBY: 1.0}, {NEARBY: 1.0, "P": 0.05}, {NEARBY: 1.0, "P": 0.4}]
+        out += [{NEARBY: n, "S": 0.4, "E": 0.2, "G": g, "K": 0.4, "P": 0.1} for n in (0.4, 1.0) for g in (0.4, 1.6)]
     return out
 
 
 def build_pool(users: list[str], user_rows: dict, histories: dict, targets: dict, bench: Bench,
                batch_size: int, top: int = POOL_TOP) -> Pool:
-    anchors, names = _anchors(), (*SIGNALS, "tie")
+    anchors, names = _anchors(bench.names), (*bench.names, "tie")
     gaps, valids, features = [], [], []
     for batch in _batches(users, batch_size):
         hist = [histories[u] for u in batch]
@@ -227,6 +256,7 @@ def build_pool(users: list[str], user_rows: dict, histories: dict, targets: dict
         gaps=torch.cat([F.pad(g, (0, 0, 0, width - g.shape[1])) for g in gaps]),
         valid=torch.cat([F.pad(v, (0, width - v.shape[1])) for v in valids]),
         features=torch.cat(features),
+        names=bench.names,
     )
 
 
@@ -246,7 +276,7 @@ def pool_ndcg(pool_gaps: torch.Tensor, valid: torch.Tensor, weights: torch.Tenso
 
 
 def system_gaps(pool: Pool, system: tuple[str, ...], device: torch.device) -> torch.Tensor:
-    return pool.gaps[..., [SIGNALS.index(s) for s in system] + [len(SIGNALS)]].to(device)
+    return pool.gaps[..., [pool.names.index(s) for s in system] + [len(pool.names)]].to(device)
 
 
 def weight_grid(size: int) -> np.ndarray:
@@ -311,7 +341,7 @@ def pool_error(users, user_rows, histories, targets, bench: Bench, pool: Pool, t
             scores = fuse(signals, system, torch.as_tensor(weights, device=device), seen)
             exact[i].append(per_user_metrics(scores, mask)["ndcg@20"].cpu())
     for i, (system, weights) in enumerate(tests):
-        gaps = system_gaps(Pool(pool.gaps[: len(users)], pool.valid, pool.features), system, device)
+        gaps = system_gaps(Pool(pool.gaps[: len(users)], pool.valid, pool.features, pool.names), system, device)
         approx = torch.cat([
             pool_ndcg(g, v.to(device), torch.as_tensor(weights, device=device)[None]).squeeze(1).cpu()
             for g, v in zip(gaps.split(512), pool.valid[: len(users)].split(512))
@@ -447,6 +477,7 @@ def run(args: argparse.Namespace) -> dict:
         typed=typed[:3], kg=kg, popularity=popular,
         item_order=torch.as_tensor(order.random(len(item_ids)), dtype=torch.float32, device=device),
         user_order=torch.as_tensor(order.random(len(user_ids)), dtype=torch.float32, device=device),
+        nearby=Nearby(list(train_hist.values()), len(item_ids)) if args.nearby else None,
     )
 
     # The same validation users as evaluate_hybrid_ablation draws for this seed.
@@ -459,7 +490,12 @@ def run(args: argparse.Namespace) -> dict:
     systems = list(SYSTEMS)
     if args.factorial:
         systems += [c for n in range(1, len(FULL) + 1) for c in itertools.combinations(FULL, n) if c not in SYSTEMS]
-    weights, val_scores, full_grid = {}, {}, None
+    # (signals, number of user features, names of the trained global weights and of the gate)
+    fusions = [(FULL, len(FEATURES), GLOBAL, GATE)]
+    if args.nearby:
+        systems += NEARBY_SYSTEMS
+        fusions.append((FULL_NEARBY, len(FEATURES) + 1, GLOBAL_NEARBY, GATE_NEARBY))
+    weights, val_scores, full_grids = {}, {}, {}
     for system in systems:
         gaps = system_gaps(pool, system, device)
         grid, scores = grid_search(gaps, pool.valid.to(device))
@@ -467,8 +503,8 @@ def run(args: argparse.Namespace) -> dict:
         best = int(mean.argmax())
         weights[label(system)] = grid[best]
         val_scores[label(system)] = float(mean[best])
-        if system == FULL:
-            full_grid = (grid, scores)
+        if any(system == fusion[0] for fusion in fusions):
+            full_grids[system] = (grid, scores)
         del gaps
         free_gpu(device)
     log("validation NDCG@20: " + ", ".join(f"{name} {score:.4f}" for name, score in val_scores.items()))
@@ -481,23 +517,29 @@ def run(args: argparse.Namespace) -> dict:
 
     centre, spread = pool.features.mean(dim=0), pool.features.std(dim=0).clamp(min=1e-6)
     features = ((pool.features - centre) / spread).clamp(-4, 4)
-    gaps, valid = system_gaps(pool, FULL, device), pool.valid.to(device)
-    cv = cross_validate_gate(gaps, valid, features, *full_grid, seed=args.seed)
-    cv_means = {k: float(v.mean()) for k, v in cv.items()}
-    base = torch.as_tensor(weights[label(FULL)], device=device)
-    gates, gate_settings = {}, {}
-    for name, personal in ((GLOBAL, False), (GATE, True)):
-        temperature, l2 = max(GATE_GRID, key=lambda s: cv_means[(personal, *s)])
-        gates[name] = train_gate(gaps[..., :-1], valid, features, base, l2=l2, personal=personal,
-                                 temperature=temperature, seed=args.seed)
-        gate_settings[name] = {"temperature": temperature, "l2": l2, "cv_ndcg@20": cv_means[(personal, temperature, l2)]}
-    log(f"gate, held-out validation NDCG@20: grid {cv_means['grid']:.4f}, "
-        + ", ".join(f"{n} {s['cv_ndcg@20']:.4f}" for n, s in gate_settings.items()))
-    del gaps, valid, pool.gaps
+    valid = pool.valid.to(device)
+    gates, gate_settings, cv_grid = {}, {}, {}
+    for signals_used, width, global_name, gate_name in fusions:
+        gaps, seen_features = system_gaps(pool, signals_used, device), features[:, :width]
+        cv = cross_validate_gate(gaps, valid, seen_features, *full_grids.pop(signals_used), seed=args.seed)
+        cv_means = {k: float(v.mean()) for k, v in cv.items()}
+        cv_grid[gate_name] = cv_means["grid"]
+        base = torch.as_tensor(weights[label(signals_used)], device=device)
+        for name, personal in ((global_name, False), (gate_name, True)):
+            temperature, l2 = max(GATE_GRID, key=lambda s: cv_means[(personal, *s)])
+            gates[name] = (signals_used, width, train_gate(
+                gaps[..., :-1], valid, seen_features, base, l2=l2, personal=personal, temperature=temperature, seed=args.seed))
+            gate_settings[name] = {"temperature": temperature, "l2": l2, "cv_ndcg@20": cv_means[(personal, temperature, l2)]}
+        log(f"{label(signals_used)}, held-out validation NDCG@20: grid {cv_means['grid']:.4f}, "
+            + ", ".join(f"{n} {gate_settings[n]['cv_ndcg@20']:.4f}" for n in (global_name, gate_name)))
+        del gaps
+        free_gpu(device)
+    del valid, pool.gaps
     free_gpu(device)
 
     if args.skip_test:
-        return {}
+        return {"validation_ndcg@20": val_scores, "weights": weights, "gate": {"settings": gate_settings, "cv_grid_ndcg@20": cv_grid},
+                "pool_error_ndcg@20": error}
 
     test_users = sorted(u for u in test_rel if u in user_rows and u in test_hist)
     collected: dict[str, dict[str, list]] = {}
@@ -508,7 +550,7 @@ def run(args: argparse.Namespace) -> dict:
             mask = _relevant_mask(batch, test_rel, len(item_ids), device)
             x = ((user_features(signals, seen, hist, bench.ctx, popular) - centre) / spread).clamp(-4, 4)
             ranked = [(label(s), s, torch.as_tensor(weights[label(s)], device=device)) for s in systems]
-            ranked += [(name, FULL, gate(x)) for name, gate in gates.items()]
+            ranked += [(name, used, gate(x[:, :width])) for name, (used, width, gate) in gates.items()]
             for name, system, w in ranked:
                 for metric, values in per_user_metrics(fuse(signals, system, w, seen), mask).items():
                     collected.setdefault(name, {}).setdefault(metric, []).append(values.cpu().numpy())
@@ -517,6 +559,19 @@ def run(args: argparse.Namespace) -> dict:
     lengths = np.array([len(test_hist[u]) for u in test_users])
     log(f"test done: {len(test_users):,} users")
 
+    def gate_report(signals_used: tuple[str, ...], width: int, global_name: str, gate_name: str) -> dict:
+        names = (global_name, gate_name)
+        return {
+            "signals": signals_used, "features": (*FEATURES, "top_N")[:width],
+            "settings": {n: gate_settings[n] for n in names}, "cv_grid_ndcg@20": cv_grid[gate_name],
+            "models": {n: {"base": weights[label(signals_used)].tolist(), "shift": gates[n][2].shift.tolist(),
+                           "coef": gates[n][2].coef.tolist(), "centre": centre[:width].tolist(),
+                           "spread": spread[:width].tolist()} for n in names},
+        }
+
+    compared = ["S", "S+E+Gc+Ko+P", "S+G+K+P", label(FULL), GLOBAL, GATE]
+    if args.nearby:
+        compared += [NEARBY, label(FULL_NEARBY), GATE_NEARBY]
     report = {
         "dataset": args.dataset.name, "seed": args.seed, "encoder": args.encoder,
         "protocol": {
@@ -528,14 +583,11 @@ def run(args: argparse.Namespace) -> dict:
         "knowledge_graph": {"start": start_kg, "learned": kg.describe(), "loss_per_epoch": losses},
         "weights": {name: [float(x) for x in w] for name, w in weights.items()},
         "validation_ndcg@20": val_scores,
-        "gate": {
-            "signals": FULL, "features": FEATURES, "settings": gate_settings, "cv_grid_ndcg@20": cv_means["grid"],
-            "models": {name: {"base": weights[label(FULL)].tolist(), "shift": g.shift.tolist(), "coef": g.coef.tolist(),
-                              "centre": centre.tolist(), "spread": spread.tolist()} for name, g in gates.items()},
-        },
+        "gate": gate_report(*fusions[0]),
+        **({"gate_nearby": gate_report(*fusions[1])} if args.nearby else {}),
         "results": {name: {m: float(v.mean()) for m, v in metrics.items()} for name, metrics in per_user.items()},
-        "paired_ndcg@20": paired_steps(ndcg),
-        "by_history": by_history(ndcg, lengths, ["S", "S+E+Gc+Ko+P", "S+G+K+P", label(FULL), GLOBAL, GATE]),
+        "paired_ndcg@20": paired_steps(ndcg, (*STEPS, *NEARBY_STEPS) if args.nearby else STEPS),
+        "by_history": by_history(ndcg, lengths, compared),
         "seconds": time.perf_counter() - clock,
     }
     if args.report:
@@ -570,6 +622,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--per-user-out", type=Path, default=None)
     parser.add_argument("--factorial", action="store_true", help="also run all combinations of S, E, G, K, P")
+    parser.add_argument("--nearby", action="store_true", help="add the nearby-purchases signal N and a gate that uses it")
     parser.add_argument("--skip-test", action="store_true", help="stop after validation (for development)")
     parser.add_argument("--val-users", type=int, default=10000, help="0 = all")
     parser.add_argument("--kg-epochs", type=int, default=4)

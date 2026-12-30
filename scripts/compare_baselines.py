@@ -17,10 +17,12 @@ from pathlib import Path
 import numpy as np
 
 from models.graph.baselines import MODELS
-from models.graph.evaluate_learned_fusion import GATE, by_history, paired_steps
+from models.graph.evaluate_learned_fusion import GATE, GATE_NEARBY, by_history, paired_steps
 
 DOMAINS = ("industrial_and_scientific", "health_and_household", "movies_and_tv")
 OURS = (GATE, "S+E+G+K+P")  # the full system, and the same without per-user weights
+# The same two with the nearby-purchases signal, and that signal alone; in runs with --nearby.
+NEARBY_OURS = (GATE_NEARBY, "N+S+E+G+K+P", "N")
 GRAPH = "G"  # LightGCN, trained by the hybrid's own benchmark: a baseline too
 PREFIX = "ndcg20_"
 
@@ -34,7 +36,8 @@ def load_seed(domain: str, seed: int, ours_dir: Path, baseline_dir: Path) -> tup
         return None
     with np.load(ours, allow_pickle=False) as stored:
         users, history = stored["users"], stored["history"]
-        scores = {name: stored[PREFIX + name] for name in (*OURS, GRAPH)}
+        nearby = [name for name in NEARBY_OURS if PREFIX + name in stored]
+        scores = {name: stored[PREFIX + name] for name in (*nearby, *OURS, GRAPH)}
     for model, path in found.items():
         with np.load(path, allow_pickle=False) as stored:
             if not (np.array_equal(stored["users"], users) and np.array_equal(stored["history"], history)):
@@ -61,8 +64,9 @@ def compare(domain: str, seeds: list[int], ours_dir: Path, baseline_dir: Path) -
         out["seeds"].append(seed)
         for name, values in scores.items():
             out["ndcg@20"].setdefault(name, {})[seed] = float(values.mean())
-        baselines = [name for name in scores if name not in OURS]
-        for system in OURS:
+        ours = [name for name in (*NEARBY_OURS, *OURS) if name in scores]
+        baselines = [name for name in scores if name not in ours]
+        for system in ours:
             steps = paired_steps(scores, [(system, b) for b in baselines])
             for step, p in zip(steps, holm([s["p"] for s in steps])):
                 out["paired"].append({"seed": seed, **step, "p_holm": p})
@@ -87,12 +91,13 @@ def main(argv: list[str] | None = None) -> dict:
             continue
         report[domain] = result
         print(f"\n{domain}, seeds {result['seeds']}")
+        best = GATE_NEARBY if GATE_NEARBY in result["ndcg@20"] else GATE
         means = {name: np.mean(list(by_seed.values())) for name, by_seed in result["ndcg@20"].items()}
         for name in sorted(means, key=means.get, reverse=True):
             count = len(result["ndcg@20"][name])
-            steps = [s for s in result["paired"] if s["new"] == GATE and s["reference"] == name]
+            steps = [s for s in result["paired"] if s["new"] == best and s["reference"] == name]
             versus = "  ".join(f"{100 * s['change']:+.1f}% (p {s['p_holm']:.0e})" for s in steps)
-            print(f"  {name:12s} {means[name]:.4f}  ({count} seeds)  {'ours vs it: ' + versus if versus else ''}")
+            print(f"  {name:12s} {means[name]:.4f}  ({count} seeds)  {f'{best} vs it: ' + versus if versus else ''}")
     if args.out and report:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")

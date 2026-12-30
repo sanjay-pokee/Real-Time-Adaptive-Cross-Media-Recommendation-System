@@ -1,0 +1,143 @@
+{
+  "domain": "health_and_household",
+  "dataset": "prepared_health_and_household_50000.parquet",
+  "model": "lightkg",
+  "seed": 43,
+  "config": {
+    "dim": 128,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.4,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "chronological per user; last 2 positives test, previous 1 validation, rest train",
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 50000,
+    "users": 50000,
+    "items": 42621,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.022425180301070213,
+  "best_epoch": 55,
+  "epochs": 80,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 1.4470662961060974,
+      "ndcg@20": 0.014421162195503712
+    },
+    {
+      "epoch": 10,
+      "loss": 1.040185950268274,
+      "ndcg@20": 0.0175149105489254
+    },
+    {
+      "epoch": 15,
+      "loss": 0.9418684860755657,
+      "ndcg@20": 0.01916312798857689
+    },
+    {
+      "epoch": 20,
+      "loss": 0.8765590273100754,
+      "ndcg@20": 0.02098078653216362
+    },
+    {
+      "epoch": 25,
+      "loss": 0.8395295417171785,
+      "ndcg@20": 0.021598301827907562
+    },
+    {
+      "epoch": 30,
+      "loss": 0.8176316009170708,
+      "ndcg@20": 0.021950719878077507
+    },
+    {
+      "epoch": 35,
+      "loss": 0.8032080990144577,
+      "ndcg@20": 0.022295787930488586
+    },
+    {
+      "epoch": 40,
+      "loss": 0.7929318307460039,
+      "ndcg@20": 0.021855151280760765
+    },
+    {
+      "epoch": 45,
+      "loss": 0.7855754282282686,
+      "ndcg@20": 0.022085700184106827
+    },
+    {
+      "epoch": 50,
+      "loss": 0.7804746079718929,
+      "ndcg@20": 0.022025372833013535
+    },
+    {
+      "epoch": 55,
+      "loss": 0.7758475117299749,
+      "ndcg@20": 0.022425180301070213
+    },
+    {
+      "epoch": 60,
+      "loss": 0.7725954603874821,
+      "ndcg@20": 0.021302076056599617
+    },
+    {
+      "epoch": 65,
+      "loss": 0.7703140083400682,
+      "ndcg@20": 0.02045144885778427
+    },
+    {
+      "epoch": 70,
+      "loss": 0.7681364739078215,
+      "ndcg@20": 0.02023041807115078
+    },
+    {
+      "epoch": 75,
+      "loss": 0.7669683872968301,
+      "ndcg@20": 0.018181273713707924
+    },
+    {
+      "epoch": 80,
+      "loss": 0.7661601976416577,
+      "ndcg@20": 0.018962334841489792
+    }
+  ],
+  "seconds": 752.3090687029999,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.02542000077664852,
+    "precision@10": 0.00508200004696846,
+    "hit_rate@10": 0.0488400012254715,
+    "ndcg@10": 0.016505166888237,
+    "mrr@10": 0.01923510991036892,
+    "map@10": 0.01007409580051899,
+    "recall@20": 0.03815000131726265,
+    "precision@20": 0.0038120001554489136,
+    "hit_rate@20": 0.0724399983882904,
+    "ndcg@20": 0.02042917162179947,
+    "mrr@20": 0.02084381878376007,
+    "map@20": 0.011008493602275848
+  },
+  "relation_scales": {
+    "item>user": 10.716525077819824,
+    "user>item": 10.807699203491211,
+    "MADE_BY entity>item": 9.068709373474121,
+    "MADE_BY item>entity": 9.107816696166992,
+    "IN_GENRE entity>item": 8.432663917541504,
+    "IN_GENRE item>entity": 8.41484546661377,
+    "IN_DOMAIN entity>item": 1.0374813079833984,
+    "IN_DOMAIN item>entity": 0.05759616196155548
+  }
+}
