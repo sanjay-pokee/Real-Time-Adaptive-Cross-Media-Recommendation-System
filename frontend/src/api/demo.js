@@ -5,8 +5,9 @@
  * real /recommend and /recommend/item responses recorded from the live backend
  * for every demo profile and every query chip, plus a set of free-text queries.
  * Anything not recorded falls back to recorded results for the same query
- * re-filtered for the requested scope, then to a keyword match over every item
- * in the snapshot - with the same age/domain eligibility rules the backend uses.
+ * re-filtered for the requested scope, then, for a title, to that title and the
+ * engine's recorded "more like this" for it, then to a keyword match over every
+ * item in the snapshot - with the same age/domain eligibility rules the backend uses.
  */
 
 const files = {};
@@ -31,6 +32,23 @@ const loadFront = () => load('demo-front');
 const settle = (value) => new Promise((resolve) => setTimeout(() => resolve(value), 180));
 
 const norm = (text) => String(text || '').trim().toLowerCase();
+/** Without accents too, so "pokemon" finds "Pokémon". */
+const plain = (text) => norm(text).normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
+/** As in backend/suggest.py: 0 the whole name, 1 its start, 2 the start of a word in it, 3 anywhere. */
+function closeness(text, query) {
+  if (text === query) return 0;
+  if (text.startsWith(query)) return 1;
+  return text.includes(` ${query}`) ? 2 : 3;
+}
+
+// Popularity is only comparable within a type. Most people naming a title mean the film or the show.
+const SCREEN = new Set(['movie', 'show']);
+const bestKnown = (a, b) => Number(SCREEN.has(b.content_type)) - Number(SCREEN.has(a.content_type))
+  || (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
+
+// Words that say nothing about what is being looked for.
+const COMMON = new Set('a an and are as at by for from in is it its of on or that the this to with'.split(' '));
 
 /** Every recording of one search as [age, entry]. */
 function recordingsOf(snap, user, query, domain) {
@@ -74,8 +92,56 @@ function advisoryFor(front, domain, results) {
   return front.domains.domains.find((entry) => entry.name === name)?.advisory || null;
 }
 
+/** Why a title that exists is not shown, in the words of the live API (hidden_title_notice). */
+function hiddenNotice(item, { age, safe_mode }, similar) {
+  const limit = limitOf({ age, safe_mode });
+  let why = `this profile's age is ${age}`;
+  if (safe_mode) why = `safe mode is on, so results stop at ${limit}+`;
+  else if (age == null) why = `no age is set for this profile, so results stop at ${limit}+. Set an age in Filters to see it`;
+  return `“${item.title}” (${item.content_type}, ${item.audience_min_age}+) is hidden: ${why}.${similar ? ' Showing similar titles you can see.' : ''}`;
+}
+
+/**
+ * The search is the name of a title: that title, then what the engine recorded as
+ * like it. A title without a list of its own borrows the one that ranks it highest.
+ */
+function titleSearch(snap, query, scope) {
+  const wanted = plain(query);
+  const named = Object.values(snap.items)
+    .filter((item) => plain(item.title) === wanted && eligible(item, { ...scope, age: 99, safe_mode: false }))
+    .sort(bestKnown);
+  if (!named.length) return null;
+  const shown = named.filter((item) => eligible(item, scope));
+  const target = shown[0] || named[0];
+
+  let list = recordedSimilar(snap, target.global_id, null, scope)?.results;
+  if (!list) {
+    let best = null;
+    for (const [key, entry] of Object.entries(snap.similar)) {
+      const [seed, , type] = key.split('|');
+      const at = type ? -1 : entry.results.findIndex((r) => r.global_id === target.global_id);
+      if (at >= 0 && (!best || at < best.at)) best = { at, seed, entry };
+    }
+    list = best ? [{ global_id: best.seed, similar_to: target.title, match_kind: 'similar' }, ...best.entry.results] : [];
+  }
+  const known = new Set(shown.map((item) => item.global_id));
+  // In no list at all: what shares its genres and people, as demoSimilar falls back to.
+  const related = list.length ? hydrate(snap, { results: list }) : keywordSearch(snap, `${target.categories} ${target.creators}`, scope);
+  const similar = related.filter((item) => {
+    if (known.has(item.global_id) || item.global_id === target.global_id || !eligible(item, scope)) return false;
+    known.add(item.global_id);
+    return true;
+  });
+  return {
+    results: [...shown.map((item) => ({ ...item, match_kind: 'title', score: 1 })), ...similar],
+    notice: shown.length ? null : hiddenNotice(target, scope, similar.length > 0),
+  };
+}
+
 function keywordSearch(snap, query, scope) {
-  const tokens = norm(query).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
+  const words = norm(query).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
+  const telling = words.filter((t) => !COMMON.has(t));
+  const tokens = telling.length ? telling : words;
   if (!tokens.length) return [];
   const scored = [];
   for (const item of Object.values(snap.items)) {
@@ -84,7 +150,7 @@ function keywordSearch(snap, query, scope) {
     const cats = norm(item.categories);
     const creators = norm(item.creators);
     const desc = norm(item.description);
-    let score = 0;
+    let score = title.includes(norm(query)) ? 3 * tokens.length : 0;
     for (const t of tokens) {
       if (title.includes(t)) score += 3;
       if (cats.includes(t)) score += 2;
@@ -95,7 +161,7 @@ function keywordSearch(snap, query, scope) {
   }
   const top = Math.max(1, ...scored.map((s) => s.score));
   return scored
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score - a.score || bestKnown(a.item, b.item))
     .map(({ item, score }) => ({ ...item, score: score / top, match_kind: 'keyword', semantic_score: score / top }));
 }
 
@@ -127,7 +193,16 @@ export async function demoRecommend({ query, user_id, top_k = 10, content_type =
     }
   }
 
-  // 3. Keyword match over every item in the snapshot.
+  // 3. The name of a title.
+  if (!results?.length) {
+    const named = titleSearch(snap, query, scope);
+    if (named) {
+      results = named.results;
+      recorded = { notice: named.notice };
+    }
+  }
+
+  // 4. Keyword match over every item in the snapshot.
   if (!results?.length) results = keywordSearch(snap, query, scope);
 
   results = results.slice(0, top_k);
@@ -190,8 +265,9 @@ export async function demoWatch(globalId) {
 export async function demoSuggest(q, limit = 8, { age = null, safeMode = false, domain = null } = {}) {
   const snap = await loadSnapshot();
   // Only what this viewer may open, as /search/suggest does.
-  const items = Object.values(snap.items).filter((item) => eligible(item, { age, safe_mode: safeMode, domain }));
-  const needle = norm(q);
+  const scope = { age, safe_mode: safeMode, domain };
+  const items = Object.values(snap.items).filter((item) => eligible(item, scope));
+  const needle = plain(q);
   const seen = new Set();
   const out = [];
   const push = (label, hint, kind, image_url) => {
@@ -200,20 +276,40 @@ export async function demoSuggest(q, limit = 8, { age = null, safeMode = false, 
     seen.add(key);
     out.push({ label, hint, kind, query: label, image_url });
   };
-  for (const item of items) {
-    if (norm(item.title).includes(needle)) push(item.title, item.content_type, 'title', item.image_url);
+  const matching = Object.values(snap.items)
+    .map((item) => ({ item, title: plain(item.title) }))
+    .filter(({ title }) => title.includes(needle))
+    .map(({ item, title }) => ({ item, near: closeness(title, needle) }))
+    .sort((a, b) => a.near - b.near || bestKnown(a.item, b.item));
+  const hintOf = (item) => {
+    const kind = `${item.content_type.charAt(0).toUpperCase()}${item.content_type.slice(1)}`;
+    const genre = String(item.categories || '').split(',')[0].trim();
+    return genre ? `${kind} - ${genre}` : kind;
+  };
+  for (const { item } of matching) {
+    if (out.length >= 5) break; // leaves room for people
+    if (eligible(item, scope)) push(item.title, hintOf(item), 'title', item.image_url);
+  }
+  // Said only to someone who has set no age: a title kept back looks like one that is missing.
+  const hidden = [];
+  if (age == null && !safeMode) {
+    for (const { item, near } of matching) {
+      if (near > 1 || hidden.length >= 2) break;
+      if (eligible(item, scope) || !eligible(item, { domain, age: 99 }) || hidden.some((h) => h.label === item.title)) continue;
+      hidden.push({ label: item.title, hint: hintOf(item), kind: 'hidden', query: item.title, min_age: Number(item.audience_min_age) });
+    }
   }
   for (const item of items) {
     for (const creator of String(item.creators || '').split(',')) {
-      if (creator.trim() && norm(creator).includes(needle)) push(creator.trim(), 'creator', 'person');
+      if (creator.trim() && plain(creator).includes(needle)) push(creator.trim(), 'Actor / Director', 'person');
     }
   }
   for (const item of items) {
     for (const cat of String(item.categories || '').split(',')) {
-      if (cat.trim() && norm(cat).includes(needle)) push(cat.trim(), 'category', 'category');
+      if (cat.trim() && plain(cat).includes(needle)) push(cat.trim(), 'Category', 'category');
     }
   }
-  return { q, suggestions: out };
+  return { q, suggestions: out, hidden };
 }
 
 // Interactions live in memory for the visit; there is no server to persist them.
