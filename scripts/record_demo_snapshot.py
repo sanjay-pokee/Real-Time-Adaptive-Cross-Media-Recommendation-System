@@ -78,6 +78,8 @@ SHOWCASE = [
     "zombies",
     "heist",
     "toy story",
+    "marvel cinematic universe",
+    "how to invest my money",
 ]
 SHOWCASE_AGES = (None, 25)
 RECOMMEND_TOP_K = 20

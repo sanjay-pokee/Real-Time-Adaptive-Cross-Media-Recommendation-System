@@ -877,7 +877,7 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
                   </p>
                   <div className="mt-5 flex flex-col" style={{ borderTop: '1px solid var(--line)' }}>
                     {[
-                      ['Title', 'Breaking Bad'],
+                      ['Title', 'Toy Story'],
                       ['Person', 'Christopher Nolan'],
                       ['Keyword', 'time travel'],
                       ['Franchise', 'marvel cinematic universe'],
