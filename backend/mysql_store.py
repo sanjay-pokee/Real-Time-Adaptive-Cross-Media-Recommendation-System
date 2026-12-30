@@ -190,19 +190,10 @@ class MySQLStore:
             conn.close()
 
 
-    def upsert_content_catalog(self, catalog_path: Path) -> int:
-        if not catalog_path.exists():
-            raise FileNotFoundError(f"Content catalog not found: {catalog_path}")
-
-        # low_memory=False is required, not cosmetic. The default reads the file in
-        # chunks and types each chunk independently, so a run of rows whose
-        # release_date is a bare year - the finance books are contiguous - comes
-        # back as float64 and every "2010" becomes 2010.0. That reached the Qdrant
-        # payload and 500'd every finance query on response validation.
-        catalog = pd.read_csv(catalog_path, low_memory=False)
-        rows = []
-        for _, row in catalog.iterrows():
-            rows.append((
+    @staticmethod
+    def _content_rows(catalog: pd.DataFrame) -> list[tuple]:
+        return [
+            (
                 _clean(row.get("global_id")),
                 _clean(row.get("content_type")),
                 _clean(row.get("source")),
@@ -217,42 +208,75 @@ class MySQLStore:
                 json.dumps({"metadata_text": _clean(row.get("metadata_text"))}),
                 _clean(row.get("embedding_text")),
                 _clean(row.get("text_hash")),
-            ))
+            )
+            for _, row in catalog.iterrows()
+        ]
+
+    @staticmethod
+    def _upsert_content(cursor, rows: list[tuple]) -> None:
+        # Chunked, because executemany builds one statement per call and
+        # MySQL drops the connection when it exceeds max_allowed_packet.
+        # Every row carries a full description and embedding_text, so a
+        # single call for the whole catalogue is hundreds of megabytes;
+        # this started failing with "Lost connection to MySQL server
+        # during query" once the catalogue passed ~100k rows.
+        statement = """
+            INSERT INTO content_entities
+              (global_id, content_type, source, source_id, title, description,
+               creators, categories, release_date, popularity, rating, metadata,
+               embedding_text, text_hash)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON DUPLICATE KEY UPDATE
+              content_type = VALUES(content_type),
+              source = VALUES(source),
+              source_id = VALUES(source_id),
+              title = VALUES(title),
+              description = VALUES(description),
+              creators = VALUES(creators),
+              categories = VALUES(categories),
+              release_date = VALUES(release_date),
+              popularity = VALUES(popularity),
+              rating = VALUES(rating),
+              metadata = VALUES(metadata),
+              embedding_text = VALUES(embedding_text),
+              text_hash = VALUES(text_hash)
+            """
+        for start in range(0, len(rows), CATALOG_UPSERT_BATCH):
+            cursor.executemany(statement, rows[start : start + CATALOG_UPSERT_BATCH])
+
+    def add_content(self, items: pd.DataFrame) -> int:
+        """Add or update these items and leave every other one alone.
+
+        ``upsert_content_catalog`` takes the whole catalogue: it deletes what is
+        missing from the file, and people's likes of it with it.
+        """
+        rows = self._content_rows(items)
+        conn = self._connect_database()
+        try:
+            with conn.cursor() as cursor:
+                self._upsert_content(cursor, rows)
+            conn.commit()
+        finally:
+            conn.close()
+        return len(rows)
+
+    def upsert_content_catalog(self, catalog_path: Path) -> int:
+        """Make the table match the whole catalogue file, deleting what it no longer holds."""
+        if not catalog_path.exists():
+            raise FileNotFoundError(f"Content catalog not found: {catalog_path}")
+
+        # low_memory=False is required, not cosmetic. The default reads the file in
+        # chunks and types each chunk independently, so a run of rows whose
+        # release_date is a bare year - the finance books are contiguous - comes
+        # back as float64 and every "2010" becomes 2010.0. That reached the Qdrant
+        # payload and 500'd every finance query on response validation.
+        catalog = pd.read_csv(catalog_path, low_memory=False)
+        rows = self._content_rows(catalog)
 
         conn = self._connect_database()
         try:
             with conn.cursor() as cursor:
-                # Chunked, because executemany builds one statement per call and
-                # MySQL drops the connection when it exceeds max_allowed_packet.
-                # Every row carries a full description and embedding_text, so a
-                # single call for the whole catalogue is hundreds of megabytes;
-                # this started failing with "Lost connection to MySQL server
-                # during query" once the catalogue passed ~100k rows.
-                statement = """
-                    INSERT INTO content_entities
-                      (global_id, content_type, source, source_id, title, description,
-                       creators, categories, release_date, popularity, rating, metadata,
-                       embedding_text, text_hash)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON DUPLICATE KEY UPDATE
-                      content_type = VALUES(content_type),
-                      source = VALUES(source),
-                      source_id = VALUES(source_id),
-                      title = VALUES(title),
-                      description = VALUES(description),
-                      creators = VALUES(creators),
-                      categories = VALUES(categories),
-                      release_date = VALUES(release_date),
-                      popularity = VALUES(popularity),
-                      rating = VALUES(rating),
-                      metadata = VALUES(metadata),
-                      embedding_text = VALUES(embedding_text),
-                      text_hash = VALUES(text_hash)
-                    """
-                for start in range(0, len(rows), CATALOG_UPSERT_BATCH):
-                    cursor.executemany(
-                        statement, rows[start : start + CATALOG_UPSERT_BATCH]
-                    )
+                self._upsert_content(cursor, rows)
 
                 # Drop rows the catalogue no longer contains. The upsert alone
                 # is additive, so an item that changed global_id - which happens

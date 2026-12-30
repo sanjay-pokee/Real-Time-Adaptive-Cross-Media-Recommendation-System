@@ -39,6 +39,43 @@ def _purge_local_collection(storage_path: Path, collection: str) -> None:
     print(f"  Purged stale local collection data: {target}")
 
 
+def point_of(row: Any, vector: np.ndarray) -> Any:
+    """One catalogue row as a Qdrant point: its vector, and the columns a result shows."""
+    from qdrant_client.models import PointStruct
+
+    payload = {
+        "global_id": _clean(row["global_id"]),
+        "content_type": _clean(row["content_type"]),
+        "source": _clean(row["source"]),
+        "source_id": _clean(row["source_id"]),
+        "title": _clean(row["title"]),
+        "description": _clean(row.get("description", "")),
+        "creators": _clean(row.get("creators", "")),
+        "categories": _clean(row.get("categories", "")),
+        "release_date": _clean(row.get("release_date", "")),
+        "popularity": _clean(row.get("popularity", "")),
+        "rating": _clean(row.get("rating", "")),
+        # Cover art, where the source dataset carries one. Empty for movies
+        # and music; the frontend falls back to a generated gradient.
+        "image_url": _clean(row.get("image_url", "")),
+        # The wide 16:9 still behind a detail view. Movies only; every other
+        # source ships no landscape artwork, and those fall back to the cover.
+        "backdrop_url": _clean(row.get("backdrop_url", "")),
+    }
+    # Audience metadata is queried as a Qdrant filter, not just displayed, so
+    # these must be real numbers: a Range condition skips any point where the
+    # field is missing or a string, which would silently hide the catalog.
+    payload["domain"] = _clean(row.get("domain", ""))
+    payload["maturity"] = _clean(row.get("maturity", ""))
+    payload["audience_min_age"] = _as_int(row.get("audience_min_age"), default=0)
+    payload["risk_tier"] = _as_int(row.get("risk_tier"), default=0)
+    return PointStruct(
+        id=str(uuid.uuid5(uuid.NAMESPACE_URL, str(row["global_id"]))),
+        vector=vector.tolist(),
+        payload=payload,
+    )
+
+
 def build_qdrant_collection(
     catalog_path: Path = CATALOG_PATH,
     npy_path: Path = NPY_PATH,
@@ -47,7 +84,7 @@ def build_qdrant_collection(
 ) -> None:
     try:
         from qdrant_client import QdrantClient
-        from qdrant_client.models import Distance, PointStruct, VectorParams
+        from qdrant_client.models import Distance, VectorParams
     except ImportError as exc:
         raise ImportError(
             "qdrant-client is required.\n"
@@ -104,39 +141,7 @@ def build_qdrant_collection(
 
     points: list[Any] = []
     for row_number, row in catalog.iterrows():
-        payload = {
-            "global_id": _clean(row["global_id"]),
-            "content_type": _clean(row["content_type"]),
-            "source": _clean(row["source"]),
-            "source_id": _clean(row["source_id"]),
-            "title": _clean(row["title"]),
-            "description": _clean(row.get("description", "")),
-            "creators": _clean(row.get("creators", "")),
-            "categories": _clean(row.get("categories", "")),
-            "release_date": _clean(row.get("release_date", "")),
-            "popularity": _clean(row.get("popularity", "")),
-            "rating": _clean(row.get("rating", "")),
-            # Cover art, where the source dataset carries one. Empty for movies
-            # and music; the frontend falls back to a generated gradient.
-            "image_url": _clean(row.get("image_url", "")),
-            # The wide 16:9 still behind a detail view. Movies only; every other
-            # source ships no landscape artwork, and those fall back to the cover.
-            "backdrop_url": _clean(row.get("backdrop_url", "")),
-        }
-        # Audience metadata is queried as a Qdrant filter, not just displayed, so
-        # these must be real numbers: a Range condition skips any point where the
-        # field is missing or a string, which would silently hide the catalog.
-        payload["domain"] = _clean(row.get("domain", ""))
-        payload["maturity"] = _clean(row.get("maturity", ""))
-        payload["audience_min_age"] = _as_int(row.get("audience_min_age"), default=0)
-        payload["risk_tier"] = _as_int(row.get("risk_tier"), default=0)
-        points.append(
-            PointStruct(
-                id=str(uuid.uuid5(uuid.NAMESPACE_URL, str(row["global_id"]))),
-                vector=vectors[row_number].tolist(),
-                payload=payload,
-            )
-        )
+        points.append(point_of(row, vectors[row_number]))
         if len(points) >= batch_size:
             client.upsert(collection_name=settings.qdrant_collection, points=points)
             points = []

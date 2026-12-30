@@ -6,6 +6,7 @@ Qdrant is the production vector backend. Build the collection with:
 
 from __future__ import annotations
 
+import math
 import re
 import sys
 import unicodedata
@@ -28,7 +29,7 @@ from backend.domains import normalize_content_type
 from backend.ema_recommender import EMAEmbeddingStore
 from backend.graph_recommender import GraphEmbeddingStore
 from backend.kg_graph import COVERAGE_IGNORE
-from backend.knowledge_graph import CatalogKnowledgeGraph
+from backend.knowledge_graph import CatalogKnowledgeGraph, load_franchises
 from backend.mysql_store import MySQLStore
 from backend.plot_index import PlotIndex
 from backend.prominence import compute_prominence
@@ -90,6 +91,17 @@ STARTER_BLEND_RATING = {"movie", "show"}
 ENTITY_CANDIDATES = 150
 # A genre of at least this many items is a topic, even if a title is called the same.
 TOPIC_GENRE_ITEMS = 100
+
+# Where the rest of a named story stands: under the exact title, above what
+# is only like it. A film's own series is worth a little more than its wider world.
+TITLE_SCORE = 1.30
+STORY_SCORE = 1.15
+STORY_SERIES_BONUS = 0.05
+# Most of a page the rest of a title's story may take.
+STORY_SHARE = 0.6
+# A title that is also a subject ("zombie", "halloween") brings its series only
+# when it is at least this well known.
+STORY_KNOWN = 0.6
 
 # Synopsis-only neighbours added to the pool per request (backend/plot_index.py).
 PLOT_CANDIDATES = 150
@@ -321,7 +333,7 @@ class QdrantRecommender:
         self.model = self._load_model()
         self.graph_store = self._load_graph_store()
         self.ema_store = self._load_ema_store()
-        self.knowledge_graph = CatalogKnowledgeGraph(self.catalog)
+        self.knowledge_graph = CatalogKnowledgeGraph(self.catalog, load_franchises(self.settings.franchise_links_path))
         self._validate_artifacts()
 
     def recommend(
@@ -473,12 +485,19 @@ class QdrantRecommender:
 
         weights = self._weights()
         prominence = self._prominence_by_id()
+        # The other parts of the story the query names. By text alone "A Knight of
+        # the Seven Kingdoms" reached Kingdom of Heaven and The Lord of the Rings
+        # first, and Game of Thrones, the story it belongs to, came 14th.
+        story = self._same_story_items(query, content_type, audience, top_k, years)
+        story_ids = {str(item["global_id"]) for item in story}
         # Only an exact title is navigational. A title that merely starts with or
         # contains the query competes on relevance: "time travel" put the Cars
         # short "Time Travel Mater" first, ahead of every time-travel film.
         navigational = person_results + [
             item for item in lexical_results if int(item.get("match_tier", 0)) == 0
         ]
+        named_ids = {str(item["global_id"]) for item in navigational}
+        navigational += [item for item in story if str(item["global_id"]) not in named_ids]
         topical = [item for item in lexical_results if int(item.get("match_tier", 0)) >= 1]
         for item in navigational:
             popularity = prominence.get(str(item["global_id"]), 0.0)
@@ -571,7 +590,87 @@ class QdrantRecommender:
         results = self._graph_rerank(results, user_id)
         results = self._ema_rerank(results, user_id)
         results = self._knowledge_graph_rerank(query, results, user_id, likes=likes)
+        for item in results:
+            if str(item["global_id"]) in story_ids:
+                item.update(item.pop("story_link", {}))
+        if story and names_a_title:
+            # Taste may reorder the story, but not put any of it above the title typed in.
+            typed = [item for item in results if item.get("match_kind") == "title" and item.get("match_tier") == 0]
+            first = next((n for n, item in enumerate(results) if item.get("match_kind") == "franchise"), 0)
+            late = [item for item in typed[:1] if results.index(item) > first]
+            for item in late:
+                results.remove(item)
+                results.insert(first, item)
         return drop_duplicate_works(results)[:top_k]
+
+    def _same_story_items(
+        self,
+        query: str,
+        content_type: str | None,
+        audience: AudienceContext | None,
+        top_k: int,
+        years: tuple[int, int] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Items of the franchise a query names, by its own name ("marvel") or by one of its titles.
+
+        A title's own series comes first (Iron Man 2 for "iron man"), then the wider world it is
+        set in, each by how well known the item is. After a title they fill at most
+        ``STORY_SHARE`` of the page, so there is room for what is merely like it; a franchise
+        searched by name may fill all of it.
+        """
+        graph = self._knowledge_graph().graph
+        named = graph.franchises_named(query) or graph.franchises_named(" ".join(self._content_words(query)))
+        title = self._find_title(query)
+        if title is not None and (title["match_tier"] != 0 or title["content_type"] not in MEDIUM_FAMILY):
+            title = None
+        seed_id = title["global_id"] if title else ""
+        prominence = self._prominence_by_id()
+        if self._is_subject(query) and prominence.get(seed_id, 0.0) < STORY_KNOWN:
+            # "zombie" is a subject and "fate" an everyday word. That an obscure film
+            # or an anime series goes by it does not make its sequels the answer.
+            return []
+        own = graph.franchises_of(seed_id)
+        # "The Lord of the Rings" is a book of Middle-earth and the name of three films:
+        # what goes by the searched name counts as the title's own series.
+        series = set(named) | set(own[:1])
+        franchises = sorted(series, key=lambda entity: graph.degree[entity]) + [entity for entity in own if entity not in series]
+        members = graph.franchise_members(franchises)
+        if seed_id:
+            members.pop(graph.item_index[seed_id], None)
+        if not members:
+            return []
+
+        franchise_of = {str(graph.item_ids[row]): entity for row, entity in members.items()}
+        points = {
+            gid: STORY_SCORE + (STORY_SERIES_BONUS if entity in series else 0.0)
+            for gid, entity in franchise_of.items()
+        }
+        popularity = self._weights()["popularity"]
+        ordered = sorted(points, key=lambda gid: -(points[gid] + popularity * prominence.get(gid, 0.0)))
+        items = self._catalog_items(ordered, content_type, audience, len(ordered))
+        if years is not None:
+            items = [item for item in items if _released_in(item, years)]
+        items = drop_duplicate_works(items, seed=self.catalog.iloc[self._catalog_position()[seed_id]] if seed_id else None)
+        items = items[: top_k if named and not title else math.ceil(top_k * STORY_SHARE)]
+        # The title itself was asked for, so however famous the rest is, it stays just below.
+        ceiling = TITLE_SCORE + popularity * prominence.get(seed_id, 0.0) if title else math.inf
+        for place, item in enumerate(items, 1):
+            gid = str(item["global_id"])
+            name = re.sub(r" (?:Collection|universe)$", "", str(graph.entity_names[franchise_of[gid]]))
+            path = [{"node": str(item["title"]), "type": "item"}, {"edge": "PART_OF"}]
+            text = f"Part of {name}"
+            if title:
+                path += [{"node": name, "type": "franchise"}, {"edge": "PART_OF"},
+                         {"node": title["title"], "type": "item", "selected": True}]
+                text += f", like {title['title']}"
+            else:
+                path += [{"node": name, "type": "franchise", "in_query": True}]
+            item["story_link"] = {"kg_path": path, "kg_explanation": text}
+            known = popularity * prominence.get(gid, 0.0)
+            item["score"] = min(points[gid] + known, ceiling - 0.04 - 0.01 * place) - known
+            item["match_kind"] = "franchise"
+            item["match_tier"] = 1
+        return items
 
     def recommend_from_item(
         self,
@@ -706,7 +805,7 @@ class QdrantRecommender:
         tokens = _tokenize_lookup_text(query)
         if not tokens:
             return [], True
-        mask = self._title_haystack().eq(f" {tokens} ")
+        mask = self._title_matches(tokens)
         normalized_type = normalize_content_type(content_type)
         if normalized_type is not None:
             mask &= self.catalog["content_type"] == normalized_type
@@ -749,7 +848,7 @@ class QdrantRecommender:
         elif audience.safe_mode:
             why = f"safe mode is on, so results stop at {audience.effective_age}+"
         elif audience.age is None:
-            why = f"no age is set for this profile, so results stop at {audience.effective_age}+. Set an age in Refine to see it"
+            why = f"no age is set for this profile, so results stop at {audience.effective_age}+. Set an age in Filters to see it"
         else:
             why = f"this profile's age is {audience.age}"
         similar = bool(results) and str(results[0].get("similar_to") or "") == str(first.get("title", ""))
@@ -957,11 +1056,36 @@ class QdrantRecommender:
             allowed[known] &= types[catalog_rows[known]] == normalized_type
         return allowed
 
+    def _title_matches(self, tokens: str) -> pd.Series:
+        """Per catalogue row, whether ``tokens`` is its title, with or without a leading article.
+
+        "odyssey" means The Odyssey: compared letter by letter it only matched two
+        songs, which took the top of the page. A word that is also a subject ("heist",
+        "wedding") reaches just the well-known titles this way, not every film called
+        The Wedding.
+        """
+        titles = self._title_haystack()
+        exact = titles.eq(f" {tokens} ")
+        bare = getattr(self, "_bare_title_cache", None)
+        if bare is None or len(bare) != len(titles):
+            bare = self._bare_title_cache = titles.str.replace(r"^ (?:the|a|an) (?=\S)", " ", regex=True)
+        named = bare.eq(f" {tokens} ") & ~exact
+        if named.any() and self._is_subject(tokens):
+            named &= self._prominence_array() >= STORY_KNOWN
+        return exact | named
+
+    def _is_subject(self, text: str) -> bool:
+        """Whether a query is an everyday word or a topic, so that a title of the same name proves little."""
+        words = _tokenize_lookup_text(text).split()
+        if len(words) == 1 and self._query_vocabulary().rows.get(words[0], 0) > COMMON_WORD_ROWS:
+            return True
+        return self._knowledge_graph().graph.topic_size(text) >= TOPIC_GENRE_ITEMS
+
     def _has_exact_title(self, text: str, content_type: str | None = None) -> bool:
         tokens = _tokenize_lookup_text(text)
         if not tokens or "title" not in self.catalog.columns:
             return False
-        exact = self._title_haystack().eq(f" {tokens} ")
+        exact = self._title_matches(tokens)
         normalized_type = normalize_content_type(content_type)
         if normalized_type is not None:
             exact &= self.catalog["content_type"] == normalized_type
@@ -1086,8 +1210,7 @@ class QdrantRecommender:
         if not tokens:
             return None
         titles = self._title_haystack()
-        exact = titles.eq(f" {tokens} ")
-        candidates = self.catalog[exact]
+        candidates = self.catalog[self._title_matches(tokens)]
         tier = 0
         if candidates.empty:
             candidates = self.catalog[titles.str.startswith(f" {tokens} ", na=False)]
@@ -1231,6 +1354,9 @@ class QdrantRecommender:
         audience: AudienceContext | None = None,
     ) -> list[dict[str, Any]]:
         normalized_content_type = normalize_content_type(content_type)
+        in_memory = self._search_memory(vector, top_k, normalized_content_type, audience)
+        if in_memory is not None:
+            return in_memory
         query_filter = self._build_qdrant_filter(normalized_content_type, audience)
 
         try:
@@ -1261,6 +1387,44 @@ class QdrantRecommender:
             payload = getattr(point, "payload", {}) or {}
             item = {column: _clean_value(payload.get(column, "")) for column in RESULT_COLUMNS}
             item["score"] = float(getattr(point, "score", 0.0))
+            results.append(item)
+        return results
+
+    def _search_memory(
+        self,
+        vector: np.ndarray,
+        top_k: int,
+        content_type: str | None,
+        audience: AudienceContext | None,
+    ) -> list[dict[str, Any]] | None:
+        """The same exact search over the embeddings already in memory, or None to ask Qdrant.
+
+        Qdrant's local mode has no payload index: it tests the age and type rules
+        in Python on every point, 1.9 s of a 2.2 s search at 120,000 items. Here
+        the rules are the ready-made ``eligible_mask``. They still apply before
+        anything is ranked. A Qdrant server indexes its payload, so it is asked.
+        """
+        store = getattr(self, "ema_store", None)
+        if store is None or not getattr(self.settings, "qdrant_path", None) or not len(self.catalog):
+            return None
+        rows = self._catalog_rows_of("store", store.index["global_id"].astype(str).to_numpy())
+        allowed = self._row_filter(rows, content_type, None)
+        if audience is not None:
+            allowed &= self.eligible_mask(audience)[rows]
+        count = min(top_k, int(allowed.sum()))
+        if count == 0:
+            return []
+
+        unit = np.asarray(vector, dtype=np.float32)
+        unit = unit / max(float(np.linalg.norm(unit)), 1e-12)
+        scores = np.where(allowed, store.embeddings @ unit, -np.inf)
+        top = np.argpartition(-scores, count - 1)[:count]
+        top = top[np.argsort(-scores[top], kind="stable")]
+
+        results = []
+        for row, score in zip(self.catalog.iloc[rows[top]].to_dict("records"), scores[top]):
+            item = {column: _clean_value(row.get(column, "")) for column in RESULT_COLUMNS}
+            item["score"] = float(score)
             results.append(item)
         return results
 
@@ -1554,7 +1718,7 @@ class QdrantRecommender:
         q_tokens = _tokenize_lookup_text(q_norm)
         if not q_tokens:
             return []
-        exact = titles.eq(f" {q_tokens} ")
+        exact = self._title_matches(q_tokens).loc[titles.index]
         prefix = titles.str.startswith(f" {q_tokens} ", na=False)
         contains = titles.str.contains(f" {q_tokens} ", regex=False, na=False)
 
@@ -1633,7 +1797,9 @@ class QdrantRecommender:
             # Above the semantic band (cosine tops out near 1.0) so an exact
             # title wins, but tiered so a weaker lexical match does not outrank
             # a strong one.
-            item["score"] = 1.30 - (match_rank * 0.06)
+            item["score"] = TITLE_SCORE - (match_rank * 0.06)
+            if match_rank == 0 and titles.loc[index] != f" {q_tokens} ":
+                item["score"] -= 0.05  # "game of thrones" is the show before "A Game of Thrones"
             item["semantic_score"] = None
             item["match_kind"] = "title" if match_rank <= 2 else "keyword"
             item["match_tier"] = match_rank
@@ -1677,7 +1843,8 @@ class QdrantRecommender:
             # "christopher nolan". Taste reorders close calls; it does not decide.
             bonus = max(-PREFERENCE_CAP, min(PREFERENCE_CAP, affinity))
 
-            if item.get("global_id") in positive_ids:
+            # Not a repeat when the viewer typed its title.
+            if item.get("global_id") in positive_ids and not (item.get("match_kind") == "title" and item.get("match_tier") == 0):
                 bonus -= 0.15
             if item.get("global_id") in negative_ids:
                 bonus -= 0.35

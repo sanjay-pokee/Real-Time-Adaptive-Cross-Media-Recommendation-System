@@ -264,3 +264,10 @@ def test_advisory_is_surfaced_only_for_regulated_domains():
     assert AudienceContext(domain="health").advisory() is not None
     assert AudienceContext(domain="entertainment").advisory() is None
     assert AudienceContext().advisory() is None
+
+
+def test_a_search_of_everything_carries_the_advisory_of_its_best_result():
+    vitamin, film = {"content_type": "health"}, {"content_type": "movie"}
+    assert "not medical advice" in AudienceContext().advisory([vitamin, film]).lower()
+    assert AudienceContext().advisory([film, vitamin]) is None
+    assert AudienceContext(domain="entertainment").advisory([film]) is None

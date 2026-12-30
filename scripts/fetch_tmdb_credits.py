@@ -61,20 +61,8 @@ def _session() -> requests.Session:
     return session
 
 
-def fetch_credits(session: requests.Session, movie_id: str, key: str, top_cast: int):
-    """Return (cast_blob, crew_blob) as JSON strings, or THROTTLED."""
-    try:
-        response = session.get(f"{API}/movie/{movie_id}/credits",
-                               params={"api_key": key}, timeout=25)
-        if response.status_code == 404:
-            return "[]", "[]"
-        if response.status_code in (401, 429, 503):
-            return THROTTLED
-        response.raise_for_status()
-        payload = response.json()
-    except (requests.RequestException, ValueError):
-        return THROTTLED
-
+def credits_of(payload: dict, top_cast: int = 8) -> tuple[str, str]:
+    """(cast_blob, crew_blob) as JSON strings, from a /credits payload."""
     # Only `name` is kept for cast, and only directors from crew, because that
     # is all the normalizer reads. Keeping the full payload would bloat the
     # file by an order of magnitude for no benefit.
@@ -89,6 +77,23 @@ def fetch_credits(session: requests.Session, movie_id: str, key: str, top_cast: 
         if person.get("job") == "Director" and person.get("name")
     ]
     return json.dumps(cast), json.dumps(crew)
+
+
+def fetch_credits(session: requests.Session, movie_id: str, key: str, top_cast: int):
+    """Return (cast_blob, crew_blob) as JSON strings, or THROTTLED."""
+    try:
+        response = session.get(f"{API}/movie/{movie_id}/credits",
+                               params={"api_key": key}, timeout=25)
+        if response.status_code == 404:
+            return "[]", "[]"
+        if response.status_code in (401, 429, 503):
+            return THROTTLED
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError):
+        return THROTTLED
+
+    return credits_of(payload, top_cast)
 
 
 def load_existing(path: Path) -> dict[str, dict]:

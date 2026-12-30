@@ -1,4 +1,4 @@
-"""Fetch the wide backdrop image for every movie pulled by scripts.fetch_tmdb_movies.
+"""Fetch the wide backdrop image for every movie (or, with --shows, every TV show) in the catalogue.
 
 The catalogue carries `image_url`, which for movies is the *poster* - the tall
 2:3 artwork. A detail view wants the other image: TMDb's `backdrop_path`, a wide
@@ -22,6 +22,7 @@ empty string - a real answer, not a gap to retry.
 Usage:
     python -m scripts.fetch_tmdb_backdrops
     python -m scripts.fetch_tmdb_backdrops --limit 500
+    python -m scripts.fetch_tmdb_backdrops --shows
 """
 
 from __future__ import annotations
@@ -43,12 +44,15 @@ load_dotenv()
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MOVIES = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_movies.csv"
 DEFAULT_OUT = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_backdrops.csv"
+DEFAULT_SHOWS = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_shows.csv"
+DEFAULT_SHOWS_OUT = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_show_backdrops.csv"
 
 API = "https://api.themoviedb.org/3"
 # w1280 rather than `original`: a banner is displayed a few hundred pixels tall,
 # and originals run to several megabytes each.
 BACKDROP_BASE = "https://image.tmdb.org/t/p/w1280"
 
+# "movie_id" holds the TMDb id in both files; a show's id only means something in the show file.
 OUTPUT_COLUMNS = ["movie_id", "title", "backdrop_url"]
 
 THROTTLE_GIVE_UP = 12
@@ -65,10 +69,15 @@ def _session() -> requests.Session:
     return session
 
 
-def fetch_backdrop(session: requests.Session, movie_id: str, key: str):
+def backdrop_of(payload: dict) -> str:
+    path = str(payload.get("backdrop_path") or "").strip()
+    return f"{BACKDROP_BASE}{path}" if path else ""
+
+
+def fetch_backdrop(session: requests.Session, movie_id: str, key: str, kind: str = "movie"):
     """Return a backdrop URL (possibly empty), or THROTTLED."""
     try:
-        response = session.get(f"{API}/movie/{movie_id}",
+        response = session.get(f"{API}/{kind}/{movie_id}",
                                params={"api_key": key}, timeout=25)
         if response.status_code == 404:
             return ""
@@ -79,8 +88,7 @@ def fetch_backdrop(session: requests.Session, movie_id: str, key: str):
     except (requests.RequestException, ValueError):
         return THROTTLED
 
-    path = str(payload.get("backdrop_path") or "").strip()
-    return f"{BACKDROP_BASE}{path}" if path else ""
+    return backdrop_of(payload)
 
 
 def load_existing(path: Path) -> dict[str, dict]:
@@ -104,13 +112,17 @@ def save(rows: dict[str, dict], path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch TMDb backdrop images.")
-    parser.add_argument("--movies", type=Path, default=DEFAULT_MOVIES)
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--shows", action="store_true", help="TV shows instead of movies")
+    parser.add_argument("--movies", type=Path, default=None, help="CSV with id and title columns")
+    parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--limit", type=int, default=0,
                         help="Stop after this many lookups (0 = all missing)")
     parser.add_argument("--workers", type=int, default=8,
                         help="Concurrent lookups (default 8)")
     args = parser.parse_args()
+    args.movies = args.movies or (DEFAULT_SHOWS if args.shows else DEFAULT_MOVIES)
+    args.out = args.out or (DEFAULT_SHOWS_OUT if args.shows else DEFAULT_OUT)
+    kind = "tv" if args.shows else "movie"
 
     key = os.getenv("TMDB_API_KEY", "").strip()
     if not key:
@@ -124,7 +136,7 @@ def main() -> None:
     if args.limit:
         todo = todo.head(args.limit)
 
-    print(f"{len(movies):,} movies, {len(rows):,} already have a backdrop, "
+    print(f"{len(movies):,} titles, {len(rows):,} already have a backdrop, "
           f"{len(todo):,} to fetch")
     if todo.empty:
         _summarise(rows)
@@ -138,7 +150,7 @@ def main() -> None:
 
     def _lookup(task):
         position, record = task
-        return record, fetch_backdrop(sessions[position % workers], str(record.id), key)
+        return record, fetch_backdrop(sessions[position % workers], str(record.id), key, kind)
 
     print(f"{workers} workers; expect roughly {len(records) / (100.0 * workers):.0f} min")
     print()

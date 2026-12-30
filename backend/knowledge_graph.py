@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Iterable
 
 import pandas as pd
@@ -40,6 +41,14 @@ AGE_AVOID_TERMS: dict[str, list[str]] = {
 }
 
 
+def load_franchises(path: str | Path) -> pd.DataFrame | None:
+    """The franchise links, or None when they have not been fetched."""
+    try:
+        return pd.read_csv(path, dtype=str, keep_default_na=False)
+    except (OSError, ValueError):
+        return None
+
+
 @dataclass
 class CatalogKnowledgeGraph:
     """Knowledge-graph signal: typed entity graph with path scoring, plus profile matching.
@@ -50,12 +59,13 @@ class CatalogKnowledgeGraph:
     """
 
     catalog: pd.DataFrame
+    franchises: pd.DataFrame | None = None
     _graph: TypedKnowledgeGraph | None = field(default=None, init=False, repr=False)
 
     @property
     def graph(self) -> TypedKnowledgeGraph:
         if self._graph is None:
-            self._graph = TypedKnowledgeGraph.from_catalog(self.catalog)
+            self._graph = TypedKnowledgeGraph.from_catalog(self.catalog, self.franchises)
         return self._graph
 
     def weighing(

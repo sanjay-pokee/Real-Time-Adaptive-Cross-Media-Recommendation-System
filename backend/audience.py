@@ -16,7 +16,7 @@ so agreement is evidence and disagreement is a bug worth failing on.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Sequence
 
 from backend.domains import DomainRegistry, get_registry
 
@@ -75,11 +75,16 @@ class AudienceContext:
     def allowed_content_types(self) -> tuple[str, ...]:
         return self.registry.content_types_for_domain(self.domain)
 
-    def advisory(self) -> str | None:
-        """The advisory to surface for this request's domain, if any."""
-        if self.domain is None:
+    def advisory(self, results: Sequence[dict[str, Any]] = ()) -> str | None:
+        """The advisory to surface: the requested domain's, else that of the best result.
+
+        A search of everything can be answered with supplements just as well as one of Health.
+        """
+        if self.domain is not None:
+            return self.registry.domain(self.domain).advisory
+        if not results:
             return None
-        return self.registry.domain(self.domain).advisory
+        return self.registry.domain_of(str(results[0]["content_type"])).advisory
 
 
 def item_min_age(item: dict[str, Any], registry: DomainRegistry | None = None) -> int:

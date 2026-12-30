@@ -188,13 +188,38 @@ class SuggestItem(BaseModel):
     """A single autocomplete suggestion."""
     label: str
     hint: str
-    kind: str  # "title" | "person" | "category"
+    kind: str  # "title" | "person" | "hidden"
     query: str  # text to place in the search box when chosen
+    image_url: str | None = None
+    # On a "hidden" title only: the age that would show it.
+    min_age: int | None = None
 
 
 class SuggestResponse(BaseModel):
     q: str
     suggestions: list[SuggestItem]
+    # Titles that match but need an age this viewer has not given.
+    hidden: list[SuggestItem] = []
+
+
+class BrowseItem(RecommendationItem):
+    """A catalogue item shown for browsing: nothing was searched, so it may have no score."""
+
+    score: float | None = None
+
+
+class BrowseRow(BaseModel):
+    title: str
+    content_type: str
+    ranked: bool = False
+    # The liked item a "Because you liked ..." row starts from.
+    seed: BrowseItem | None = None
+    items: list[BrowseItem]
+
+
+class BrowseResponse(BaseModel):
+    hero: list[BrowseItem] = []
+    rows: list[BrowseRow]
 
 
 class DomainSummary(BaseModel):
@@ -242,6 +267,38 @@ class AccountResponse(BaseModel):
     # Zero for a new account, which is how the client knows to offer the
     # "pick a few things you like" step before the first search.
     interaction_count: int = 0
+
+
+class WatchProvider(BaseModel):
+    name: str
+    logo_url: str = ""
+
+
+class WatchGroup(BaseModel):
+    kind: str
+    label: str
+    providers: list[WatchProvider]
+
+
+class CastMember(BaseModel):
+    name: str
+    role: str = ""
+    photo_url: str = ""
+
+
+class WatchOptionsResponse(BaseModel):
+    global_id: str
+    country: str
+    # TMDB's own page for this title's offers; empty when it lists none here.
+    link: str = ""
+    groups: list[WatchGroup]
+    # The title's own lettering, the studio's trailer on YouTube, and who is in it.
+    logo_url: str = ""
+    trailer_key: str = ""
+    tagline: str = ""
+    runtime: int | None = None
+    seasons: int | None = None
+    cast: list[CastMember] = []
 
 
 class StarterItem(BaseModel):

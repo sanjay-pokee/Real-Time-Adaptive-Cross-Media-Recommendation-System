@@ -17,6 +17,8 @@ from pathlib import Path
 import pandas as pd
 
 from backend.kg_graph import RELATION_NAMES, TypedKnowledgeGraph
+from backend.knowledge_graph import load_franchises
+from backend.settings import get_settings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -52,7 +54,7 @@ def main() -> None:
     args = parser.parse_args()
 
     catalog = pd.read_csv(args.catalog, low_memory=False)
-    graph = TypedKnowledgeGraph.from_catalog(catalog)
+    graph = TypedKnowledgeGraph.from_catalog(catalog, load_franchises(get_settings().franchise_links_path))
     nodes, edges = graph.export_rows()
 
     args.out.mkdir(parents=True, exist_ok=True)

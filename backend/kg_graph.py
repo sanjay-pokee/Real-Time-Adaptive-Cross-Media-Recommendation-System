@@ -10,7 +10,7 @@ Edges (item -> entity, typed)
     WRITTEN_BY   book author (Open Library, including finance books)
     PERFORMED_BY music artist
     MADE_BY      product brand (Amazon health / industrial / finance)
-    PART_OF      franchise ("... Collection" from TMDb)
+    PART_OF      franchise ("... Collection" from TMDb; franchises and story worlds from Wikidata)
     TAGGED       TMDb plot keyword (lower-case tokens on movies and shows)
     IN_GENRE     genre, subject or product category
     IS_A         content type          (structure only, not scored)
@@ -122,6 +122,16 @@ def _norm(text: Any) -> str:
     return " ".join(_TOKEN.findall(str(text or "").lower()))
 
 
+# "Toy Story Collection" (TMDb), "Toy Story" and "Toy Story universe" (Wikidata) are one franchise.
+_FRANCHISE_SUFFIX = re.compile(r"(?<=\w) (?:collection|universe|franchise)$")
+# People search "marvel" and "dc". Not merged into one franchise, only findable by that name.
+_FRANCHISE_SHORT = re.compile(r"(?<=\w) (?:cinematic|extended)$")
+
+
+def _franchise_norm(name: Any) -> str:
+    return _FRANCHISE_SUFFIX.sub("", re.sub(r"^the (?=\w)", "", _norm(name)))
+
+
 def _singulars(phrase: str) -> list[str]:
     """Singular forms of a phrase's last word, most likely first: "zombies" -> "zombie"."""
     head, _, last = phrase.rpartition(" ")
@@ -154,7 +164,8 @@ class TypedKnowledgeGraph:
 
     # ------------------------------------------------------------------ build
     @classmethod
-    def from_catalog(cls, catalog: pd.DataFrame) -> "TypedKnowledgeGraph":
+    def from_catalog(cls, catalog: pd.DataFrame, franchises: pd.DataFrame | None = None) -> "TypedKnowledgeGraph":
+        """``franchises``: content_type, source_id, franchise (scripts/fetch_wikidata_franchises.py)."""
         started = time.perf_counter()
         frame = catalog.reset_index(drop=True)
         n_items = len(frame)
@@ -164,6 +175,7 @@ class TypedKnowledgeGraph:
         parts = [
             _creator_edges(frame, content_type, source),
             _category_edges(frame, content_type),
+            _franchise_edges(frame, content_type, franchises),
             _structural_edges(frame, content_type),
         ]
         parts = [p for p in parts if not p.empty]
@@ -173,6 +185,7 @@ class TypedKnowledgeGraph:
         if edges.empty:
             return cls._empty(frame)
 
+        edges = _whole_collections(edges)
         edges["key"] = edges["etype"] + ":" + edges["norm"]
         edges = edges[edges["norm"] != ""].drop_duplicates(subset=["row", "key"], keep="first")
         codes, keys = pd.factorize(edges["key"], sort=False)
@@ -201,10 +214,8 @@ class TypedKnowledgeGraph:
         for entity, (etype, norm) in enumerate(zip(entity_types, first["norm"].to_numpy())):
             if etype in scored_types and norm not in STOP_WORDS and len(norm) >= 2:
                 name_index.setdefault(norm, []).append(entity)
-                # TMDb names a franchise "Harry Potter Collection"; people search
-                # "harry potter", which otherwise only reached a book subject.
-                if etype == franchise and norm.endswith(" collection") and len(norm) > len(" collection") + 1:
-                    name_index.setdefault(norm[: -len(" collection")], []).append(entity)
+                if etype == franchise and _FRANCHISE_SHORT.search(norm):
+                    name_index.setdefault(_FRANCHISE_SHORT.sub("", norm), []).append(entity)
 
         graph = cls(
             item_ids=frame["global_id"].astype(str).to_numpy(dtype=object),
@@ -256,6 +267,11 @@ class TypedKnowledgeGraph:
         """How many items the genre (or subject) called exactly ``query`` has; 0 if there is none."""
         genre = ENTITY_TYPES.index("genre")
         return max((int(self.degree[e]) for e in self.name_index.get(_norm(query), []) if self.entity_types[e] == genre), default=0)
+
+    def topic_size(self, query: str) -> int:
+        """Like ``genre_size``, counting TMDb's plot keywords too."""
+        kinds = {ENTITY_TYPES.index("genre"), ENTITY_TYPES.index("keyword")}
+        return max((int(self.degree[e]) for e in self.name_index.get(_norm(query), []) if self.entity_types[e] in kinds), default=0)
 
     def query_coverage(self, query: str) -> float:
         """Share of the query's meaningful words that the linked entities account for.
@@ -343,6 +359,30 @@ class TypedKnowledgeGraph:
         if degree < MIN_LINK_DEGREE:
             return False
         return not (etype in ("person", "brand", "franchise") and word in self.common_words)
+
+    # -------------------------------------------------------------- franchises
+    def franchises_named(self, query: str) -> list[int]:
+        """The franchises going by exactly this name ("marvel", "harry potter")."""
+        kind = ENTITY_TYPES.index("franchise")
+        names = {_norm(query), _franchise_norm(query)}
+        return list(dict.fromkeys(e for name in names for e in self.name_index.get(name, []) if self.entity_types[e] == kind))
+
+    def franchises_of(self, item_id: str) -> list[int]:
+        """The franchises an item is part of, the closest-knit (fewest items) first."""
+        row = self.item_index.get(item_id)
+        if row is None:
+            return []
+        kind = ENTITY_TYPES.index("franchise")
+        return sorted((int(e) for e in self.relations[row].indices if self.entity_types[e] == kind), key=lambda e: self.degree[e])
+
+    def franchise_members(self, franchises: list[int]) -> dict[int, int]:
+        """Item row -> the first of ``franchises`` it is part of."""
+        members: dict[int, int] = {}
+        columns = self._relations_by_entity()
+        for entity in franchises:
+            for row in columns[:, entity].indices:
+                members.setdefault(int(row), entity)
+        return members
 
     # ----------------------------------------------------------------- scoring
     # ------------------------------------------------------ candidate sources
@@ -617,7 +657,42 @@ def _category_edges(frame: pd.DataFrame, content_type: pd.Series) -> pd.DataFram
     is_keyword = np.isin(ctype, ["movie", "show"]) & (names == names.str.lower()).to_numpy() & ~is_franchise
     edges["relation"] = np.where(is_franchise, "PART_OF", np.where(is_keyword, "TAGGED", "IN_GENRE"))
     edges["etype"] = edges["relation"].map(lambda r: RELATIONS[r][0])
+    edges.loc[is_franchise, "norm"] = edges.loc[is_franchise, "name"].map(_franchise_norm)
     return edges[["row", "name", "norm", "relation", "etype"]]
+
+
+def _franchise_edges(frame: pd.DataFrame, content_type: pd.Series, franchises: pd.DataFrame | None) -> pd.DataFrame:
+    if franchises is None or franchises.empty or "source_id" not in frame:
+        return pd.DataFrame()
+    items = pd.DataFrame({
+        "row": np.arange(len(frame)), "content_type": content_type.to_numpy(),
+        "source_id": frame["source_id"].astype(str).str.strip().to_numpy(),
+    })
+    edges = items.merge(franchises.astype(str), on=["content_type", "source_id"])
+    edges["name"] = edges["franchise"].str.strip()
+    edges["norm"] = edges["name"].map(_franchise_norm)
+    edges["relation"], edges["etype"] = "PART_OF", "franchise"
+    return edges[["row", "name", "norm", "relation", "etype"]]
+
+
+def _whole_collections(edges: pd.DataFrame) -> pd.DataFrame:
+    """Give every film of a TMDb collection the franchise at least half of its films have.
+
+    Wikidata files Batman Begins and The Dark Knight Rises under Batman but The Dark Knight
+    only under "Nolanverse", so the best known of the three was missing from the rest.
+    """
+    part_of = edges[edges["relation"] == "PART_OF"]
+    collection = part_of[part_of["name"].str.endswith(" Collection")][["row", "norm"]]
+    pairs = collection.merge(part_of, on="row", suffixes=("_collection", "")).query("norm != norm_collection")
+    pairs = pairs.drop_duplicates(["norm_collection", "norm", "row"])
+    if pairs.empty:
+        return edges
+    groups = pairs.groupby(["norm_collection", "norm"]).agg(films=("row", "size"), name=("name", "first")).reset_index()
+    sizes = collection.drop_duplicates().groupby("norm")["row"].size()
+    shared = groups[(groups["films"] >= 2) & (groups["films"] * 2 >= groups["norm_collection"].map(sizes))]
+    added = collection.rename(columns={"norm": "norm_collection"}).merge(shared, on="norm_collection")
+    added = added.assign(relation="PART_OF", etype="franchise")[["row", "name", "norm", "relation", "etype"]]
+    return pd.concat([edges, added], ignore_index=True)
 
 
 def _structural_edges(frame: pd.DataFrame, content_type: pd.Series) -> pd.DataFrame:

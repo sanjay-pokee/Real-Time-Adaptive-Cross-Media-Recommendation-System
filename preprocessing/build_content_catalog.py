@@ -34,8 +34,9 @@ CERTIFICATION_PATH = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_certifications.c
 # Written by scripts.fetch_tmdb_age_ratings: every board's rating, for all shows
 # and for the films without a usable US one.
 AGE_RATINGS_PATH = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_age_ratings.csv"
-# Written by scripts.fetch_tmdb_backdrops: the wide 16:9 still per movie.
+# Written by scripts.fetch_tmdb_backdrops: the wide 16:9 still per movie, and per show with --shows.
 BACKDROP_PATH = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_backdrops.csv"
+SHOW_BACKDROP_PATH = PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_show_backdrops.csv"
 # Written by scripts.fetch_tmdb_franchises: the collection ("The Avengers
 # Collection") and keywords ("superhero", "based on comic") per title.
 #
@@ -119,9 +120,9 @@ def build_content_catalog(config_path: Path = DEFAULT_CONFIG_PATH) -> pd.DataFra
 def apply_backdrops(catalog: pd.DataFrame) -> pd.DataFrame:
     """Add ``backdrop_url`` from the fetched TMDb stills.
 
-    Matched on ``source_id`` within the movie content type, the same way the
-    certifications are: the cache is keyed by TMDb id. Every other content type
-    gets an empty string - Amazon, Google Books and Spotify ship no landscape
+    Matched on ``source_id`` within the movie and show content types, the same
+    way the certifications are: each cache is keyed by TMDb id, and a film and a
+    show can share a number. Every other content type gets an empty string - Amazon, Google Books and Spotify ship no landscape
     artwork, and inventing one by stretching the cover would look worse than the
     gradient the UI already falls back to.
 
@@ -132,32 +133,22 @@ def apply_backdrops(catalog: pd.DataFrame) -> pd.DataFrame:
     catalog = catalog.copy()
     catalog["backdrop_url"] = ""
 
-    if not BACKDROP_PATH.exists():
-        print(f"  [WARNING] No backdrop file at {BACKDROP_PATH.name}; detail views "
-              "fall back to the portrait cover. "
-              "Run: python -m scripts.fetch_tmdb_backdrops")
-        return catalog
-
-    # dtype=str for the id, for the same reason as the certification join: an
-    # int64 column stringifies to "100" but one missing value makes it float64
-    # and the same id becomes "100.0", matching no source_id and failing silently.
-    frame = pd.read_csv(BACKDROP_PATH, dtype={"movie_id": str})
-    lookup = {
-        str(row.movie_id).strip(): str(row.backdrop_url).strip()
-        for row in frame.itertuples(index=False)
-        if not pd.isna(row.backdrop_url)
-    }
-    if not lookup:
-        return catalog
-
-    is_movie = catalog["content_type"].astype(str).str.strip().str.lower().eq("movie")
-    catalog["backdrop_url"] = [
-        lookup.get(str(source_id).strip(), "") if movie else ""
-        for movie, source_id in zip(is_movie, catalog["source_id"])
-    ]
-
-    filled = int((catalog["backdrop_url"].str.strip() != "").sum())
-    print(f"  Backdrops: {filled:,} of {int(is_movie.sum()):,} movies have one")
+    kinds = catalog["content_type"].astype(str).str.strip().str.lower()
+    ids = catalog["source_id"].astype(str).str.strip()
+    for kind, path, flag in (("movie", BACKDROP_PATH, ""), ("show", SHOW_BACKDROP_PATH, " --shows")):
+        if not path.exists():
+            print(f"  [WARNING] No backdrop file at {path.name}; {kind} detail views fall back to the "
+                  f"portrait cover. Run: python -m scripts.fetch_tmdb_backdrops{flag}")
+            continue
+        # dtype=str for the id, for the same reason as the certification join: an
+        # int64 column stringifies to "100" but one missing value makes it float64
+        # and the same id becomes "100.0", matching no source_id and failing silently.
+        frame = pd.read_csv(path, dtype={"movie_id": str}).dropna(subset=["backdrop_url"])
+        lookup = dict(zip(frame["movie_id"].str.strip(), frame["backdrop_url"].astype(str).str.strip()))
+        of_kind = kinds.eq(kind)
+        catalog.loc[of_kind, "backdrop_url"] = ids[of_kind].map(lookup).fillna("")
+        print(f"  Backdrops: {int(catalog.loc[of_kind, 'backdrop_url'].ne('').sum()):,} of "
+              f"{int(of_kind.sum()):,} {kind}s have one")
     return catalog
 
 

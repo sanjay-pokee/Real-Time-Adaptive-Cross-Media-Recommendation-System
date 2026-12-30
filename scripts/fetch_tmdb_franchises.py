@@ -76,6 +76,26 @@ def _session() -> requests.Session:
     return session
 
 
+def franchise_of(media: str, payload: dict) -> tuple[str, str]:
+    """(collection name, keywords) from a details payload fetched with its keywords."""
+    collection = str((payload.get("belongs_to_collection") or {}).get("name") or "").strip()
+
+    # Films return keywords under "keywords"; television returns them under
+    # "results". Asking for the wrong one yields an empty list rather than an
+    # error, which would have looked like "television has no keywords".
+    block = payload.get("keywords") or {}
+    raw = block.get("keywords") if media == "movie" else block.get("results")
+    names = []
+    for entry in raw or []:
+        name = str(entry.get("name") or "").strip().lower()
+        if name and name not in KEYWORD_NOISE:
+            names.append(name)
+        if len(names) >= MAX_KEYWORDS:
+            break
+
+    return (collection, ", ".join(names))
+
+
 def fetch_one(session: requests.Session, media: str, media_id: str, key: str):
     """Collection name and keywords for one title, or THROTTLED to retry later."""
     endpoint = "movie" if media == "movie" else "tv"
@@ -95,23 +115,7 @@ def fetch_one(session: requests.Session, media: str, media_id: str, key: str):
         # rather than retrying it on every future run.
         return ("", "")
 
-    payload = response.json()
-    collection = str((payload.get("belongs_to_collection") or {}).get("name") or "").strip()
-
-    # Films return keywords under "keywords"; television returns them under
-    # "results". Asking for the wrong one yields an empty list rather than an
-    # error, which would have looked like "television has no keywords".
-    block = payload.get("keywords") or {}
-    raw = block.get("keywords") if media == "movie" else block.get("results")
-    names = []
-    for entry in raw or []:
-        name = str(entry.get("name") or "").strip().lower()
-        if name and name not in KEYWORD_NOISE:
-            names.append(name)
-        if len(names) >= MAX_KEYWORDS:
-            break
-
-    return (collection, ", ".join(names))
+    return franchise_of(media, response.json())
 
 
 def load_existing(path: Path) -> dict[str, dict]:

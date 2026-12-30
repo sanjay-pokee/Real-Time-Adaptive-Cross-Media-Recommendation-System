@@ -6,13 +6,16 @@ Run locally:
 
 from __future__ import annotations
 
+import threading
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
-from backend import auth
+from backend import auth, browse, suggest
 from backend.audience import AudienceContext
 from backend.domains import get_registry
 from backend.ema_recommender import EMAEmbeddingStore
@@ -21,6 +24,7 @@ from backend.qdrant_recommender import QdrantRecommender
 from backend.schemas import (
     AccountResponse,
     AuthConfigResponse,
+    BrowseResponse,
     DomainSummary,
     DomainsResponse,
     GoogleLoginRequest,
@@ -34,10 +38,12 @@ from backend.schemas import (
     SignupRequest,
     StarterItem,
     StarterItemsResponse,
-    SuggestItem,
     SuggestResponse,
     UserInteractionState,
+    WatchOptionsResponse,
 )
+from backend.settings import get_settings
+from backend.watch import WatchLookup, WatchUnavailable
 
 
 def _audience_for(payload: RecommendRequest | ItemRecommendRequest) -> AudienceContext:
@@ -60,24 +66,53 @@ def _audience_for(payload: RecommendRequest | ItemRecommendRequest) -> AudienceC
     )
 
 
+def _viewer(age: int | None, safe_mode: bool, domain: str | None = None) -> AudienceContext:
+    """The same policy for the GET endpoints, whose viewer arrives as query parameters."""
+    try:
+        return AudienceContext(age=age, domain=domain, safe_mode=safe_mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _browse_type(content_type: str | None) -> str | None:
+    if content_type is not None and content_type not in browse.TYPE_ROWS:
+        raise HTTPException(status_code=400, detail=f"Unknown content type: {content_type}")
+    return content_type
+
+
 # ---------------------------------------------------------------------------
 # Lifespan: initialize heavy singletons ONCE per worker process and clean up.
 # This avoids the "qdrant_storage already locked" error that occurs when
 # --reload spawns multiple processes and each tries to open the local DB.
 # ---------------------------------------------------------------------------
 
+def _look_up_heroes(recommender: QdrantRecommender) -> None:
+    """Ask TMDB about today's front-page titles, so their lettering is there for the first visitor."""
+    lookup = get_watch_lookup()
+    for age in (None, 18):
+        for content_type in (None, *browse.VISUAL_TYPES):
+            for item in browse.hero_items(recommender, _viewer(age, False), content_type):
+                try:
+                    lookup.options(item["global_id"])
+                except WatchUnavailable:
+                    return
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # ---- startup ----
     app.state.recommender = QdrantRecommender()
     app.state.recommender.warm_up()
+    browse.warm_up(app.state.recommender)
+    suggest.warm_up(app.state.recommender)
+    # One search loads the text model and the taste model, 4 s the first visitor used to wait.
+    app.state.recommender.recommend("a quiet film about friendship", top_k=1)
+    threading.Thread(target=_look_up_heroes, args=(app.state.recommender,), daemon=True).start()
 
     app.state.mysql_store = MySQLStore()
 
-    try:
-        app.state.ema_store = EMAEmbeddingStore()
-    except (FileNotFoundError, ValueError):
-        app.state.ema_store = None
+    # The recommender's own copy; a second one is another 185 MB. None when the files are missing.
+    app.state.ema_store = app.state.recommender.ema_store
 
     yield  # server is running
 
@@ -95,6 +130,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# A page of rows is 320 KB of JSON and about 80 KB compressed.
+app.add_middleware(GZipMiddleware, minimum_size=2000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -135,6 +172,12 @@ def get_ema_store(request: Request) -> EMAEmbeddingStore | None:
     return request.app.state.ema_store
 
 
+@lru_cache(maxsize=1)
+def get_watch_lookup() -> WatchLookup:
+    settings = get_settings()
+    return WatchLookup(settings.tmdb_api_key, settings.watch_country)
+
+
 @app.get("/")
 def root() -> dict[str, str]:
     return {
@@ -144,7 +187,7 @@ def root() -> dict[str, str]:
     }
 
 
-@app.get("/search/suggest", response_model=SuggestResponse)
+@app.get("/search/suggest", response_model=SuggestResponse, response_model_exclude_none=True)
 def search_suggest(
     q: str,
     limit: int = 8,
@@ -153,105 +196,41 @@ def search_suggest(
     domain: str | None = None,
     recommender: QdrantRecommender = Depends(get_recommender),
 ) -> SuggestResponse:
-    """Fast prefix-based autocomplete over titles and creator names.
+    """Autocomplete over titles and people, under the same audience policy as /recommend."""
+    return SuggestResponse(q=q, **suggest.suggest(recommender, q, _viewer(age, safe_mode, domain), limit))
 
-    Returns up to `limit` suggestions mixing:
-    - content titles that contain the query substring
-    - creator / cast / director names that contain the query substring
 
-    Only what this viewer may open is suggested, under the same audience
-    policy as /recommend (no age means the teen ceiling). Suggesting "The
-    Godfather" to a profile that cannot open it offered a title the search
-    would then withhold.
-    """
-    import unicodedata
+@app.get("/browse", response_model=BrowseResponse, response_model_exclude_none=True)
+def browse_catalogue(
+    content_type: str | None = None,
+    age: int | None = Query(None, ge=0, le=120),
+    safe_mode: bool = False,
+    recommender: QdrantRecommender = Depends(get_recommender),
+) -> BrowseResponse:
+    """The front page, or one type's page: a hero and rows of well-known titles."""
+    audience = _viewer(age, safe_mode)
+    content_type = _browse_type(content_type)
+    return BrowseResponse(
+        hero=browse.hero_items(recommender, audience, content_type),
+        rows=browse.browse_rows(recommender, audience, content_type),
+    )
 
-    try:
-        audience = AudienceContext(age=age, domain=domain, safe_mode=safe_mode)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    def _norm(text: str) -> str:
-        decomposed = unicodedata.normalize("NFKD", text)
-        without_marks = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-        return without_marks.casefold()
+@app.get("/browse/liked/{user_id}", response_model=BrowseResponse, response_model_exclude_none=True)
+def browse_liked(
+    user_id: str,
+    request: Request,
+    content_type: str | None = None,
+    age: int | None = Query(None, ge=0, le=120),
+    safe_mode: bool = False,
+    recommender: QdrantRecommender = Depends(get_recommender),
+    store: MySQLStore = Depends(get_mysql_store),
+) -> BrowseResponse:
+    """"Because you liked ..." rows, from the live engine. Empty for someone with no likes yet."""
+    auth.require_user_access(user_id, request, store)
+    audience = _viewer(age, safe_mode)
+    return BrowseResponse(rows=browse.because_you_liked(recommender, user_id, audience, _browse_type(content_type)))
 
-    q_stripped = q.strip()
-    if not q_stripped or len(q_stripped) < 2:
-        return SuggestResponse(q=q, suggestions=[])
-
-    q_norm = _norm(q_stripped)
-    catalog = recommender.catalog
-    visible = getattr(recommender, "eligible_mask", None)
-    if callable(visible):
-        catalog = catalog[visible(audience)]
-
-    suggestions: list[SuggestItem] = []
-    seen_labels: set[str] = set()
-
-    max_title = min(3, limit)
-
-    # Title matches are intentionally capped so creator/person matches always
-    # have room in the dropdown.
-    title_mask = catalog["title"].fillna("").apply(lambda t: q_norm in _norm(str(t)))
-    for _, row in catalog[title_mask].head(max_title).iterrows():
-        label = str(row.get("title", "")).strip()
-        if not label or label in seen_labels:
-            continue
-        seen_labels.add(label)
-        content_type = str(row.get("content_type", "")).capitalize()
-        cats = str(row.get("categories", "")).split(",")
-        hint_cat = cats[0].strip() if cats else content_type
-        suggestions.append(
-            SuggestItem(
-                label=label,
-                hint=f"{content_type} - {hint_cat}" if hint_cat else content_type,
-                kind="title",
-                query=label,
-            )
-        )
-
-    # Person / creator matches. Exploding the comma-separated creator column
-    # lets pandas do most of the filtering and counting work.
-    slots_left = limit - len(suggestions)
-    if slots_left <= 0:
-        return SuggestResponse(q=q, suggestions=suggestions[:limit])
-
-    person_series = catalog["creators"].fillna("").str.split(",").explode().str.strip()
-    person_series = person_series[person_series.ne("")]
-    normalized_people = person_series.apply(_norm)
-    matches = person_series[normalized_people.str.contains(q_norm, regex=False, na=False)]
-    person_counts = matches.value_counts()
-
-    def _person_rank(item: tuple[str, int]) -> tuple[int, int, str]:
-        name, count = item
-        name_norm = _norm(str(name).strip())
-        if name_norm == q_norm:
-            match_rank = 0
-        elif name_norm.startswith(q_norm):
-            match_rank = 1
-        else:
-            match_rank = 2
-        return (match_rank, -int(count), name_norm)
-
-    ranked_people = sorted(person_counts.items(), key=_person_rank)
-    for name, count in ranked_people[: slots_left * 3]:
-        name = str(name).strip()
-        if not name or name in seen_labels:
-            continue
-        seen_labels.add(name)
-        suggestions.append(
-            SuggestItem(
-                label=name,
-                hint=f"Actor / Director - {count} title{'s' if count != 1 else ''}",
-                kind="person",
-                query=name,
-            )
-        )
-        if len(suggestions) >= limit:
-            break
-
-    return SuggestResponse(q=q, suggestions=suggestions[:limit])
 
 @app.get("/domains", response_model=DomainsResponse)
 def domains() -> DomainsResponse:
@@ -542,7 +521,7 @@ def recommend(
         top_k=payload.top_k,
         content_type=payload.content_type,
         domain=payload.domain,
-        advisory=audience.advisory() if audience else None,
+        advisory=audience.advisory(results) if audience else None,
         notice=notice if isinstance(notice, str) else None,
         results=results,
     )
@@ -583,9 +562,21 @@ def recommend_from_item(
         top_k=payload.top_k,
         content_type=payload.content_type,
         domain=payload.domain,
-        advisory=audience.advisory() if audience else None,
+        advisory=audience.advisory(results) if audience else None,
         results=results,
     )
+
+
+@app.get("/watch/{global_id:path}", response_model=WatchOptionsResponse)
+def watch_options(global_id: str, lookup: WatchLookup = Depends(get_watch_lookup)) -> WatchOptionsResponse:
+    """Where to watch a film or show in the configured country, with its lettering, trailer and cast."""
+    try:
+        options = lookup.options(global_id)
+    except WatchUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    if options is None:
+        raise HTTPException(status_code=404, detail="Only films and shows have watch options.")
+    return WatchOptionsResponse(**options)
 
 
 @app.post("/interactions", response_model=InteractionResponse)

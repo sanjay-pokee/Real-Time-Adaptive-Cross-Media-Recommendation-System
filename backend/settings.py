@@ -25,6 +25,8 @@ class Settings:
     mysql_password: str = os.getenv("MYSQL_PASSWORD", "")
     mysql_database: str = os.getenv("MYSQL_DATABASE", "cross_media_recs")
     tmdb_api_key: str | None = os.getenv("TMDB_API_KEY") or None
+    # Whose streaming services "Where to watch" lists (ISO country code).
+    watch_country: str = os.getenv("WATCH_COUNTRY") or "IN"
     musicbrainz_user_agent: str = os.getenv(
         "MUSICBRAINZ_USER_AGENT",
         "cross-media-recommender/0.1 (local-development)",
@@ -60,6 +62,11 @@ class Settings:
     )
     tmdb_shows_path: str = os.getenv(
         "TMDB_SHOWS_PATH", str(PROJECT_ROOT / "datasets" / "tmdb" / "tmdb_shows.csv")
+    )
+    # Which franchise each title belongs to (scripts/fetch_wikidata_franchises.py). Optional:
+    # without it only TMDb's film collections link a story's parts.
+    franchise_links_path: str = os.getenv(
+        "FRANCHISE_LINKS_PATH", str(PROJECT_ROOT / "datasets" / "tmdb" / "wikidata_franchises.csv")
     )
     ema_alpha: float = float(os.getenv("EMA_ALPHA", "0.25"))
     content_embeddings_path: str = os.getenv(
