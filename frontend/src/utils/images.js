@@ -7,6 +7,7 @@ import { imageFor } from './cover';
 const TMDB = /(image\.tmdb\.org\/t\/p\/)(?:[wh]\d+|original)(\/)/;
 const APPLE = /(mzstatic\.com\/image\/thumb\/.+\/)\d+x\d+(bb\.\w+)$/;
 const LASTFM = /(lastfm[^/]*\.fastly\.net\/i\/u\/)[^/]+(\/)/;
+const ARCHIVE = /(coverartarchive\.org\/release-group\/[^/]+\/front-)\d+$/;
 const AMAZON = /(m\.media-amazon\.com\/images\/I\/[^.]+)\.[^/]*?(\.\w+)$/;
 
 function tmdb(url, sizes) {
@@ -17,6 +18,7 @@ function posterSources(url) {
   if (TMDB.test(url)) return tmdb(url, [['w342', 342], ['w500', 500], ['w780', 780], ['w1280', 1280]]);
   if (APPLE.test(url)) return [300, 600, 1000].map((size) => [url.replace(APPLE, `$1${size}x${size}$2`), size]);
   if (LASTFM.test(url)) return [[url, 300], [url.replace(LASTFM, '$1770x0$2'), 770]];
+  if (ARCHIVE.test(url)) return [250, 500, 1200].map((size) => [url.replace(ARCHIVE, `$1${size}`), size]);
   // Without its size suffix Amazon returns the photo as it was uploaded.
   if (AMAZON.test(url)) return [[url, 400], [url.replace(AMAZON, '$1$2'), 1000]];
   return [[url, 330]];

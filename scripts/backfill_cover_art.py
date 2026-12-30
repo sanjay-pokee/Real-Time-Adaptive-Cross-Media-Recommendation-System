@@ -38,8 +38,14 @@ has to cover the two that do not:
            Last.fm matches on artist and title and its album database is thinner
            for obscure releases. Use it for volume, iTunes for coverage.
 
+           UNUSABLE since late 2026 without a paid Last.fm Pro account (403).
+
            `itunes` (default): title/artist matched on the iTunes Search API.
            Free, no key, no OAuth, but capped near 20 lookups/minute.
+
+           `musicbrainz`: the same match against MusicBrainz, with the picture
+           from the Cover Art Archive. Free, no key, but often busy; it fills
+           in what iTunes does not sell.
 * movie  - TMDB's 5000-movie export has only a homepage column. Needs a TMDb
            API key in TMDB_API_KEY; skipped when that is unset.
 
@@ -56,6 +62,7 @@ Usage:
     python -m scripts.backfill_cover_art --content-type music --provider lastfm --limit 20000
     python -m scripts.backfill_cover_art --content-type music --provider spotify --limit 30000
     python -m scripts.backfill_cover_art --content-type music --limit 1200
+    python -m scripts.backfill_cover_art --content-type music --demo --by artist --country DE
     python -m scripts.backfill_cover_art --content-type movie --limit 4803
     python -m scripts.backfill_cover_art --purge-unanswered
 
@@ -67,15 +74,18 @@ Then rebuild so the catalogue picks the cache up:
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import time
+import unicodedata
 from pathlib import Path
 
 import pandas as pd
 import requests
 from dotenv import load_dotenv
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
+
+from backend.web_lookup import new_session
 
 # The project keeps secrets in a gitignored .env that backend.settings already
 # reads. Load it here too, so TMDB_API_KEY does not have to be exported into
@@ -87,6 +97,8 @@ CATALOG_PATH = PROJECT_ROOT / "data" / "processed" / "content_catalog.csv"
 CACHE_PATH = PROJECT_ROOT / "data" / "processed" / "cover_art_cache.csv"
 
 ITUNES_SEARCH = "https://itunes.apple.com/search"
+MUSICBRAINZ_SEARCH = "https://musicbrainz.org/ws/2/recording"
+COVER_ARCHIVE = "https://coverartarchive.org/release-group"
 LASTFM_API = "https://ws.audioscrobbler.com/2.0/"
 # Last.fm returns this image rather than omitting the field when it has no
 # art for a track. It is a grey star, identical for every miss.
@@ -100,6 +112,19 @@ SPOTIFY_TRACKS_URL = "https://api.spotify.com/v1/tracks"
 SPOTIFY_BATCH = 50
 
 CACHE_COLUMNS = ["global_id", "image_url"]
+DEMO_PATH = PROJECT_ROOT / "frontend" / "public" / "demo-snapshot.json"
+
+# Words that make it a different recording, with a cover of its own.
+OTHER_RECORDINGS = frozenset(
+    "remix remixed live acoustic instrumental karaoke cover tribute sped slowed cappella demo reprise nightcore".split())
+
+# Archive pictures not to use: a nearly nude and a gory cover on songs shown from
+# 13 up, and a scan carrying a download site's watermark.
+UNSUITABLE_COVERS = frozenset({
+    "c4d999c3-983d-4149-8580-9ccb4567a12a",
+    "130ef8f7-04e9-4555-94f0-3f9a87071740",
+    "3357920a-3661-4716-9db2-5a371445137e",
+})
 
 # How many refusals in a row before abandoning the run.
 THROTTLE_GIVE_UP = 12
@@ -112,42 +137,60 @@ THROTTLED = object()
 NEWLINE = "\n"
 
 
-def _session() -> requests.Session:
-    session = requests.Session()
-    session.headers.update({
-        # Identify the caller. Anonymous floods are what gets an address throttled.
-        "User-Agent": "nexus-recommender/1.0 (academic project; cover-art backfill)",
-    })
-    # Transient connection resets do happen over a run of several thousand
-    # requests - one was observed against api.themoviedb.org while verifying
-    # the key, and the very next attempt succeeded. Retrying inside the adapter
-    # keeps those invisible, instead of letting them look like refusals and
-    # burn the throttle back-off.
-    retry = Retry(
-        total=4,
-        connect=4,
-        read=4,
-        backoff_factor=1.5,
-        status_forcelist=[429, 500, 502, 503, 504],
-        allowed_methods=["GET"],
-    )
-    session.mount("https://", HTTPAdapter(max_retries=retry))
-    return session
+def _plain(text: str) -> str:
+    """Letters and digits only, without accents: how two spellings of a name are compared."""
+    folded = unicodedata.normalize("NFKD", str(text or "")).casefold()
+    return "".join(ch for ch in folded if ch.isalnum()) or "".join(folded.split())
 
 
-def _itunes_artwork(session: requests.Session, title: str, artist: str):
+def _without_guests(title: str) -> str:
+    """The title without "(feat. ...)", which one service writes and the next leaves out."""
+    title = re.sub(r"[(\[]\s*(?:feat|ft|featuring|with)\b[^)\]]*[)\]]", " ", title, flags=re.IGNORECASE)
+    return re.sub(r"\s(?:feat|ft|featuring)\b\.?\s.*$", " ", title, flags=re.IGNORECASE).strip(" *")
+
+
+def _title_parts(title: str) -> tuple[str, frozenset[str]]:
+    """The song's own name, and which recording of it this is (a remix, live, part 2 ...)."""
+    title = _without_guests(title)
+    name = re.sub(r"[(\[][^)\]]*[)\]]|\s[-–]\s.*$", " ", title)
+    words = re.findall(r"\w+", title.casefold())
+    recording = {word for word in words if word in OTHER_RECORDINGS and word not in _plain(name)}
+    recording |= {f"part{n}" for n in re.findall(r"\b(?:pt|part)\b\.?\s*(\w+)", title.casefold())}
+    return _plain(name) if name.strip() else _plain(title), frozenset(recording)
+
+
+def _artist_names(artist: str) -> set[str]:
+    names = re.split(r",|&|/|;|\s(?:x|and|feat\.?|ft\.?|featuring|with)\s", artist, flags=re.IGNORECASE)
+    return {_plain(re.sub(r"^\s*the\s", "", name, flags=re.IGNORECASE)) for name in [artist, *names]} - {""}
+
+
+def is_same_song(title: str, artist: str, found_title: str, found_artist: str) -> bool:
+    """Whether a search result is this recording by this artist, not a cover, remix or namesake."""
+    return (_title_parts(title) == _title_parts(found_title)
+            and bool(_artist_names(artist) & _artist_names(found_artist)))
+
+
+def _itunes_artwork(session: requests.Session, title: str, artist: str, country: str = "US", by: str = "both"):
     """Album art for one track.
 
     Returns a URL, "" for a genuine miss, or THROTTLED when the request was
     refused or errored, so the caller can avoid caching a non-answer.
+
+    The first result is often a remix or somebody else's cover version, so only
+    a result that names the same song and artist counts, the artist's own
+    release before a compilation. iTunes ranks an artist's hits above a short
+    title such as "A&W"; `by` searches the artist or the title alone instead.
     """
-    term = " ".join(part for part in (artist, title) if part).strip()
+    song = _without_guests(title)
+    term = {"artist": artist, "title": song}.get(by) or " ".join(part for part in (artist, song) if part).strip()
     if not term:
         return ""
     try:
         response = session.get(
             ITUNES_SEARCH,
-            params={"term": term, "media": "music", "entity": "song", "limit": 1},
+            params={"term": term, "media": "music", "entity": "song", "limit": 200, "country": country,
+                    **({"attribute": {"artist": "artistTerm", "title": "songTerm"}[by]} if by != "both" else {}),
+                    **({"lang": "ja_jp"} if country == "JP" else {})},
             timeout=12,
         )
         if response.status_code in (403, 429, 503):
@@ -156,11 +199,55 @@ def _itunes_artwork(session: requests.Session, title: str, artist: str):
         results = response.json().get("results") or []
     except (requests.RequestException, ValueError):
         return THROTTLED
-    if not results:
+    same = [r for r in results if r.get("artworkUrl100")
+            and is_same_song(title, artist, str(r.get("trackName") or ""), str(r.get("artistName") or ""))]
+    if not same:
         return ""
-    art = str(results[0].get("artworkUrl100") or "")
+    best = min(same, key=lambda r: _plain(r.get("collectionArtistName") or "") == "variousartists")
     # The 100px thumbnail URL upgrades to any size by substitution.
-    return art.replace("100x100bb", "400x400bb") if art else ""
+    return str(best["artworkUrl100"]).replace("100x100bb", "400x400bb")
+
+
+def _musicbrainz_artwork(session: requests.Session, title: str, artist: str):
+    """Album art for one track from MusicBrainz and its Cover Art Archive; the iTunes contract.
+
+    Both are free and need no key. The search server is often busy and says for
+    how long, so a refused question is asked again a few times first.
+    """
+    song = _without_guests(title)
+    quoted = [re.sub(r'(["\\\\])', r"\\\1", text) for text in (song, artist)]
+    try:
+        for _ in range(8):
+            response = session.get(MUSICBRAINZ_SEARCH, timeout=15, params={
+                "query": f'recording:"{quoted[0]}" AND artist:"{quoted[1]}"', "fmt": "json", "limit": 50})
+            if response.status_code != 503:
+                break
+            time.sleep(1 + min(int(response.headers.get("Retry-After") or 1), 30))
+        if response.status_code in (403, 429, 503):
+            return THROTTLED
+        response.raise_for_status()
+        recordings = response.json().get("recordings") or []
+        groups = []
+        for recording in recordings:
+            credit = ", ".join(str(c.get("name") or "") for c in recording.get("artist-credit") or [])
+            if is_same_song(title, artist, str(recording.get("title") or ""), credit):
+                groups += [release["release-group"]["id"] for release in recording.get("releases") or [] if _own_release(release)]
+        for group in list(dict.fromkeys(groups))[:4]:
+            found = session.get(f"{COVER_ARCHIVE}/{group}/front-500", timeout=15, allow_redirects=False)
+            if found.status_code in (302, 307):
+                return f"{COVER_ARCHIVE}/{group}/front-500"
+    except (requests.RequestException, ValueError):
+        return THROTTLED
+    return ""
+
+
+def _own_release(release: dict) -> bool:
+    """The artist's own record with a cover fit to show, not a hits collection or a bootleg."""
+    group = release.get("release-group") or {}
+    by = {_plain(credit.get("name") or "") for credit in release.get("artist-credit") or []}
+    return bool(group.get("id")) and group["id"] not in UNSUITABLE_COVERS \
+        and release.get("status") in (None, "Official") and "variousartists" not in by \
+        and not {"Compilation", "DJ-mix", "Mixtape/Street"} & set(group.get("secondary-types") or [])
 
 
 def _lastfm_artwork(session: requests.Session, title: str, artist: str, api_key: str):
@@ -189,7 +276,11 @@ def _lastfm_artwork(session: requests.Session, title: str, artist: str, api_key:
             },
             timeout=15,
         )
-        if response.status_code in (403, 429, 503):
+        if response.status_code == 403:
+            # Waiting does not help: since late 2026 the key's owner has to pay for Last.fm Pro.
+            raise SystemExit("Last.fm refused the key (403): " + str(response.json().get("message"))[:160]
+                             + NEWLINE + "Use --provider itunes or musicbrainz instead.")
+        if response.status_code in (429, 503):
             return THROTTLED
         response.raise_for_status()
         payload = response.json()
@@ -319,7 +410,7 @@ def _spotify_artwork(session: requests.Session, token: str, track_ids: list[str]
 
 def _backfill_music_via_spotify(records, cache: dict[str, str]) -> None:
     """Batch path: 50 tracks per request instead of one lookup per track."""
-    session = _session()
+    session = new_session()
     token = _spotify_token(session)
 
     batches = [
@@ -408,7 +499,14 @@ def purge_unanswered() -> int:
     return removed
 
 
-def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes") -> None:
+def without_cover_in_demo() -> set[str]:
+    """The items of the public demo that have no picture."""
+    items = json.loads(DEMO_PATH.read_text(encoding="utf-8"))["items"]
+    return {gid for gid, item in items.items() if not item.get("image_url")}
+
+
+def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes",
+             demo: bool = False, country: str = "US", by: str = "both") -> None:
     if not CATALOG_PATH.exists():
         raise SystemExit(
             f"No catalogue at {CATALOG_PATH}." + NEWLINE
@@ -422,7 +520,11 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes")
     cache = load_cache()
     # Skip anything already answered, hit or genuine miss. Throttled lookups are
     # never written, so they come round again on the next run.
-    todo = rows[~rows["global_id"].astype(str).isin(cache)]
+    ids = rows["global_id"].astype(str)
+    todo = rows[~ids.isin(cache)]
+    if demo:
+        # A song on show is worth asking about again, in another country's store too.
+        todo = rows[ids.isin(without_cover_in_demo()) & ~ids.isin({gid for gid, url in cache.items() if url})]
     todo = todo.sort_values("popularity", ascending=False, na_position="last")
     todo = todo.head(limit)
 
@@ -450,7 +552,7 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes")
             + "Create one at themoviedb.org, then set TMDB_API_KEY yourself."
         )
 
-    session = _session()
+    session = new_session()
     interval = 60.0 / max(rate, 1)
     records = list(todo.itertuples(index=False))
     print(f"pacing at {rate}/min, roughly "
@@ -472,9 +574,11 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes")
                     session, str(record.title or ""), str(record.creators or ""),
                     lastfm_key,
                 )
+            elif provider == "musicbrainz":
+                result = _musicbrainz_artwork(session, str(record.title or ""), str(record.creators or ""))
             else:
                 result = _itunes_artwork(
-                    session, str(record.title or ""), str(record.creators or "")
+                    session, str(record.title or ""), str(record.creators or ""), country, by
                 )
 
             if result is THROTTLED:
@@ -495,10 +599,10 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes")
             if result:
                 found += 1
 
-            if answered % 100 == 0:
+            if answered % 20 == 0:
                 # Written as we go, so an interrupted run is not wasted.
                 save_cache(cache)
-                print(f"  {index + 1:,}/{len(records):,} processed, {found:,} found")
+                print(f"  {index + 1:,}/{len(records):,} processed, {found:,} found", flush=True)
 
             elapsed = time.monotonic() - started
             if elapsed < interval and index + 1 < len(records):
@@ -525,13 +629,19 @@ def main() -> None:
     parser.add_argument("--rate", type=int, default=20,
                         help="Requests per minute. iTunes tolerates roughly 20; going "
                              "faster gets the address refused (default 20)")
-    parser.add_argument("--provider", choices=["itunes", "spotify", "lastfm"], default="itunes",
+    parser.add_argument("--provider", choices=["itunes", "musicbrainz", "spotify", "lastfm"], default="itunes",
                         help="Music artwork source. 'spotify' matches on the track id "
                              "the catalogue already carries and fetches 50 per request, "
                              "so the whole catalogue is ~570 requests instead of 28,352 "
                              "paced lookups; needs SPOTIFY_CLIENT_ID/SECRET in .env. "
                              "'itunes' (default) needs no credentials but is title/artist "
                              "matched and capped near 20/min.")
+    parser.add_argument("--demo", action="store_true",
+                        help="Only what the public demo shows without a picture, asked about again "
+                             "even if an earlier run found nothing.")
+    parser.add_argument("--country", default="US", help="Which iTunes store to search (default US)")
+    parser.add_argument("--by", choices=["both", "artist", "title"], default="both",
+                        help="Search iTunes for the artist and title together (default), or for one of them")
     parser.add_argument("--purge-unanswered", action="store_true",
                         help="Drop cached blanks so throttled rows are retried, then exit.")
     args = parser.parse_args()
@@ -543,7 +653,7 @@ def main() -> None:
     if not args.content_type:
         parser.error("--content-type is required unless --purge-unanswered is given")
 
-    if args.provider in ("spotify", "lastfm") and args.content_type != "music":
+    if args.provider in ("musicbrainz", "spotify", "lastfm") and args.content_type != "music":
         parser.error(f"--provider {args.provider} only applies to --content-type music")
 
     # Last.fm tolerates roughly 5 requests a second, against iTunes' ~20 a
@@ -551,7 +661,7 @@ def main() -> None:
     if args.provider == "lastfm" and args.rate == parser.get_default("rate"):
         args.rate = 240
 
-    backfill(args.content_type, args.limit, args.rate, args.provider)
+    backfill(args.content_type, args.limit, args.rate, args.provider, args.demo, args.country, args.by)
 
 
 if __name__ == "__main__":

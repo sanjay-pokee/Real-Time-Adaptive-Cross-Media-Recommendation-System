@@ -16,8 +16,8 @@ import pandas as pd
 from preprocessing.build_content_catalog import DEFAULT_OUTPUT_PATH, apply_backdrops
 
 
-def update_store(changed: pd.DataFrame) -> int:
-    """Write the new photo links to the points of the Qdrant collection; vectors are not touched."""
+def update_store(changed: pd.DataFrame, column: str = "backdrop_url") -> int:
+    """Write the new picture links to the points of the Qdrant collection; vectors are not touched."""
     from qdrant_client import QdrantClient, models
 
     from backend.settings import get_settings
@@ -27,8 +27,8 @@ def update_store(changed: pd.DataFrame) -> int:
               else QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key))
     operations = [
         models.SetPayloadOperation(set_payload=models.SetPayload(
-            payload={"backdrop_url": url}, points=[str(uuid.uuid5(uuid.NAMESPACE_URL, gid))]))
-        for gid, url in zip(changed["global_id"], changed["backdrop_url"])
+            payload={column: url}, points=[str(uuid.uuid5(uuid.NAMESPACE_URL, gid))]))
+        for gid, url in zip(changed["global_id"], changed[column])
     ]
     try:
         for start in range(0, len(operations), 500):

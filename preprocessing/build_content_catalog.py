@@ -257,7 +257,8 @@ def apply_cover_art_cache(catalog: pd.DataFrame) -> pd.DataFrame:
     if not COVER_ART_CACHE_PATH.exists():
         return catalog
 
-    cache = pd.read_csv(COVER_ART_CACHE_PATH)
+    # As text: an empty answer read as a number would become the word "nan".
+    cache = pd.read_csv(COVER_ART_CACHE_PATH, dtype=str, keep_default_na=False)
     lookup = {
         str(row.global_id): str(row.image_url or "")
         for row in cache.itertuples(index=False)
