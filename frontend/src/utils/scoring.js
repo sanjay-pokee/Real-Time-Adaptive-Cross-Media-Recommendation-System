@@ -265,7 +265,7 @@ export function explainRank(result) {
   const support = parts.slice(1).filter((part) => part.points > 0.001);
 
   const pct = Math.round(lead.share * 100);
-  let sentence = `${pct}% of this score is ${inProse(lead.label)} match`;
+  let sentence = `${pct}% of this score is ${inProse(lead.label).replace(/ match$/, '')} match`;
 
   if (support.length === 1) {
     sentence += `, lifted by ${inProse(support[0].label)}`;

@@ -15,7 +15,7 @@ import {
  * neutral pair if even that is missing.
  */
 export const TYPE_STYLE = {
-  movie:      { label: 'Movies',     icon: Film,       tint: 'var(--type-movie)' },
+  movie:      { label: 'Films',      icon: Film,       tint: 'var(--type-movie)' },
   show:       { label: 'Shows',      icon: Tv,         tint: 'var(--type-show)' },
   book:       { label: 'Books',      icon: BookOpen,   tint: 'var(--type-book)' },
   music:      { label: 'Music',      icon: Music,      tint: 'var(--type-music)' },
@@ -26,7 +26,14 @@ export const TYPE_STYLE = {
 
 export const FALLBACK_TYPE_STYLE = { icon: LayoutGrid, tint: 'var(--accent)' };
 
-/** The plural label a type is shown under ("Movies", "Music"). */
+/** The plural label a type is shown under ("Films", "Music"). */
 export function contentTypeLabel(name) {
   return TYPE_STYLE[name]?.label || String(name).charAt(0).toUpperCase() + String(name).slice(1);
+}
+
+const ONE = { movie: 'film', show: 'show', book: 'book', music: 'song', health: 'health product', industrial: 'industrial product', finance: 'finance pick' };
+
+/** One of them, for use in a sentence: "film", "song". */
+export function contentTypeName(name) {
+  return ONE[name] || String(name || '');
 }

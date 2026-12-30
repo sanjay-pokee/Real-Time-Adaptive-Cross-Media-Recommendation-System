@@ -65,6 +65,16 @@ export function imageFor(item) {
   return url.startsWith('http://') ? `https://${url.slice('http://'.length)}` : url;
 }
 
+/**
+ * The same picture at the size a small thumbnail needs (about 40 px wide, so
+ * 120 px on the sharpest phones). Hosts without smaller copies keep theirs.
+ */
+export function thumbFor(url) {
+  return imageFor({ image_url: url })
+    .replace(/(image\.tmdb\.org\/t\/p\/)w\d+/, '$1w154')
+    .replace(/(covers\.openlibrary\.org\/.*)-L\.jpg$/, '$1-M.jpg');
+}
+
 /** 1-2 character monogram used on top of the cover art. */
 export function monogram(title) {
   const words = String(title || '?')

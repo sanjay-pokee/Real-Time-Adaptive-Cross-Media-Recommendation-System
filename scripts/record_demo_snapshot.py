@@ -8,7 +8,9 @@ every scope the previous snapshot recorded (each demo profile, query chip, domai
 and age) plus the SHOWCASE searches through the real ranking code, and records
 "more like this" for the top results so "Find similar" works on what is shown:
 once for All ("<id>|<age>") and once per type of the item's domain
-("<id>|<age>|<type>", close matches only, as the API answers the drawer).
+("<id>|<age>|<type>", close matches only, as the API answers the drawer). The front page
+is recorded too, per type and age, with "more like this" for All on what its home page shows;
+it goes into ``demo-front.json``, which the page reads first.
 
 Qdrant is the one part swapped out: the embedded store allows a single process,
 so vectors are searched exactly over the in-memory item matrix, behind the same
@@ -27,16 +29,21 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from backend import browse
+from backend.app import domains
 from backend.audience import AudienceContext
-from backend.domains import get_registry, normalize_content_type
-from backend.knowledge_graph import CatalogKnowledgeGraph
+from backend.domains import get_registry
+from backend.knowledge_graph import CatalogKnowledgeGraph, load_franchises
 from backend.qdrant_recommender import QdrantRecommender
+from backend.watch import WatchLookup, WatchUnavailable
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = PROJECT_ROOT / "frontend" / "public" / "demo-snapshot.json"
+# What the first screen needs, a sixth of the download; the page fetches the rest after it.
+FRONT = SNAPSHOT.with_name("demo-front.json")
 
 # Free-text searches worth trying on the hosted demo, recorded for every profile
-# (as unpersonalised results) at no age and at 25.
+# (as unpersonalised results) at no age and at 18.
 SHOWCASE = [
     "man relives the same day over and over",
     "old man flies his house with balloons",
@@ -81,7 +88,10 @@ SHOWCASE = [
     "marvel cinematic universe",
     "how to invest my money",
 ]
-SHOWCASE_AGES = (None, 25)
+SHOWCASE_AGES = (None, 18)
+# The app asks for age once and keeps the floor of the answer, so these are the ages it sends.
+ASKED_AGES = (18, 16, 13, 7, 5)
+BROWSE_AGES = (18, 13, 7, 5)
 RECOMMEND_TOP_K = 20
 SIMILAR_TOP_K = 10
 SIMILAR_FOR_TOP = 3           # record "more like this" for this many results of every search
@@ -110,34 +120,8 @@ class SnapshotRecommender(QdrantRecommender):
         self.model = self._load_model()
         self.graph_store = self._load_graph_store()
         self.ema_store = self._load_ema_store()
-        self.knowledge_graph = CatalogKnowledgeGraph(self.catalog)
+        self.knowledge_graph = CatalogKnowledgeGraph(self.catalog, load_franchises(self.settings.franchise_links_path))
         self._validate_artifacts()
-
-    def _search_vector(self, vector, top_k, content_type, audience=None):
-        store = self.ema_store
-        store_ids = store.index["global_id"].astype(str).to_numpy()
-        store_rows = store.index["embedding_row"].to_numpy(dtype=np.int64)
-        catalog_rows = self._catalog_rows_of("store", store_ids)
-        allowed = catalog_rows >= 0
-        if audience is not None:
-            allowed[allowed] &= self.eligible_mask(audience)[catalog_rows[allowed]]
-        normalized = normalize_content_type(content_type)
-        if normalized is not None:
-            types = self.catalog["content_type"].astype(str).to_numpy()
-            allowed[allowed] &= types[catalog_rows[allowed]] == normalized
-        picked = np.flatnonzero(allowed)
-        if not picked.size:
-            return []
-        scores = store.embeddings[store_rows[picked]] @ np.asarray(vector, dtype=np.float32)
-        take = min(top_k, len(scores))
-        order = np.argpartition(-scores, take - 1)[:take]
-        order = order[np.argsort(-scores[order])]
-        ids = [str(store_ids[picked[i]]) for i in order]
-        cosine = {str(store_ids[picked[i]]): float(scores[i]) for i in order}
-        items = self._catalog_items(ids, content_type, audience, top_k)
-        for item in items:
-            item["score"] = cosine[str(item["global_id"])]
-        return items
 
 
 def _clean(value: Any) -> Any:
@@ -162,6 +146,34 @@ def _age(text: str) -> int | None:
     return int(text) if text not in ("", None) else None
 
 
+def _asked(age: str) -> str:
+    """An age of an older snapshot as the app would send it today."""
+    return age and str(next(floor for floor in ASKED_AGES if floor <= max(int(age), ASKED_AGES[-1])))
+
+
+def record_browse(rec: QdrantRecommender) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Every front page ("<type>|<age>", ids only), and the title lettering of the films and shows in a hero."""
+    pages, logos = {}, {}
+    lookup = WatchLookup(rec.settings.tmdb_api_key, rec.settings.watch_country)
+    for content_type in ("", *browse.TYPE_ROWS):
+        for age in BROWSE_AGES:
+            audience = AudienceContext(age=age)
+            hero = [str(item["global_id"]) for item in browse.hero_items(rec, audience, content_type or None)]
+            rows = browse.browse_rows(rec, audience, content_type or None)
+            pages[f"{content_type}|{age}"] = {
+                "hero": hero,
+                "rows": [{**row, "items": [str(item["global_id"]) for item in row["items"]]} for row in rows],
+            }
+            for global_id in hero:
+                if global_id in logos or not global_id.startswith(("movie:", "show:")):
+                    continue
+                try:
+                    logos[global_id] = {"logo_url": (lookup.options(global_id) or {}).get("logo_url", "")}
+                except WatchUnavailable:
+                    pass  # the page then sets the title in type
+    return pages, {key: value for key, value in logos.items() if value["logo_url"]}
+
+
 def main() -> None:
     old = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     started = time.perf_counter()
@@ -171,16 +183,20 @@ def main() -> None:
 
     # --similar-only keeps the recorded searches and re-records "more like this" alone.
     similar_only = "--similar-only" in sys.argv[1:]
-    recommend_keys = [] if similar_only else list(old["recommend"])
+    recommend_keys = [] if similar_only else list(dict.fromkeys(
+        "|".join([*key.split("|")[:3], _asked(key.split("|")[3])]) for key in old["recommend"]
+    ))
     for query in [] if similar_only else SHOWCASE:
         for age in SHOWCASE_AGES:
             key = f"*|{query}||{'' if age is None else age}"
-            if key not in old["recommend"]:
+            if key not in recommend_keys:
                 recommend_keys.append(key)
 
     recommend: dict[str, Any] = dict(old["recommend"]) if similar_only else {}
     # Seeds only; the per-type lists are re-recorded for each below.
-    similar_wanted: dict[str, None] = dict.fromkeys(key for key in old["similar"] if key.count("|") == 1)
+    similar_wanted: dict[str, None] = dict.fromkeys(
+        f"{key.split('|')[0]}|{_asked(key.split('|')[1])}" for key in old["similar"] if key.count("|") == 1
+    )
     shown: set[str] = {str(r["global_id"]) for entry in recommend.values() for r in entry["results"]}
     for number, key in enumerate(recommend_keys, 1):
         user, query, domain, age = key.split("|")
@@ -192,7 +208,7 @@ def main() -> None:
             user_id=None if user == "*" else user,
             audience=audience,
         )
-        entry: dict[str, Any] = {"advisory": audience.advisory(), "results": [_slim(r) for r in results]}
+        entry: dict[str, Any] = {"advisory": audience.advisory(results), "results": [_slim(r) for r in results]}
         if corrected:
             entry["corrected_query"] = corrected
         notice = rec.hidden_title_notice(corrected or query, None, audience, results)
@@ -205,9 +221,20 @@ def main() -> None:
         if number % 25 == 0:
             print(f"  searches {number}/{len(recommend_keys)}")
 
+    pages, logos = record_browse(rec)
+    shown.update(gid for page in pages.values() for gid in page["hero"])
+    shown.update(gid for page in pages.values() for row in page["rows"] for gid in row["items"])
+    # What the home page shows gets the list for All only: the page has hundreds of titles.
+    from_browse = {
+        f"{gid}|{asked}"
+        for age, asked in ((18, "18"), (13, ""))
+        for gid in [*pages[f"|{age}"]["hero"], *(gid for row in pages[f"|{age}"]["rows"] for gid in row["items"])]
+    } - set(similar_wanted)
+    print(f"front page: {len(pages)} pages, {len(logos)} title logos")
+
     similar: dict[str, Any] = {}
     registry = get_registry()
-    keys = list(similar_wanted)
+    keys = [*similar_wanted, *sorted(from_browse)]
     for number, key in enumerate(keys, 1):
         global_id, age = key.rsplit("|", 1)
         position = rec._catalog_position().get(global_id)
@@ -218,6 +245,8 @@ def main() -> None:
         similar[key] = {"advisory": None, "results": [_slim(r) for r in results]}
         shown.update(str(r["global_id"]) for r in results)
         shown.add(global_id)
+        if key in from_browse:
+            continue
         # The drawer's type chips: every type of the seed's domain, when it has more than one.
         types = registry.domain_of(str(rec.catalog.iloc[position]["content_type"])).content_types
         for content_type in types if len(types) > 1 else ():
@@ -242,18 +271,21 @@ def main() -> None:
             item["description"] = item["description"][: DESCRIPTION_CHARS - 1].rstrip() + "…"
         items[global_id] = item
 
-    snapshot = {
-        "health": old.get("health", {"status": "ok"}),
-        "domains": old.get("domains", {}),
-        "recommend": recommend,
-        "similar": similar,
-        "items": items,
+    snapshot = {"recommend": recommend, "similar": similar, "items": items}
+    on_front = {gid for page in pages.values() for gid in [*page["hero"], *(gid for row in page["rows"] for gid in row["items"])]}
+    front = {
+        "health": {"status": "ok"},
+        "domains": domains().model_dump(),
+        "browse": pages,
+        "watch": logos,
+        "items": {gid: item for gid, item in items.items() if gid in on_front},
     }
-    SNAPSHOT.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    size = SNAPSHOT.stat().st_size / 1e6
+    for path, content in ((SNAPSHOT, snapshot), (FRONT, front)):
+        path.write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"wrote {path.relative_to(PROJECT_ROOT)}, {path.stat().st_size / 1e6:.1f} MB")
     print(
-        f"wrote {SNAPSHOT.relative_to(PROJECT_ROOT)}: {len(recommend)} searches, {len(similar)} more-like-this, "
-        f"{len(items)} items, {size:.1f} MB in {time.perf_counter() - started:.0f}s"
+        f"{len(recommend)} searches, {len(similar)} more-like-this, {len(items)} items "
+        f"in {time.perf_counter() - started:.0f}s"
     )
 
 

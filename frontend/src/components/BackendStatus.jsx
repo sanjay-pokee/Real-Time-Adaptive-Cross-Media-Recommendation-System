@@ -1,44 +1,17 @@
-import { motion } from 'framer-motion';
-import { Loader2, RefreshCw, WifiOff } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 
 export default function BackendStatus({ status, onRetry }) {
   if (status === 'checking') {
-    return (
-      <span className="chip">
-        <Loader2 size={11} className="animate-spin text-accent" />
-        Connecting
-      </span>
-    );
+    return <span className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Connecting</span>;
   }
-
-  if (status === 'online') {
-    return (
-      <span className="chip" style={{ color: 'var(--ok)', borderColor: 'color-mix(in oklab, var(--ok) 34%, transparent)' }}>
-        <span className="relative flex h-1.5 w-1.5">
-          <motion.span
-            className="absolute inline-flex h-full w-full rounded-full"
-            style={{ background: 'var(--ok)' }}
-            animate={{ opacity: [0.9, 0.25, 0.9], scale: [1, 1.9, 1] }}
-            transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-          />
-          <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: 'var(--ok)' }} />
-        </span>
-        Live
-      </span>
-    );
-  }
-
+  const online = status === 'online';
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="chip" style={{ color: 'var(--bad)', borderColor: 'color-mix(in oklab, var(--bad) 34%, transparent)' }}>
-        <WifiOff size={11} />
-        Offline
-      </span>
-      {onRetry && (
-        <button type="button" onClick={onRetry} className="chip chip-interactive" title="Retry connection">
-          <RefreshCw size={10} />
-        </button>
+    <span className="flex items-center gap-2 text-sm text-ink-muted">
+      <span className={`h-2 w-2 rounded-full ${online ? 'bg-ok' : 'bg-bad'}`} aria-hidden="true" />
+      {online ? 'Engine running' : 'Engine not answering'}
+      {!online && onRetry && (
+        <button type="button" onClick={onRetry} className="btn btn-ghost btn-icon h-9 w-9" aria-label="Try again"><RefreshCw size={16} aria-hidden="true" /></button>
       )}
-    </div>
+    </span>
   );
 }

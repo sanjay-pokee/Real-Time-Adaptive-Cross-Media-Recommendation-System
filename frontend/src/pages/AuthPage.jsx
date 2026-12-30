@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { ArrowRight, Check, Lock, Mail, Sparkles, UserPlus } from 'lucide-react';
-import { USERS } from '../components/UserSelector';
+import { ArrowRight } from 'lucide-react';
 import GoogleSignInButton from '../components/GoogleSignInButton';
+import PosterWall from '../components/PosterWall';
+import Wordmark from '../components/Wordmark';
 import {
   ACCOUNTS_ENABLED, apiErrorMessage, getAuthConfig, login, loginWithGoogle, signup,
 } from '../api/client';
 import { accountToSessionUser } from '../utils/session';
+import { USERS } from '../utils/users';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -19,22 +20,6 @@ const TABS = ACCOUNTS_ENABLED
       { value: 'demo', label: 'Demo' },
     ]
   : [{ value: 'demo', label: 'Demo' }];
-
-const PITCH = [
-  { value: 'Qdrant', label: 'Vector retrieval over one unified catalogue' },
-  { value: 'LightGCN', label: 'Collaborative signal from the interaction graph' },
-  { value: 'EMA', label: 'Session-level preference drift, updated live' },
-  { value: 'Eligibility', label: 'Age and risk checked before anything is scored' },
-];
-
-// The verticals the engine serves. Static here on purpose: the auth screen
-// renders before any authenticated call, so it cannot ask /domains yet.
-const VERTICALS = [
-  { label: 'Entertainment', tint: 'var(--dom-entertainment)' },
-  { label: 'Health', tint: 'var(--dom-health)' },
-  { label: 'Industry', tint: 'var(--dom-industry)' },
-  { label: 'Finance', tint: 'var(--dom-finance)' },
-];
 
 // Six profiles fit the login card, and this screen is where the four verticals
 // have to be reachable - `USERS.slice(0, 6)` took the first six, which are all
@@ -79,11 +64,7 @@ export default function AuthPage({ onAuth }) {
     };
   }, []);
 
-  // The auth screen used to force `dark` regardless of preference, on the
-  // reasoning that it is the product's first impression. Under the editorial
-  // light surface that inverts the intent: the first impression became a dark
-  // page that flipped to paper the moment anyone signed in. It now follows the
-  // saved preference like every other screen, so the entrance is continuous.
+  useEffect(() => { document.title = 'Nexus'; }, []);
 
   const selectedUser = useMemo(
     () => USERS.find((user) => user.id === selectedUserId) || USERS[0],
@@ -132,289 +113,119 @@ export default function AuthPage({ onAuth }) {
   }
 
   return (
-    <main className="above min-h-screen">
-      <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
-        {/* ================= brand panel ================= */}
-        <section className="relative hidden overflow-hidden border-r border-line lg:block">
-          {/* Ambient light. Token-driven rather than the literal rgba values
-              that used to be baked in here, which stayed indigo when the
-              palette changed and no longer matched anything else. */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'radial-gradient(40rem 30rem at 20% 15%, var(--field-a), transparent 65%),' +
-                'radial-gradient(34rem 26rem at 85% 80%, var(--field-b), transparent 65%)',
-            }}
-          />
+    <main className="relative flex min-h-[100dvh] flex-col">
+      <PosterWall />
+      <div className="gutter relative flex h-[var(--nav-h)] flex-none items-center"><Wordmark className="text-[1.9rem]" /></div>
 
-          <div className="relative z-10 flex h-full flex-col justify-between p-12 xl:p-16">
-            <div className="flex items-center gap-2.5">
-              <div
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
-                style={{ background: 'linear-gradient(135deg in oklab, var(--accent), var(--accent-2))' }}
-              >
-                <Sparkles size={17} />
-              </div>
-              <div className="leading-none">
-                <p className="display text-base font-bold text-ink">Nexus</p>
-                <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
-                  Cross-media discovery
-                </p>
-              </div>
-            </div>
+      <div className="gutter relative grid flex-1 items-center gap-12 py-10 lg:grid-cols-[1.15fr_1fr]">
+        <div className="rise max-w-[40rem]">
+          <h1 className="display text-[clamp(2.6rem,6.4vw,6rem)]">Say what you feel like. It finds it.</h1>
+          <p style={{ '--i': 1 }} className="mt-6 max-w-[34rem] text-lg text-ink-muted sm:text-xl">
+            Films, shows, books, music and more, found by what you mean and ranked by what you like.
+          </p>
+        </div>
 
-            <div className="max-w-xl">
-              <h1 className="display text-5xl font-extrabold leading-[1.04] text-ink xl:text-[3.4rem]">
-                One engine.
-                <br />
-                <span className="text-irid">Every domain.</span>
-              </h1>
-              <p className="mt-6 max-w-md text-[15px] leading-relaxed text-ink-muted">
-                The same retrieval stack serves entertainment, health, industry
-                and finance. What changes per vertical is configuration — and an
-                eligibility layer that decides what a given viewer may see
-                before anything is ranked.
-              </p>
-
-              <div className="mt-7 flex flex-wrap gap-2">
-                {VERTICALS.map(({ label, tint }) => (
-                  <span key={label} className="chip chip-tinted" style={{ '--tint': tint }}>
-                    {label}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid max-w-xl gap-2.5">
-              {PITCH.map(({ value, label }) => (
-                <div key={value} className="panel-flat flex items-center gap-3 px-4 py-3">
-                  <span className="display w-20 shrink-0 text-[13px] font-bold text-accent">
-                    {value}
-                  </span>
-                  <span className="text-[12px] text-ink-muted">{label}</span>
-                </div>
+        <div className="w-full max-w-[29rem] justify-self-center rounded-[30px] bg-surface p-7 shadow-[0_50px_140px_-20px_rgb(0_0_0),inset_0_0_0_1px_var(--line)] sm:p-9 lg:justify-self-end">
+          {TABS.length > 1 && (
+            <div className="mb-8 flex gap-1 rounded-full bg-white/[0.07] p-1" role="group" aria-label="How to continue">
+              {TABS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => switchMode(value)}
+                  aria-pressed={mode === value}
+                  className={`h-11 flex-1 rounded-full text-[0.9375rem] font-semibold transition-colors duration-200 ${mode === value ? 'bg-white text-[oklch(16%_0.01_262)]' : 'text-ink-muted hover:text-ink'}`}
+                >
+                  {label}
+                </button>
               ))}
             </div>
-          </div>
-        </section>
+          )}
 
-        {/* ================= form panel ================= */}
-        <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-md"
-          >
-            <div className="mb-7 flex items-center gap-2.5 lg:hidden">
-              <div
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
-                style={{ background: 'linear-gradient(135deg in oklab, var(--accent), var(--accent-2))' }}
-              >
-                <Sparkles size={17} />
+          {mode === 'demo' ? (
+            <form onSubmit={handleDemo}>
+              <h2 className="display text-[1.9rem]">Try it as someone</h2>
+              <p className="mt-2 text-ink-muted">Each profile has its own history, so each gets its own recommendations. No account needed.</p>
+              <div role="radiogroup" aria-label="Demo profile" className="-mx-3 mt-6 grid">
+                {FEATURED_USERS.map((user) => (
+                  <label key={user.id} className="flex cursor-pointer items-center gap-4 rounded-2xl px-3 py-2.5 transition-colors hover:bg-white/[0.06] has-[:checked]:bg-white/[0.12]">
+                    <input type="radio" name="profile" value={user.id} checked={selectedUserId === user.id} onChange={() => setSelectedUserId(user.id)} className="sr-only" />
+                    <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: user.accent }} aria-hidden="true">{user.initials}</span>
+                    <span className="flex-1 font-semibold">{user.label}</span>
+                    <span className={`h-5 w-5 flex-none rounded-full transition-[box-shadow] duration-200 ${selectedUserId === user.id ? 'shadow-[inset_0_0_0_6px_var(--ink)]' : 'shadow-[inset_0_0_0_2px_var(--line-strong)]'}`} aria-hidden="true" />
+                  </label>
+                ))}
               </div>
-              <p className="display text-base font-bold text-ink">Nexus</p>
-            </div>
+              <button type="submit" className="btn btn-primary btn-lg mt-6 w-full">Continue <ArrowRight size={20} aria-hidden="true" /></button>
+            </form>
+          ) : (
+            <form onSubmit={mode === 'login' ? handleLogin : handleSignup} className="grid gap-5">
+              <div>
+                <h2 className="display text-[1.9rem]">{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
+                <p className="mt-2 text-ink-muted">
+                  {mode === 'login' ? 'Your likes and ratings are where you left them.' : 'What you like, rate or skip is saved and shapes what you see next.'}
+                </p>
+              </div>
 
-            <div className="panel panel-lit p-6 sm:p-7">
-              {/* ---- mode switch ---- */}
-              {TABS.length > 1 && (
-                <div
-                  className="mb-6 grid gap-1 rounded-xl border border-line bg-surface-3 p-1"
-                  style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
-                >
-                  {TABS.map(({ value, label }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => switchMode(value)}
-                      aria-pressed={mode === value}
-                      className="relative rounded-lg px-4 py-2 text-[13px] font-semibold transition-colors"
-                      style={{ color: mode === value ? 'var(--accent-ink)' : 'var(--ink-faint)' }}
-                    >
-                      {/* One indicator slides between the tabs rather than
-                          each tab fading its own background in and out. */}
-                      {mode === value ? (
-                        <motion.span
-                          layoutId="auth-mode-pill"
-                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                          className="absolute inset-0 rounded-lg"
-                          style={{
-                            background: 'linear-gradient(120deg in oklab, var(--accent), var(--accent-2))',
-                            boxShadow: 'var(--shadow-accent)',
-                          }}
-                        />
-                      ) : null}
-                      <span className="relative">{label}</span>
-                    </button>
-                  ))}
-                </div>
+              {googleClientId && (
+                <>
+                  <GoogleSignInButton
+                    clientId={googleClientId}
+                    text={mode === 'login' ? 'signin_with' : 'signup_with'}
+                    onCredential={handleGoogle}
+                    onError={setError}
+                  />
+                  <div className="flex items-center gap-4 text-sm text-ink-faint">
+                    <span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" />
+                  </div>
+                </>
               )}
 
-              {mode === 'demo' ? (
-                <form onSubmit={handleDemo} className="space-y-5">
-                  <div>
-                    <h2 className="display text-2xl font-bold text-ink">Try a demo profile</h2>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-                      Each demo profile carries its own interaction history, so the
-                      ranking signals differ per user. No account needed.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <span className="label">Demo profile</span>
-                    <div className="grid gap-1.5">
-                      {FEATURED_USERS.map((user) => {
-                        const active = selectedUserId === user.id;
-                        return (
-                          <button
-                            key={user.id}
-                            type="button"
-                            onClick={() => setSelectedUserId(user.id)}
-                            className="flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors"
-                            style={{
-                              borderColor: active ? 'var(--accent)' : 'var(--line)',
-                              background: active ? 'var(--accent-soft)' : 'var(--surface-3)',
-                            }}
-                          >
-                            <span
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white"
-                              style={{ background: user.accent }}
-                            >
-                              {user.initials}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-[13px] font-semibold text-ink">
-                                {user.label}
-                              </span>
-                              <span className="block truncate text-[10px] text-ink-faint">
-                                {user.id}
-                              </span>
-                            </span>
-                            {active && <Check size={15} className="shrink-0 text-accent" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <button type="submit" className="btn btn-primary w-full py-3">
-                    Continue as {selectedUser.label}
-                    <ArrowRight size={15} />
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={mode === 'login' ? handleLogin : handleSignup} className="space-y-4">
-                  <div>
-                    <h2 className="display text-2xl font-bold text-ink">
-                      {mode === 'login' ? 'Welcome back' : 'Create your account'}
-                    </h2>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-                      {mode === 'login'
-                        ? 'Log in to pick up where you left off.'
-                        : 'What you like, rate or skip is saved to your account and shapes what you are shown next.'}
-                    </p>
-                  </div>
-
-                  {googleClientId && (
-                    <>
-                      <GoogleSignInButton
-                        clientId={googleClientId}
-                        text={mode === 'login' ? 'signin_with' : 'signup_with'}
-                        onCredential={handleGoogle}
-                        onError={setError}
-                      />
-                      <div className="flex items-center gap-3 text-[11px] font-medium text-ink-faint">
-                        <span className="h-px flex-1 bg-line" />
-                        or with email
-                        <span className="h-px flex-1 bg-line" />
-                      </div>
-                    </>
-                  )}
-
-                  {mode === 'signup' && (
-                    <Labelled label="Name" icon={UserPlus}>
-                      <input
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        className="field w-full py-2.5 pl-10 pr-3"
-                        placeholder="Sanjay Kumar"
-                        autoComplete="name"
-                        maxLength={120}
-                        required
-                      />
-                    </Labelled>
-                  )}
-
-                  <Labelled label="Email" icon={Mail}>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      className="field w-full py-2.5 pl-10 pr-3"
-                      placeholder="you@example.com"
-                      autoComplete="email"
-                      maxLength={254}
-                      required
-                    />
-                  </Labelled>
-
-                  <Labelled label="Password" icon={Lock}>
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      className="field w-full py-2.5 pl-10 pr-3"
-                      placeholder={mode === 'signup' ? `At least ${MIN_PASSWORD_LENGTH} characters` : ''}
-                      autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                      maxLength={128}
-                      required
-                    />
-                  </Labelled>
-
-                  {error && (
-                    <p
-                      role="alert"
-                      className="rounded-xl px-3 py-2 text-[12px] font-medium"
-                      style={{
-                        color: 'var(--bad)',
-                        background: 'color-mix(in oklab, var(--bad) 12%, transparent)',
-                      }}
-                    >
-                      {error}
-                    </p>
-                  )}
-
-                  <button type="submit" disabled={busy} className="btn btn-primary w-full py-3">
-                    {busy ? 'One moment…' : mode === 'login' ? 'Log in' : 'Create account'}
-                    <ArrowRight size={15} />
-                  </button>
-
-                  {/* Said before anyone hands over an email, not after. */}
-                  <p className="text-[11.5px] leading-relaxed text-ink-faint">
-                    We save your name, email and what you like, rate, skip or open, only to tune your
-                    results. Nothing is shared or sold, and you can delete your account and all of it
-                    at any time from your account menu.
-                  </p>
-                </form>
+              {mode === 'signup' && (
+                <Labelled label="Name">
+                  <input name="name" value={name} onChange={(event) => setName(event.target.value)} className="field w-full px-4" autoComplete="name" maxLength={120} required />
+                </Labelled>
               )}
-            </div>
-          </motion.div>
-        </section>
+              <Labelled label="Email">
+                <input type="email" name="email" value={email} onChange={(event) => setEmail(event.target.value)} className="field w-full px-4" placeholder="you@example.com" autoComplete="username" maxLength={254} required />
+              </Labelled>
+              <Labelled label="Password" hint={mode === 'signup' ? `At least ${MIN_PASSWORD_LENGTH} characters` : ''}>
+                <input
+                  type="password"
+                  name="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  className="field w-full px-4"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  maxLength={128}
+                  required
+                />
+              </Labelled>
+
+              {error && <p role="alert" className="rounded-2xl bg-[color-mix(in_oklab,var(--bad)_16%,transparent)] px-4 py-3 font-medium text-bad">{error}</p>}
+
+              <button type="submit" disabled={busy} className="btn btn-primary btn-lg w-full">
+                {busy ? 'One moment…' : mode === 'login' ? 'Log in' : 'Create account'}
+              </button>
+
+              {/* Said before anyone hands over an email, not after. */}
+              <p className="text-sm text-ink-faint">
+                We save your name, email and what you like, rate, skip or open, only to tune your results. Nothing is
+                shared or sold, and you can delete all of it from your account menu.
+              </p>
+            </form>
+          )}
+        </div>
       </div>
     </main>
   );
 }
 
-function Labelled({ label, icon: Icon, children }) {
+function Labelled({ label, hint, children }) {
   return (
     <label className="block">
-      <span className="label mb-1.5 block">{label}</span>
-      <span className="relative block">
-        <Icon size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
-        {children}
-      </span>
+      <span className="mb-2 flex items-baseline justify-between"><span className="font-semibold">{label}</span>{hint && <span className="text-sm text-ink-faint">{hint}</span>}</span>
+      {children}
     </label>
   );
 }

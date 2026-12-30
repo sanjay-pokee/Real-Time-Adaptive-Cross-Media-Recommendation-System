@@ -1,0 +1,142 @@
+import { ChevronDown, LogOut, Search, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import AccountDialog from './AccountDialog';
+import Avatar from './Avatar';
+import LiquidGlass from './LiquidGlass';
+import Wordmark from './Wordmark';
+
+const MAIN = [
+  { type: null, label: 'Home' },
+  { type: 'movie', label: 'Films' },
+  { type: 'show', label: 'Shows' },
+  { type: 'book', label: 'Books' },
+  { type: 'music', label: 'Music' },
+];
+const MORE = [
+  { type: 'health', label: 'Health', hint: 'Vitamins, care and recovery' },
+  { type: 'industrial', label: 'Industrial', hint: 'Tools, labs and safety' },
+  { type: 'finance', label: 'Finance', hint: 'Money, tax and investing' },
+];
+
+export default function TopNav({ page, user, activeUser, filters, onNavigate, onSearch, onFilters, onLogout, onAccountDeleted }) {
+  const current = page.kind === 'browse' ? page.type : undefined;
+  const inMore = MORE.some(({ type }) => type === current);
+
+  return (
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-40">
+      <div className="nav-scrim absolute inset-x-0 top-0 h-28" aria-hidden="true" />
+      <div className="gutter pointer-events-auto relative grid h-[var(--nav-h)] grid-cols-[1fr_auto] items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+        <button type="button" onClick={() => onNavigate(null)} aria-label="Nexus, go to the front page" className="justify-self-start">
+          <Wordmark />
+        </button>
+
+        <LiquidGlass as="nav" aria-label="Main" radius={27} className="hidden h-[54px] items-center px-1.5 lg:flex">
+          {MAIN.map(({ type, label }) => <NavLink key={label} label={label} active={current === type} onClick={() => onNavigate(type)} />)}
+          <MoreMenu active={inMore} current={current} onNavigate={onNavigate} />
+        </LiquidGlass>
+
+        <div className="flex items-center gap-1 justify-self-end">
+          <button type="button" className="btn btn-ghost btn-icon !text-ink" onClick={onSearch} aria-label="Search">
+            <Search size={21} aria-hidden="true" />
+          </button>
+          <button type="button" className="btn btn-ghost relative min-w-[44px] !px-3 !text-ink" onClick={onFilters} aria-label={`Filters and age${filters ? `, ${filters} on` : ''}`}>
+            <SlidersHorizontal size={20} aria-hidden="true" />
+            {filters > 0 && <span className="num absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[0.6875rem] font-bold text-bg">{filters}</span>}
+          </button>
+          {user?.authType === 'account' ? (
+            <AccountDialog user={user} chip={activeUser} onDeleted={onAccountDeleted} />
+          ) : (
+            <Avatar user={activeUser} />
+          )}
+          <button type="button" onClick={onLogout} className="btn btn-ghost btn-icon hidden !text-ink sm:inline-flex" aria-label="Log out">
+            <LogOut size={19} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** Phones: the sections as a row along the bottom, where a thumb reaches them. */
+export function BottomNav({ page, onNavigate }) {
+  const current = page.kind === 'browse' ? page.type : undefined;
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+      <LiquidGlass as="nav" aria-label="Main" radius={27} className="flex h-[54px] w-full max-w-[34rem] items-center px-1.5" style={{ '--glass-ink': 0.62 }}>
+        {MAIN.map(({ type, label }) => <NavLink key={label} label={label} active={current === type} onClick={() => onNavigate(type)} compact />)}
+        <MoreMenu active={MORE.some(({ type }) => type === current)} current={current} onNavigate={onNavigate} upwards />
+      </LiquidGlass>
+    </div>
+  );
+}
+
+function NavLink({ label, active, onClick, compact }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={`h-[42px] rounded-full font-semibold transition-colors duration-200 ${compact ? 'min-w-0 flex-1 px-1 text-[0.8125rem]' : 'px-5 text-[0.9375rem]'} ${
+        active ? 'bg-white text-[oklch(16%_0.01_262)]' : 'text-ink hover:bg-white/15'
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+function MoreMenu({ active, current, onNavigate, upwards = false }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef(null);
+  const id = useId();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (event) => { if (!root.current?.contains(event.target)) setOpen(false); };
+    const key = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      root.current?.querySelector('button')?.focus();
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={id}
+        className={`flex h-[42px] items-center gap-1 rounded-full font-semibold transition-colors duration-200 ${upwards ? 'px-2.5 text-[0.8125rem]' : 'px-4 text-[0.9375rem]'} ${active ? 'bg-white text-[oklch(16%_0.01_262)]' : 'text-ink hover:bg-white/15'}`}
+      >
+        {active ? MORE.find(({ type }) => type === current).label : 'More'}
+        <ChevronDown size={16} aria-hidden="true" className={`transition-transform duration-200 ${open !== upwards ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <ul id={id} className={`absolute right-0 m-0 w-64 list-none rounded-[22px] bg-surface-2 p-2 shadow-[0_30px_80px_-10px_rgb(0_0_0/0.85),inset_0_0_0_1px_var(--line)] ${upwards ? 'bottom-[calc(100%+14px)]' : 'top-[calc(100%+14px)]'}`}>
+          {MORE.map(({ type, label, hint }) => (
+            <li key={type}>
+              <button
+                type="button"
+                aria-current={current === type ? 'page' : undefined}
+                onClick={() => { setOpen(false); onNavigate(type); }}
+                className="block w-full rounded-[14px] px-4 py-2.5 text-left hover:bg-white/10"
+              >
+                <span className="block font-semibold">{label}</span>
+                <span className="block text-sm text-ink-muted">{hint}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

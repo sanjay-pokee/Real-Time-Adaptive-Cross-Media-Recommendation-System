@@ -1,264 +1,142 @@
-/* Fonts are linked from index.html, not @imported here - see the note there. */
+@import '@fontsource-variable/mona-sans/wdth.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ============================================================
-   NEXUS — "GALLERY"
-   Ink wall, bone type, vermillion, acid lime.
-
-   Two surfaces came before this one and both failed the same
-   way: they were themes, not designs. Liquid glass tinted every
-   panel from whatever drifted behind it; the cream press surface
-   repainted the dashboard without moving anything.
-
-   This one is built around three rules rather than a palette:
-
-     1. Controls are not on the page. Everything that used to sit
-        in a rail lives in a slide-over, so the results are the
-        only permanent content.
-     2. Rank is typography. The engine asserts an order; a grid
-        of identical cards throws that away, so #1 runs as a lead
-        and its position is set as an oversized numeral.
-     3. Corners are near-square (4px) and colour arrives in
-        blocks. Soft rounded tinted cards are what made the last
-        two surfaces read as a dashboard.
+   TOKENS
+   A near-black room with white controls. The only colour on the
+   page comes from the artwork: --art is read from the picture on
+   show and set on :root, and everything tinted follows it.
    ============================================================ */
+:root {
+  color-scheme: dark;
+
+  --bg: oklch(12% 0.008 262);
+  --bg-clear: oklch(12% 0.008 262 / 0);
+  --surface: oklch(17% 0.01 262);
+  --surface-2: oklch(20% 0.011 262);
+  --surface-3: oklch(24% 0.012 262);
+  --surface-hover: oklch(29% 0.013 262);
+
+  --ink: oklch(98% 0.002 262);
+  --ink-muted: oklch(79% 0.012 262);
+  --ink-faint: oklch(66% 0.014 262);
+
+  --line: oklch(100% 0 0 / 0.1);
+  --line-strong: oklch(100% 0 0 / 0.24);
+
+  --art: oklch(82% 0.09 215);
+  --accent: var(--art);
+  --accent-2: var(--art);
+  --accent-ink: oklch(16% 0.02 262);
+  --accent-soft: color-mix(in oklab, var(--art) 16%, transparent);
+
+  --ok: oklch(82% 0.15 155);
+  --warn: oklch(85% 0.14 88);
+  --bad: oklch(74% 0.16 22);
+
+  --sig-match: oklch(85% 0.12 95);
+  --sig-semantic: oklch(78% 0.12 235);
+  --sig-popularity: oklch(80% 0.13 65);
+  --sig-graph: oklch(80% 0.14 155);
+  --sig-ema: oklch(76% 0.13 300);
+  --sig-kg: oklch(82% 0.11 190);
+  --sig-profile: oklch(76% 0.15 350);
+
+  --type-movie: oklch(78% 0.12 235);
+  --type-show: oklch(77% 0.12 290);
+  --type-book: oklch(82% 0.12 85);
+  --type-music: oklch(77% 0.15 350);
+  --type-health: oklch(82% 0.11 180);
+  --type-industrial: oklch(81% 0.12 60);
+  --type-finance: oklch(82% 0.13 145);
+
+  --dom-entertainment: var(--type-movie);
+  --dom-health: var(--type-health);
+  --dom-industry: var(--type-industrial);
+  --dom-finance: var(--type-finance);
+
+  --mat-all_ages: var(--ok);
+  --mat-child: var(--ok);
+  --mat-teen: oklch(83% 0.11 215);
+  --mat-young_adult: var(--warn);
+  --mat-adult: oklch(78% 0.14 40);
+  --mat-restricted: var(--bad);
+
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 28px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 160ms;
+  --dur: 320ms;
+  --dur-slow: 700ms;
+
+  --font-sans: 'Mona Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: var(--font-sans);
+
+  /* One left edge for everything on the page, hero text included. */
+  --gutter: clamp(1.1rem, 4.2vw, 4.5rem);
+  --nav-h: 76px;
+}
 
 @layer base {
-  *, *::before, *::after { box-sizing: border-box; }
+  * { border-color: var(--line); }
 
-  /* ---- GALLERY -------------------------------------------------------
-     Ink ground, bone type, vermillion accent, acid lime for data.
-     Not the old slate-and-glass, and not the cream press surface: a gallery
-     wall. Colour is used in blocks rather than as tint, which is what lets
-     oversized numerals and rules act as graphic furniture instead of
-     decoration sitting on top of a card. */
-  :root {
-    color-scheme: dark;
-
-    --ink-ground:    oklch(15.5% 0.012 70);
-    --paper:         oklch(19% 0.014 68);
-    --paper-2:       oklch(23% 0.016 66);
-    --paper-3:       oklch(27.5% 0.018 64);
-    --bg:            var(--ink-ground);
-    --surface:       oklch(19.5% 0.014 68);
-    --surface-2:     var(--paper-2);
-    --surface-3:     var(--paper-3);
-    --surface-hover: oklch(31% 0.020 62);
-
-    --ink:        oklch(95% 0.014 85);
-    --ink-muted:  oklch(74% 0.014 80);
-    --ink-faint:  oklch(56% 0.014 76);
-    --ink-invert: var(--ink-ground);
-
-    --accent:       oklch(66% 0.195 35);
-    --accent-hover: oklch(72% 0.190 37);
-    --accent-soft:  oklch(30% 0.085 35);
-    --accent-ink:   oklch(14% 0.012 70);
-    --accent-2:     oklch(84% 0.185 122);
-    --tint:         var(--accent);
-
-    --line:        oklch(95% 0.014 85 / 0.15);
-    --line-strong: oklch(95% 0.014 85 / 0.34);
-    --glass:       var(--surface);
-
-    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.5);
-    --shadow-2: 0 2px 6px oklch(0% 0 0 / 0.45), 0 8px 20px oklch(0% 0 0 / 0.4);
-    --shadow-3: 0 4px 10px oklch(0% 0 0 / 0.5), 0 16px 38px oklch(0% 0 0 / 0.45);
-    --shadow-4: 0 8px 18px oklch(0% 0 0 / 0.55), 0 34px 74px oklch(0% 0 0 / 0.6);
-    --shadow-accent: 0 10px 30px oklch(66% 0.195 35 / 0.38);
-
-    --type-movie:      oklch(72% 0.185 35);
-    --type-show:       oklch(74% 0.160 350);
-    --type-book:       oklch(80% 0.170 122);
-    --type-music:      oklch(74% 0.165 305);
-    --type-health:     oklch(78% 0.135 195);
-    --type-industrial: oklch(74% 0.100 240);
-    --type-finance:    oklch(82% 0.140 95);
-
-    --dom-entertainment: var(--accent);
-    --dom-health:        var(--type-health);
-    --dom-industry:      var(--type-industrial);
-    --dom-finance:       var(--type-finance);
-
-    --mat-all:        oklch(80% 0.160 122);
-    --mat-child:      oklch(78% 0.140 165);
-    --mat-teen:       oklch(76% 0.130 232);
-    --mat-adult:      oklch(74% 0.170 55);
-    --mat-restricted: oklch(68% 0.195 25);
-
-    --sig-semantic: oklch(84% 0.185 122);
-    --sig-profile:  oklch(74% 0.160 305);
-    --sig-ema:      oklch(78% 0.130 215);
-    --sig-graph:    oklch(74% 0.110 180);
-    --sig-kg:       oklch(76% 0.150 60);
-    --sig-match:    oklch(86% 0.120 95);
-    --sig-popularity: oklch(72% 0.150 350);
-
-    --ok:   oklch(80% 0.160 122);
-    --warn: oklch(82% 0.150 85);
-    --bad:  oklch(68% 0.195 25);
-
-    --field-a: oklch(44% 0.130 35 / 0.42);
-    --field-b: oklch(42% 0.110 300 / 0.32);
-    --field-c: oklch(46% 0.110 150 / 0.26);
-    --field-d: oklch(40% 0.100 250 / 0.28);
-
-    --font-display: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
-    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
-
-    --radius:    4px;
-    --radius-lg: 6px;
-    --radius-sm: 3px;
-
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --dur-fast: 160ms;
-    --dur: 300ms;
-    --dur-slow: 620ms;
+  html {
+    background: var(--bg);
+    scroll-padding-top: calc(var(--nav-h) + 16px);
+    scrollbar-color: oklch(40% 0.012 262) transparent;
   }
-
-  /* ---- light alternate: same gallery, lit wall --------------------- */
-  :root[data-theme='light'] {
-    color-scheme: light;
-
-    --paper:         oklch(96.5% 0.010 85);
-    --paper-2:       oklch(93.5% 0.012 82);
-    --paper-3:       oklch(90% 0.014 80);
-    --bg:            oklch(97.5% 0.008 85);
-    --surface:       oklch(100% 0 0);
-    --surface-2:     var(--paper-2);
-    --surface-3:     var(--paper-3);
-    --surface-hover: oklch(92% 0.016 78);
-
-    --ink:        oklch(18% 0.018 62);
-    --ink-muted:  oklch(42% 0.016 65);
-    --ink-faint:  oklch(60% 0.012 68);
-    --ink-invert: oklch(99% 0.005 85);
-
-    --accent:       oklch(53% 0.195 33);
-    --accent-hover: oklch(47% 0.200 31);
-    --accent-soft:  oklch(93% 0.055 40);
-    --accent-ink:   oklch(100% 0 0);
-    --accent-2:     oklch(52% 0.150 128);
-
-    --line:        oklch(18% 0.018 62 / 0.16);
-    --line-strong: oklch(18% 0.018 62 / 0.34);
-
-    --shadow-1: 0 1px 2px oklch(18% 0.02 62 / 0.06);
-    --shadow-2: 0 2px 5px oklch(18% 0.02 62 / 0.06), 0 8px 18px oklch(18% 0.02 62 / 0.06);
-    --shadow-3: 0 4px 9px oklch(18% 0.02 62 / 0.08), 0 16px 34px oklch(18% 0.02 62 / 0.10);
-    --shadow-4: 0 8px 16px oklch(18% 0.02 62 / 0.09), 0 32px 70px oklch(18% 0.02 62 / 0.16);
-
-    --type-movie:      oklch(50% 0.185 33);
-    --type-show:       oklch(50% 0.150 350);
-    --type-book:       oklch(46% 0.140 128);
-    --type-music:      oklch(48% 0.160 305);
-    --type-health:     oklch(50% 0.125 195);
-    --type-industrial: oklch(46% 0.095 240);
-    --type-finance:    oklch(48% 0.120 95);
-
-    --mat-all:        oklch(48% 0.140 128);
-    --mat-child:      oklch(50% 0.125 165);
-    --mat-teen:       oklch(50% 0.125 232);
-    --mat-adult:      oklch(52% 0.160 55);
-    --mat-restricted: oklch(48% 0.185 25);
-
-    --sig-semantic: oklch(46% 0.150 128);
-    --sig-profile:  oklch(48% 0.150 305);
-    --sig-ema:      oklch(50% 0.120 215);
-    --sig-graph:    oklch(48% 0.100 180);
-    --sig-kg:       oklch(52% 0.140 60);
-    --sig-match:    oklch(50% 0.110 95);
-    --sig-popularity: oklch(50% 0.150 350);
-
-    --ok:   oklch(46% 0.140 128);
-    --warn: oklch(56% 0.140 80);
-    --bad:  oklch(50% 0.185 25);
-
-    --field-a: oklch(86% 0.070 35 / 0.55);
-    --field-b: oklch(89% 0.050 300 / 0.40);
-    --field-c: oklch(91% 0.045 130 / 0.40);
-    --field-d: oklch(90% 0.040 250 / 0.34);
-  }
-
-  html { -webkit-text-size-adjust: 100%; }
 
   body {
     margin: 0;
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 15px;
-    line-height: 1.6;
+    font-size: 1rem;
+    line-height: 1.55;
+    /* Scales a fallback face to Mona Sans's x-height, so text does not jump when it loads. */
+    font-size-adjust: from-font;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    font-feature-settings: 'cv05' 1, 'ss01' 1;
+    overflow-x: clip;
   }
 
-  ::selection { background: var(--accent-soft); color: var(--ink); }
+  h1, h2, h3, h4, p { margin: 0; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, input { font: inherit; color: inherit; }
+  img { max-width: none; }
+  ::selection { background: color-mix(in oklab, var(--art) 45%, transparent); }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 4px;
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+    border-radius: 6px;
   }
 
-  /* Scrollbars, tuned for paper rather than for a dark app. */
-  * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-  *::-webkit-scrollbar { width: 10px; height: 10px; }
-  *::-webkit-scrollbar-track { background: transparent; }
-  *::-webkit-scrollbar-thumb {
-    background: var(--line-strong);
-    border-radius: 99px;
-    border: 3px solid var(--bg);
-  }
-  *::-webkit-scrollbar-thumb:hover { background: var(--ink-faint); }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 
-/* ============================================================
-   TYPE
-   ============================================================ */
 @layer components {
-  /* Doubled selector on purpose. The markup pairs `.display` with Tailwind's
-     `font-bold`/`font-extrabold`, and Instrument Serif ships one weight - so
-     the browser synthesises a fake bold that smears the serifs. Specificity
-     0,2,0 beats the utility and holds the real weight. */
+  /* ---------- type ---------- */
   .display {
     font-family: var(--font-display);
-    letter-spacing: -0.018em;
-    line-height: 1.03;
-    color: var(--ink);
+    font-stretch: 118%;
+    font-weight: 780;
+    letter-spacing: -0.022em;
+    line-height: 1.04;
   }
+  .label { font-size: 0.875rem; font-weight: 560; color: var(--ink-muted); }
+  /* Not tabular-nums: Mona Sans swaps in slashed zeros there, which read as struck out. */
+  .num { font-variant-numeric: lining-nums; }
 
-  /* Weight only, and deliberately nothing else. The doubled selector exists to
-     out-specify Tailwind's `font-bold`, which would otherwise synthesise a
-     fake bold on a single-weight serif. Putting `color` in here too was a
-     mistake: at 0,2,0 it also beat `text-white`, so every card title sitting
-     on a poster went from white to ink and became unreadable against the
-     image scrim. */
-  .display.display { font-weight: 400; }
-  .display em,
-  .display .accent { font-style: italic; color: var(--accent); }
-
-  .label {
-    font-family: var(--font-sans);
-    font-size: 10.5px;
-    font-weight: 600;
-    letter-spacing: 0.13em;
-    text-transform: uppercase;
-    color: var(--ink-faint);
-  }
-
-  .num {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-  }
-
-  .clamp-1, .clamp-2, .clamp-3 {
+  .clamp-1, .clamp-2, .clamp-3, .clamp-4 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     overflow: hidden;
@@ -266,600 +144,462 @@
   .clamp-1 { -webkit-line-clamp: 1; }
   .clamp-2 { -webkit-line-clamp: 2; }
   .clamp-3 { -webkit-line-clamp: 3; }
+  .clamp-4 { -webkit-line-clamp: 4; }
 
-  /* ============================================================
-     SURFACES
-     Editorial cards: real white on warm paper, a hairline rule,
-     and layered shadow for lift. No blur anywhere.
-     ============================================================ */
-  .panel,
-  .lg,
-  .glass {
-    position: relative;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-2);
-  }
+  .gutter { padding-inline: var(--gutter); }
 
-  .panel-flat,
-  .lg-quiet {
-    position: relative;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-1);
-  }
-
-  .panel-lit,
-  .lg-heavy,
-  .glass-lit {
-    position: relative;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-4);
-  }
-
-  .panel-overlay {
-    position: relative;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-4);
-  }
-
-  /* The old glass classes still exist so nothing 404s on a class name;
-     on paper they simply resolve to the same editorial surface. */
-  .lg-refract { position: relative; }
-
-  .lg-hover {
-    transition: transform var(--dur) var(--ease-out),
-                box-shadow var(--dur) var(--ease-out),
-                border-color var(--dur) var(--ease-out);
-  }
-  .lg-hover:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-4);
-    border-color: var(--line-strong);
-  }
-
-  .card {
-    position: relative;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-2);
-    overflow: hidden;
-  }
-
-  .above { position: relative; z-index: 1; }
-  .defer-paint { content-visibility: auto; contain-intrinsic-size: auto 420px; }
-
-  /* ============================================================
-     CONTROLS
-     ============================================================ */
+  /* ---------- buttons ---------- */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 9px 16px;
+    gap: 0.55rem;
+    min-height: 44px;
+    padding: 0.55rem 1.25rem;
+    border: 0;
     border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--surface);
+    background: oklch(100% 0 0 / 0.13);
     color: var(--ink);
-    font-family: var(--font-sans);
-    font-size: 13.5px;
-    font-weight: 550;
-    cursor: pointer;
+    font-size: 0.9375rem;
+    font-weight: 620;
     white-space: nowrap;
-    transition: background var(--dur-fast) var(--ease-out),
-                border-color var(--dur-fast) var(--ease-out),
-                transform var(--dur-fast) var(--ease-out),
-                box-shadow var(--dur-fast) var(--ease-out);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--dur-fast), color var(--dur-fast), scale var(--dur-fast) var(--ease-out);
   }
-  .btn:hover { background: var(--surface-hover); border-color: var(--line-strong); }
-  .btn:active { transform: scale(0.97); }
+  .btn:hover { background: oklch(100% 0 0 / 0.22); }
+  .btn:active { scale: 0.97; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-  .btn-primary {
-    background: var(--accent);
-    border-color: transparent;
-    color: var(--accent-ink);
-    font-weight: 600;
-    box-shadow: var(--shadow-accent);
-  }
-  .btn-primary:hover {
-    background: var(--accent-hover);
-    border-color: transparent;
-    transform: translateY(-1px);
-  }
+  .btn-primary { background: var(--ink); color: oklch(16% 0.01 262); }
+  .btn-primary:hover { background: color-mix(in oklab, var(--ink) 82%, var(--art)); }
+  .btn-ghost { background: transparent; color: var(--ink-muted); }
+  .btn-ghost:hover { background: oklch(100% 0 0 / 0.1); color: var(--ink); }
+  .btn-danger { background: var(--bad); color: oklch(16% 0.03 22); }
+  .btn-lg { min-height: 54px; padding-inline: 1.7rem; font-size: 1.0625rem; }
 
-  .btn-ghost {
-    background: transparent;
-    border-color: transparent;
-    color: var(--ink-muted);
-    box-shadow: none;
-  }
-  .btn-ghost:hover { background: var(--surface-2); color: var(--ink); border-color: transparent; }
-
-  .btn-danger {
-    background: var(--bad);
-    border-color: transparent;
-    color: white;
-    font-weight: 600;
-  }
-  .btn-danger:hover {
-    background: color-mix(in oklab, var(--bad) 86%, black);
-    border-color: transparent;
-  }
-  .btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
-
-  /* A native modal <dialog>. The browser supplies the top layer, the inert
-     page, focus containment and Esc; this only styles the sheet. */
-  .dialog-sheet {
-    width: min(440px, calc(100vw - 32px));
-    max-height: calc(100dvh - 32px);
+  .btn-icon {
+    min-height: 0;
+    width: 44px;
+    height: 44px;
     padding: 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: var(--shadow-4);
-    overflow: auto;
+    flex: none;
   }
-  /* Both rules, or a scroll inside the dialog or over the backdrop scrolls
-     the page behind it. */
-  .dialog-sheet:modal { overscroll-behavior: contain; }
-  .dialog-sheet::backdrop {
-    background: color-mix(in oklab, black 45%, transparent);
-    overflow: hidden;
-    overscroll-behavior: contain;
+
+  /* ---------- pills ---------- */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 40px;
+    padding: 0.35rem 1rem;
+    border: 0;
+    border-radius: 999px;
+    background: oklch(100% 0 0 / 0.08);
+    color: var(--ink-muted);
+    font-size: 0.9375rem;
+    font-weight: 560;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--dur-fast), color var(--dur-fast);
   }
+  .pill:hover { background: oklch(100% 0 0 / 0.16); color: var(--ink); }
+  .pill[aria-pressed='true'], .pill[aria-checked='true'] { background: var(--ink); color: oklch(16% 0.01 262); }
 
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 11px;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper-2);
+    gap: 0.35rem;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
     color: var(--ink-muted);
-    font-size: 11.5px;
-    font-weight: 550;
-    letter-spacing: 0.01em;
+    font-size: 0.8125rem;
+    font-weight: 600;
     white-space: nowrap;
   }
   .chip-tinted {
-    background: color-mix(in oklab, var(--tint) 11%, var(--surface));
-    border-color: color-mix(in oklab, var(--tint) 30%, transparent);
-    color: color-mix(in oklab, var(--tint) 78%, var(--ink));
-  }
-  .chip-interactive {
-    cursor: pointer;
-    transition: background var(--dur-fast) var(--ease-out),
-                border-color var(--dur-fast) var(--ease-out),
-                transform var(--dur-fast) var(--ease-out);
-  }
-  .chip-interactive:hover {
-    background: var(--accent-soft);
-    border-color: color-mix(in oklab, var(--accent) 40%, transparent);
-    color: var(--accent);
-    transform: translateY(-1px);
+    border-color: color-mix(in oklab, var(--tint) 45%, transparent);
+    color: color-mix(in oklab, var(--tint) 85%, var(--ink));
   }
 
+  /* ---------- fields ---------- */
   .field {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    box-shadow: var(--shadow-2);
-    transition: border-color var(--dur) var(--ease-out),
-                box-shadow var(--dur) var(--ease-out);
-  }
-  .field:focus-within {
-    border-color: color-mix(in oklab, var(--accent) 55%, transparent);
-    box-shadow: var(--shadow-3), 0 0 0 4px var(--accent-soft);
-  }
-
-  .field-input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    border: 0;
-    outline: 0;
+    min-height: 48px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: oklch(100% 0 0 / 0.06);
     color: var(--ink);
-    font-family: var(--font-sans);
-    font-size: 15.5px;
+    font-size: 1rem;
+    transition: border-color var(--dur-fast), background-color var(--dur-fast);
   }
-  .field-input::placeholder { color: var(--ink-faint); }
+  .field::placeholder { color: var(--ink-faint); }
+  .field:hover { background: oklch(100% 0 0 / 0.09); }
+  .field:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 14px; }
 
-  /* range slider ------------------------------------------------- */
+  .panel {
+    border-radius: 22px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .panel-flat { border-radius: 14px; background: oklch(100% 0 0 / 0.055); }
+
+  /* ---------- range and switch: native controls, restyled ---------- */
   .slider {
-    -webkit-appearance: none;
     appearance: none;
     width: 100%;
-    height: 22px;
+    height: 28px;
     background: transparent;
     cursor: pointer;
   }
   .slider::-webkit-slider-runnable-track {
-    height: 5px;
+    height: 6px;
     border-radius: 999px;
-    background: var(--paper-3);
+    background: linear-gradient(90deg, var(--ink) var(--fill, 50%), oklch(100% 0 0 / 0.2) var(--fill, 50%));
   }
-  .slider::-moz-range-track {
-    height: 5px;
-    border-radius: 999px;
-    background: var(--paper-3);
-  }
+  .slider::-moz-range-track { height: 6px; border-radius: 999px; background: oklch(100% 0 0 / 0.2); }
+  .slider::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--ink); }
   .slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
     appearance: none;
-    width: 17px;
-    height: 17px;
-    margin-top: -6px;
+    width: 22px;
+    height: 22px;
+    margin-top: -8px;
     border-radius: 999px;
-    background: var(--accent);
-    border: 2.5px solid var(--surface);
-    box-shadow: var(--shadow-2);
-    transition: transform var(--dur-fast) var(--ease-spring);
+    background: var(--ink);
+    box-shadow: 0 2px 10px oklch(0% 0 0 / 0.5);
+    transition: scale var(--dur-fast) var(--ease-out);
   }
-  .slider::-moz-range-thumb {
-    width: 17px;
-    height: 17px;
-    border-radius: 999px;
-    background: var(--accent);
-    border: 2.5px solid var(--surface);
-    box-shadow: var(--shadow-2);
-  }
-  .slider:hover::-webkit-slider-thumb { transform: scale(1.18); }
-  .slider:active::-webkit-slider-thumb { transform: scale(1.05); }
+  .slider::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 999px; background: var(--ink); }
+  .slider:hover::-webkit-slider-thumb { scale: 1.12; }
 
-  .track {
-    height: 5px;
-    border-radius: 999px;
-    background: var(--paper-3);
-    overflow: hidden;
-  }
-
-  /* toggle --------------------------------------------------------
-     These are real <input type="checkbox"> elements, so the reset is not
-     optional: without `appearance: none` the browser paints its own square
-     checkbox on top of the pill, which is exactly what it did - a white box
-     with a native tick where the switch should be. `flex: none` stops the
-     surrounding flex row from squashing it, and the `:checked` rule is what
-     actually moves the knob; a checkbox has no `aria-checked` or `data-on`,
-     so styling only those left the toggle visually dead when clicked. */
   .switch {
-    -webkit-appearance: none;
     appearance: none;
     flex: none;
-    display: inline-block;
-    margin: 0;
     position: relative;
-    width: 42px;
-    height: 24px;
+    width: 50px;
+    height: 30px;
+    margin: 0;
     border-radius: 999px;
-    border: 1px solid var(--line);
-    background: var(--paper-3);
+    background: oklch(100% 0 0 / 0.2);
     cursor: pointer;
-    transition: background var(--dur) var(--ease-out),
-                border-color var(--dur) var(--ease-out);
+    transition: background-color var(--dur) var(--ease-out);
   }
   .switch::after {
     content: '';
     position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 18px;
-    height: 18px;
+    inset: 4px auto auto 4px;
+    width: 22px;
+    height: 22px;
     border-radius: 999px;
-    background: var(--surface);
-    box-shadow: var(--shadow-1);
-    transition: translate var(--dur) var(--ease-spring);
+    background: var(--ink);
+    transition: translate var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
   }
-  .switch:checked,
-  .switch[data-on='true'],
-  .switch[aria-checked='true'] { background: var(--accent); border-color: transparent; }
-  .switch:checked::after,
-  .switch[data-on='true']::after,
-  .switch[aria-checked='true']::after { translate: 18px 0; }
+  .switch:checked { background: var(--ink); }
+  .switch:checked::after { translate: 20px 0; background: var(--bg); }
 
-  .text-irid {
-    background: linear-gradient(100deg, var(--accent), var(--accent-2) 70%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  .track { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: oklch(100% 0 0 / 0.12); }
+
+  /* ---------- liquid glass ----------
+     The lens layer sits behind the content as a sibling, so a menu opened
+     inside the glass can still see the page behind it. components/LiquidGlass
+     swaps the blur for a bending filter where the browser can draw one. */
+  .glass { position: relative; isolation: isolate; }
+  .glass-lens {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(180deg, oklch(100% 0 0 / 0.16), oklch(100% 0 0 / 0.05) 55%, oklch(100% 0 0 / 0.1)),
+      oklch(18% 0.012 262 / var(--glass-ink, 0.42));
+    -webkit-backdrop-filter: blur(20px) saturate(1.8);
+    backdrop-filter: blur(20px) saturate(1.8);
+    box-shadow:
+      inset 0 1px 0 oklch(100% 0 0 / 0.4),
+      inset 0 0 0 1px oklch(100% 0 0 / 0.13),
+      inset 0 -10px 22px -14px oklch(100% 0 0 / 0.28),
+      0 18px 50px -18px oklch(0% 0 0 / 0.7);
+    pointer-events: none;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .glass-lens { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+
+  /* ---------- sheets ---------- */
+  .sheet {
+    margin: auto;
+    padding: 0;
+    width: min(100% - 2rem, 34rem);
+    max-height: calc(100dvh - 2rem);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line), 0 40px 120px -20px oklch(0% 0 0 / 0.9);
+    overflow-y: auto;
+  }
+  .sheet-side {
+    margin: 0 0 0 auto;
+    width: min(100%, 27rem);
+    height: 100dvh;
+    max-height: none;
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  }
+  /* The search box on its own near the top; its list hangs below it. */
+  .sheet-search { margin-top: 13vh; width: min(100% - 2rem, 54rem); overflow: visible; background: none; box-shadow: none; }
+  .sheet::backdrop { background: oklch(6% 0.006 262 / 0.66); }
+
+  .sheet, .sheet::backdrop {
+    opacity: 1;
+    transition: opacity var(--dur) var(--ease-out), translate var(--dur) var(--ease-out), overlay var(--dur), display var(--dur);
+    /* On its own line: in the shorthand, a browser that lacks it drops the whole transition. */
+    transition-behavior: allow-discrete;
+  }
+  .sheet:not([open]), .sheet:not([open])::backdrop { opacity: 0; }
+  @starting-style {
+    .sheet[open], .sheet[open]::backdrop { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sheet:not([open]) { translate: 0 18px; }
+    .sheet-side:not([open]) { translate: 48px 0; }
+    @starting-style {
+      .sheet[open] { translate: 0 18px; }
+      .sheet-side[open] { translate: 48px 0; }
+    }
   }
 }
 
 /* ============================================================
-   THE FIELD
-   Two slow washes plus a paper grain. The grain is what stops a
-   flat cream page banding on a projector.
+   PICTURES
    ============================================================ */
-.ambient-field {
+.art-frame { position: relative; overflow: hidden; background: var(--surface-2); }
+.art-img { opacity: 0; transition: opacity 420ms ease-out; }
+.art-img[data-ready='true'] { opacity: 1; }
+
+/* Product photos are shot on white. A light tile keeps them whole instead of
+   dropping white rectangles onto a black page. */
+.art-product { background: oklch(97% 0.003 262); }
+.art-product img { mix-blend-mode: multiply; }
+
+/* ============================================================
+   CARDS AND ROWS
+   ============================================================ */
+.card-art {
+  border-radius: var(--radius);
+  transition: scale 420ms var(--ease-out), translate 420ms var(--ease-out), box-shadow 420ms var(--ease-out);
+}
+.card-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* Light falling where the pointer is. */
+  background: radial-gradient(14rem circle at var(--mx, 50%) var(--my, 0%), oklch(100% 0 0 / 0.26), transparent 65%);
+  box-shadow: inset 0 0 0 1px oklch(100% 0 0 / 0.1);
+  opacity: 0.35;
+  transition: opacity var(--dur);
+  pointer-events: none;
+}
+@layer components {
+  .card-link { display: block; border: 0; padding: 0; background: none; text-align: left; cursor: pointer; }
+}
+.card-link:focus-visible { outline: 0; }
+.card-link:focus-visible .card-art { outline: 3px solid var(--ink); outline-offset: 4px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-link:hover .card-art {
+    scale: 1.045;
+    translate: 0 -6px;
+    box-shadow: 0 26px 50px -18px oklch(0% 0 0 / 0.95);
+  }
+  .card-link:hover .card-art::after { opacity: 1; }
+}
+
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+
+/* flex-start: a stretched button centres what it holds, which would set cards of different heights off line. */
+.row-track {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(0.75rem, 1.1vw, 1.15rem);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  padding: 14px var(--gutter) 18px;
+  scrollbar-width: none;
+}
+.row-track::-webkit-scrollbar { display: none; }
+.row-track > * { flex: none; scroll-snap-align: start; }
+@media (prefers-reduced-motion: no-preference) { .row-track { scroll-behavior: smooth; } }
+
+@supports (animation-timeline: scroll()) {
+  .row-track {
+    --fade-size: calc(var(--gutter) * 0.9);
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+    animation: reveal-fade-start linear both, hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+  @keyframes reveal-fade-start { to { --fade-start: var(--fade-size); } }
+  @keyframes hide-fade-end { from { --fade-end: var(--fade-size); } }
+}
+
+/* Rows below the first screen are not laid out until they are near it. */
+.defer { content-visibility: auto; contain-intrinsic-size: auto none auto 380px; }
+
+.rank-digit {
+  font-family: var(--font-display);
+  font-stretch: 100%;
+  font-weight: 900;
+  line-height: 0.74;
+  letter-spacing: -0.09em;
+  color: var(--bg);
+  -webkit-text-stroke: 3px oklch(62% 0.012 262);
+  paint-order: stroke fill;
+  user-select: none;
+  transition: -webkit-text-stroke-color var(--dur);
+}
+.card-link:hover .rank-digit { -webkit-text-stroke-color: var(--art); }
+
+/* Behind a floating bar: light over the hero, solid once text runs under it. */
+.nav-scrim {
+  background: linear-gradient(to bottom, var(--bg) 30%, oklch(12% 0.008 262 / 0.8) 62%, transparent);
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .nav-scrim { animation: nav-scrim linear both; animation-timeline: scroll(root block); animation-range: 0 60vh; }
+  @keyframes nav-scrim { from { opacity: 0.55; } }
+}
+/* A title page has its own scrollbar; two side by side is one too many. */
+html:has(.title-page[open]) { overflow: hidden; }
+
+/* ============================================================
+   HERO
+   ============================================================ */
+.hero { position: relative; height: clamp(560px, 94svh, 1040px); overflow: clip; }
+/* Leaves the search box clear of the bottom menu. */
+@media (max-width: 1023px) { .hero { height: clamp(520px, 86svh, 940px); } }
+.stage { position: absolute; inset: 0; overflow: hidden; }
+.stage img, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scrim-hero {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--bg) 1%, oklch(12% 0.008 262 / 0.72) 20%, transparent 52%),
+    linear-gradient(to right, oklch(12% 0.008 262 / 0.86), oklch(12% 0.008 262 / 0.34) 42%, transparent 66%),
+    linear-gradient(to bottom, oklch(12% 0.008 262 / 0.62), transparent 20%);
+}
+@media (max-width: 767px) {
+  .hero { height: clamp(540px, 88svh, 820px); }
+  .scrim-hero {
+    background:
+      linear-gradient(to top, var(--bg) 6%, oklch(12% 0.008 262 / 0.8) 36%, transparent 72%),
+      linear-gradient(to bottom, oklch(12% 0.008 262 / 0.6), transparent 22%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The photograph drifts, slowly enough to be felt rather than watched. */
+  .stage-drift { animation: drift 34s ease-in-out infinite alternate; }
+  .stage-drift[data-paused='true'] { animation-play-state: paused; }
+  @keyframes drift {
+    from { transform: scale(1.02) translate3d(0.5%, 0, 0); }
+    to { transform: scale(1.1) translate3d(-1.2%, -1.2%, 0); }
+  }
+
+  .rise > * { animation: rise 760ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+  @keyframes rise { from { opacity: 0; translate: 0 26px; } }
+
+  .thumb-progress { animation: thumb-fill var(--slide-ms) linear both; }
+  .thumb-progress[data-paused='true'] { animation-play-state: paused; }
+  @keyframes thumb-fill { from { scale: 0 1; } to { scale: 1 1; } }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    /* The photo falls behind as the page moves over it. */
+    .hero-parallax { animation: fall-back linear both; animation-timeline: scroll(); animation-range: 0 100svh; }
+    @keyframes fall-back { to { transform: translate3d(0, 16%, 0) scale(1.06); } }
+
+    /* Movement only, never opacity: if the timeline stalls the row is still readable. */
+    .reveal { animation: reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+    @keyframes reveal { from { translate: 0 46px; } }
+  }
+}
+
+/* Colour cast by the artwork on the page behind it. */
+.ambience {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 120vh;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(80% 60% at 22% 0%, color-mix(in oklab, var(--art) 24%, transparent), transparent 70%);
+}
+
+/* ============================================================
+   TITLE PAGE: a full-screen dialog with its own scrolling
+   ============================================================ */
+.title-page {
   position: fixed;
   inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.field-blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(90px);
-  will-change: transform;
-}
-.field-a { width: 52vw; height: 52vw; left: -12vw; top: -14vw;  background: var(--field-a); }
-.field-b { width: 46vw; height: 46vw; right: -10vw; top: 8vh;   background: var(--field-b); }
-.field-c { width: 40vw; height: 40vw; left: 14vw; bottom: -16vw; background: var(--field-c); }
-.field-d { width: 34vw; height: 34vw; right: 18vw; bottom: -10vw; background: var(--field-d); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .field-a { animation: drift-a 34s ease-in-out infinite alternate; }
-  .field-b { animation: drift-b 42s ease-in-out infinite alternate; }
-  .field-c { animation: drift-a 50s ease-in-out infinite alternate reverse; }
-  .field-d { animation: drift-b 38s ease-in-out infinite alternate reverse; }
-}
-
-@keyframes drift-a {
-  to { translate: 8vw 6vh; scale: 1.14; }
-}
-@keyframes drift-b {
-  to { translate: -7vw 8vh; scale: 0.9; }
-}
-
-/* Paper grain: a single repeating SVG turbulence, held very low so it
-   reads as tooth rather than as noise. */
-.ambient-field::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0.32;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.34'/%3E%3C/svg%3E");
-}
-:root[data-theme='dark'] .ambient-field::after { mix-blend-mode: screen; opacity: 0.16; }
-
-/* ============================================================
-   SKELETON — a directional shimmer, not a pulse
-   ============================================================ */
-.skeleton {
-  position: relative;
-  overflow: hidden;
-  background: var(--paper-2);
-  border-radius: var(--radius-sm);
-}
-.skeleton::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg,
-    transparent,
-    color-mix(in oklab, var(--surface) 92%, transparent),
-    transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .skeleton::after { animation: shimmer 1.5s infinite; }
-}
-@keyframes shimmer {
-  to { transform: translateX(100%); }
-}
-
-/* ============================================================
-   MOTION
-   ============================================================ */
-
-/* --- entry/exit for elements added to or removed from the DOM ---
-   @starting-style plus allow-discrete, so a card can animate in on
-   first paint without a JS animation library coordinating it. */
-@layer components {
-  .enter {
-    opacity: 1;
-    translate: 0 0;
-    transition: opacity var(--dur) var(--ease-out),
-                translate var(--dur) var(--ease-out),
-                display var(--dur) allow-discrete;
-  }
-  @starting-style {
-    .enter { opacity: 0; translate: 0 14px; }
-  }
-  .enter[hidden] { opacity: 0; translate: 0 8px; }
-}
-
-/* --- scroll-driven reveal ---
-   Progressive enhancement: without scroll-driven animation support the
-   element is simply already visible, which is the correct fallback. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    /* `.reveal` deliberately animates only transform, never opacity.
-       A scroll-driven animation holds its `from` state via fill-mode, so an
-       opacity-0 start strands the element permanently whenever the timeline
-       does not advance - which is exactly what happened when this was put on
-       the result cards: that list scrolls inside a container, the timeline
-       never progressed, and 8 of 10 cards were invisible with no error to
-       explain it. Transform-only fails visible, which is the right failure. */
-    .reveal {
-      animation: reveal-in linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 62%;
-    }
-    @keyframes reveal-in {
-      from { translate: 0 34px; scale: 0.975; }
-      to   { translate: 0 0;    scale: 1; }
-    }
-
-    /* Posters drift slightly slower than the card that holds them,
-       which is what sells depth on a long scroll. */
-    .parallax-media {
-      animation: parallax-shift linear both;
-      animation-timeline: view();
-      animation-range: cover;
-    }
-    @keyframes parallax-shift {
-      from { translate: 0 -5%; }
-      to   { translate: 0 5%; }
-    }
-  }
-}
-
-/* --- 3D tilt ---
-   The transform is driven by two custom properties the card sets from
-   pointer position; registering them as <angle> lets them interpolate,
-   so the card eases back to rest instead of snapping. */
-@property --tilt-x {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-@property --tilt-y {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-
-.tilt {
-  transform: perspective(900px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
-  transform-style: preserve-3d;
-  transition: transform var(--dur) var(--ease-out),
-              box-shadow var(--dur) var(--ease-out),
-              --tilt-x var(--dur) var(--ease-out),
-              --tilt-y var(--dur) var(--ease-out);
-}
-@media (prefers-reduced-motion: reduce) {
-  .tilt { transform: none; }
-}
-
-/* --- staggered list entry --- */
-@media (prefers-reduced-motion: no-preference) {
-  .stagger > * {
-    animation: rise-in var(--dur-slow) var(--ease-out) backwards;
-    animation-delay: calc(var(--i, 0) * 55ms);
-  }
-  @keyframes rise-in {
-    from { opacity: 0; translate: 0 20px; }
-  }
-}
-
-/* --- view transitions between result sets --- */
-@view-transition { navigation: auto; }
-
-::view-transition-old(results),
-::view-transition-new(results) {
-  animation-duration: 320ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-::view-transition-old(results) { animation-name: vt-out; }
-::view-transition-new(results) { animation-name: vt-in; }
-
-@keyframes vt-out { to { opacity: 0; translate: 0 -10px; } }
-@keyframes vt-in  { from { opacity: 0; translate: 0 14px; } }
-
-/* A hero that shrinks as the page scrolls, rather than scrolling away. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: scroll()) {
-    .hero-collapse {
-      animation: hero-shrink linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 220px;
-    }
-    @keyframes hero-shrink {
-      to { opacity: 0.4; scale: 0.96; translate: 0 -10px; }
-    }
-  }
-}
-
-/* --- underline that draws itself --- */
-.link-draw {
-  position: relative;
-  text-decoration: none;
-  color: inherit;
-}
-.link-draw::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: -2px;
   width: 100%;
-  height: 1.5px;
-  background: var(--accent);
-  scale: 0 1;
-  transform-origin: left;
-  transition: scale var(--dur) var(--ease-out);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: hidden auto;
 }
-.link-draw:hover::after { scale: 1 1; }
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
+.title-page::backdrop { background: var(--bg); }
+.title-stage { position: relative; height: clamp(440px, 82svh, 940px); overflow: clip; }
+.title-stage[data-kind='cover'] { height: auto; min-height: clamp(420px, 66svh, 720px); }
 
 /* ============================================================
-   GRAPHIC FURNITURE
-   Rank set as type rather than as a badge. The engine's whole
-   claim is an ordering, so the position is drawn at display
-   scale and bled off the edge of the frame - it reads as a
-   compositional element rather than as a chip sitting on the
-   artwork.
+   VIEW TRANSITIONS
    ============================================================ */
-.rank-mark {
-  position: absolute;
-  left: -0.06em;
-  bottom: -0.30em;
-  font-family: var(--font-display);
-  font-size: clamp(78px, 11vw, 168px);
-  line-height: 0.72;
-  letter-spacing: -0.055em;
-  color: transparent;
-  -webkit-text-stroke: 1.5px oklch(100% 0 0 / 0.62);
-  pointer-events: none;
-  user-select: none;
-  z-index: 2;
-}
-.rank-mark-sm {
-  font-size: 62px;
-  -webkit-text-stroke-width: 1.2px;
-}
-
-/* A solid vermillion block behind the lead's meta column. Colour as a
-   block, not as a tint on a card - this is what stops the surface
-   reading as another dashboard panel. */
-.block-accent {
-  position: relative;
-}
-.block-accent::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 4px;
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 340ms; }
+::view-transition-group(title-art) { animation-duration: 560ms; animation-timing-function: var(--ease-out); }
+::view-transition-image-pair(title-art) { isolation: auto; overflow: clip; border-radius: 14px; }
+::view-transition-old(title-art), ::view-transition-new(title-art) {
+  width: 100%;
   height: 100%;
-  background: var(--accent);
+  object-fit: cover;
+  animation-duration: 380ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
-/* Section rule with a solid cap, the way a section front marks a break. */
-.rule-capped {
-  position: relative;
-  height: 1px;
-  background: var(--line);
+/* ============================================================
+   LOADING, DISCLOSURE, POSTER WALL
+   ============================================================ */
+.skeleton { position: relative; overflow: hidden; background: oklch(100% 0 0 / 0.06); border-radius: var(--radius); }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, oklch(100% 0 0 / 0.08) 50%, transparent 80%);
+    animation: sweep 1.5s ease-in-out infinite;
+  }
+  @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 }
-.rule-capped::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: -1px;
-  width: 56px;
-  height: 3px;
-  background: var(--accent);
+
+details > summary { cursor: pointer; list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+details .chevron { transition: rotate var(--dur) var(--ease-out); }
+details[open] > summary .chevron { rotate: 180deg; }
+
+.wall { position: absolute; inset: -14% -8%; display: grid; grid-template-columns: repeat(7, 1fr); gap: 16px; rotate: -8deg; }
+.wall-column { display: grid; gap: 16px; align-content: start; }
+@media (max-width: 767px) { .wall { grid-template-columns: repeat(4, 1fr); gap: 10px; } .wall-column { gap: 10px; } .wall-column:nth-child(n + 5) { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .wall-column { animation: wall-drift 90s linear infinite alternate; }
+  .wall-column:nth-child(even) { animation-direction: alternate-reverse; }
+  @keyframes wall-drift { to { transform: translate3d(0, -34%, 0); } }
 }

@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
 import { ArrowRight, Check } from 'lucide-react';
 import { apiErrorMessage, getStarterItems, postInteraction } from '../api/client';
-import { coverFor, imageFor, monogram } from '../utils/cover';
+import AgeDialog from '../components/AgeDialog';
+import Art from '../components/Art';
+import Wordmark from '../components/Wordmark';
+import { artShape } from '../utils/images';
+import { readAudience, saveAudience, viewerKey } from '../utils/viewer';
 
 const MIN_PICKS = 3;
 
 const GROUPS = [
-  ['movie', 'Movies'],
+  ['movie', 'Films'],
   ['show', 'Shows'],
   ['book', 'Books'],
   ['music', 'Music'],
@@ -27,6 +30,7 @@ export default function OnboardingPage({ user, onDone }) {
   const [picked, setPicked] = useState(() => new Set());
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [asked, setAsked] = useState(() => readAudience(viewerKey(user)) !== null);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,126 +90,70 @@ export default function OnboardingPage({ user, onDone }) {
 
   return (
     <div className="relative min-h-screen">
-      <main className="mx-auto max-w-[1200px] px-4 pb-32 pt-10 sm:px-6">
-        <motion.header
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="max-w-2xl"
-        >
-          <p className="label">Welcome{firstName ? `, ${firstName}` : ''}</p>
-          <h1 className="display mt-2 text-[2.2rem] leading-tight text-ink sm:text-[2.8rem]">
-            Pick a few things you like
-          </h1>
-          <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">
-            Choose at least {MIN_PICKS}. They are saved as likes, so your first results are
-            already tuned to you instead of being the same for everyone.
+      <div className="ambience" aria-hidden="true" />
+      <main className="gutter mx-auto max-w-[1500px] pb-40">
+        <div className="flex h-[var(--nav-h)] items-center"><Wordmark /></div>
+        <header className="rise max-w-3xl pt-8">
+          <h1 className="display text-[clamp(2.3rem,5vw,4.4rem)]">{firstName ? `${firstName}, what` : 'What'} do you already love?</h1>
+          <p style={{ '--i': 1 }} className="mt-5 max-w-2xl text-lg text-ink-muted">
+            Pick at least {MIN_PICKS}. They are saved as likes, so your very first results are already yours.
           </p>
-        </motion.header>
+        </header>
 
-        {items === null && (
-          <p className="mt-10 text-[13px] text-ink-muted" role="status">Loading picks…</p>
-        )}
+        {items === null && <p className="mt-10 text-ink-muted" role="status">Loading…</p>}
 
         {groups.map(([label, entries]) => (
-          <section key={label} className="mt-9">
-            <h2 className="label">{label}</h2>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <section key={label} className="mt-14">
+            <h2 className="display text-2xl">{label}</h2>
+            <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-4 lg:grid-cols-6">
               {entries.map((item) => (
-                <PickCard
-                  key={item.global_id}
-                  item={item}
-                  selected={picked.has(item.global_id)}
-                  onToggle={() => toggle(item.global_id)}
-                />
+                <PickCard key={item.global_id} item={item} selected={picked.has(item.global_id)} onToggle={() => toggle(item.global_id)} />
               ))}
             </div>
           </section>
         ))}
       </main>
 
-      {/* Fixed so the count and Continue stay in reach while scrolling the grid. */}
-      <div
-        className="fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 sm:px-6"
-        style={{ borderColor: 'var(--line)', background: 'color-mix(in oklab, var(--surface) 94%, transparent)' }}
-      >
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-3">
-          <p className="min-w-0 flex-1 text-[13px] text-ink-muted" aria-live="polite">
-            {error ? (
-              <span role="alert" style={{ color: 'var(--bad)' }}>{error}</span>
-            ) : picked.size === 0 ? (
-              `Pick ${MIN_PICKS} or more to continue.`
-            ) : remaining > 0 ? (
-              `${picked.size} picked - ${remaining} more to go.`
-            ) : (
-              `${picked.size} picked.`
-            )}
+      {/* Fixed, so the count and Continue stay in reach while scrolling the pictures. */}
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-[oklch(12%_0.008_262/0.94)] to-transparent pb-5 pt-16">
+        <div className="gutter mx-auto flex max-w-[1500px] flex-wrap items-center gap-3">
+          <p className="num min-w-0 flex-1 text-lg font-semibold" aria-live="polite">
+            {error
+              ? <span role="alert" className="text-bad">{error}</span>
+              : remaining > 0 ? `${picked.size} of ${MIN_PICKS} picked` : `${picked.size} picked`}
           </p>
-          <button type="button" onClick={() => onDone(0)} disabled={saving} className="btn btn-ghost">
-            Skip for now
-          </button>
-          <button
-            type="button"
-            onClick={finish}
-            disabled={saving || remaining > 0}
-            className="btn btn-primary disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {saving ? 'Saving…' : 'Continue'}
-            <ArrowRight size={15} />
+          <button type="button" onClick={() => onDone(0)} disabled={saving} className="btn btn-ghost">Skip for now</button>
+          <button type="button" onClick={finish} disabled={saving || remaining > 0} className="btn btn-primary btn-lg">
+            {saving ? 'Saving…' : 'Continue'} <ArrowRight size={20} aria-hidden="true" />
           </button>
         </div>
       </div>
+
+      <AgeDialog
+        open={!asked}
+        onAnswer={(age) => {
+          saveAudience(viewerKey(user), { age, safeMode: false });
+          setAsked(true);
+        }}
+      />
     </div>
   );
 }
 
 function PickCard({ item, selected, onToggle }) {
-  const [broken, setBroken] = useState(false);
-  const src = broken ? '' : imageFor(item);
-  const square = item.content_type === 'music';
-
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={selected}
-      className="group relative flex flex-col overflow-hidden rounded-xl border text-left transition-[border-color,box-shadow,transform] active:scale-[0.98]"
-      style={{
-        borderColor: selected ? 'var(--accent)' : 'var(--line)',
-        boxShadow: selected ? '0 0 0 2px var(--accent)' : 'var(--shadow-1)',
-        background: 'var(--surface)',
-      }}
-    >
-      <span
-        className={`relative block w-full ${square ? 'aspect-square' : 'aspect-[2/3]'}`}
-        style={{ background: coverFor(item).background }}
+    <button type="button" onClick={onToggle} aria-pressed={selected} className="card-link w-full">
+      <Art
+        item={item}
+        sizes="(min-width: 1024px) 15vw, 45vw"
+        className={`card-art ${artShape(item.content_type) === 'square' ? 'aspect-square' : 'aspect-[2/3]'} ${selected ? '!scale-95 outline outline-[3px] outline-offset-4 outline-ink' : ''}`}
       >
-        {src ? (
-          <img
-            src={src}
-            alt=""
-            loading="lazy"
-            onError={() => setBroken(true)}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        ) : (
-          <span className="display absolute inset-0 flex items-center justify-center text-3xl text-white/90">
-            {monogram(item.title)}
-          </span>
-        )}
         {selected && (
-          <span
-            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full"
-            style={{ background: 'var(--accent)', color: 'var(--accent-ink)' }}
-          >
-            <Check size={15} strokeWidth={3} />
-          </span>
+          <span className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-ink text-bg"><Check size={20} strokeWidth={3} aria-hidden="true" /></span>
         )}
-      </span>
-      <span className="flex flex-1 flex-col gap-1 p-2.5">
-        <span className="clamp-2 text-[13px] font-semibold leading-snug text-ink">{item.title}</span>
-        <span className="text-[11px] capitalize text-ink-faint">{item.genre}</span>
-      </span>
+      </Art>
+      <span className="mt-3 text-[0.9375rem] font-semibold leading-snug clamp-1">{item.title}</span>
+      <span className="block text-sm capitalize text-ink-faint">{item.genre}</span>
     </button>
   );
 }

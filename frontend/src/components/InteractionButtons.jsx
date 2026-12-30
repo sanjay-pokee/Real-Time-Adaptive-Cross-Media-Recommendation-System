@@ -1,138 +1,95 @@
-import { motion } from 'framer-motion';
-import { Bookmark, Check, Eye, Heart, Loader2, SkipForward, Star } from 'lucide-react';
+import { Bookmark, Check, Eye, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { postInteraction } from '../api/client';
 import { useInteractionState } from '../context/useInteractionState';
 
 const ACTIONS = [
-  { type: 'view', icon: Eye, label: 'Mark viewed', tint: 'var(--accent)' },
-  { type: 'like', icon: Heart, label: 'Like', tint: 'var(--sig-profile)' },
-  { type: 'bookmark', icon: Bookmark, label: 'Save', tint: 'var(--sig-ema)' },
-  { type: 'skip', icon: SkipForward, label: 'Not interested', tint: 'var(--ink-muted)' },
-  { type: 'complete', icon: Check, label: 'Done', tint: 'var(--sig-graph)' },
+  { type: 'like', icon: ThumbsUp, label: 'Like', done: 'Liked. Your recommendations will follow.' },
+  { type: 'bookmark', icon: Bookmark, label: 'Save', done: 'Saved.' },
+  { type: 'skip', icon: ThumbsDown, label: 'Not for me', done: 'Noted. You will see less like this.' },
+  { type: 'view', icon: Eye, label: 'Mark viewed', done: 'Marked as viewed.' },
+  { type: 'complete', icon: Check, label: 'Finished it', done: 'Marked as finished.' },
 ];
+const QUICK = new Set(['like', 'bookmark', 'skip']);
 
-const FILLED = new Set(['like', 'bookmark']);
+/** Like, save and the rest. `quick` keeps to the three that fit on a result card. */
+export default function InteractionButtons({ item, userId, query, onToast, quick = false }) {
+  const { active, rating, toggleActive, setRating } = useInteractionState(userId, item.global_id);
+  const [busy, setBusy] = useState(null);
+  const [hovered, setHovered] = useState(0);
 
-export default function InteractionButtons({ globalId, userId, query, onToast, onView }) {
-  const { active, rating, toggleActive, setRating: setContextRating } =
-    useInteractionState(userId, globalId);
-
-  const [loading, setLoading] = useState({});
-  const [hoveredStar, setHoveredStar] = useState(0);
-
-  async function handleAction(eventType, eventValue = 1) {
-    if (eventType === 'view' && onView) onView();
-    if (loading[eventType]) return;
-    setLoading((prev) => ({ ...prev, [eventType]: true }));
-    toggleActive(eventType);
+  async function send(eventType, eventValue, message, undo) {
+    setBusy(eventType);
     try {
       await postInteraction({
         user_id: userId,
-        entity_id: globalId,
+        entity_id: item.global_id,
         event_type: eventType,
         event_value: eventValue,
         context: { source: 'frontend', query: query || '' },
       });
-      onToast?.({
-        type: 'success',
-        message: `${eventType.charAt(0).toUpperCase() + eventType.slice(1)} recorded.`,
-      });
+      if (message) onToast?.({ type: 'success', message });
     } catch {
-      toggleActive(eventType);
-      onToast?.({
-        type: 'error',
-        title: 'Interaction failed',
-        message: 'Could not save interaction. Is the backend running?',
-      });
+      undo();
+      onToast?.({ type: 'error', message: 'That could not be saved. Check that the engine is running.' });
     } finally {
-      setLoading((prev) => ({ ...prev, [eventType]: false }));
+      setBusy(null);
     }
   }
 
-  async function handleRating(star) {
-    setContextRating(star);
-    setLoading((prev) => ({ ...prev, rating: true }));
-    try {
-      await postInteraction({
-        user_id: userId,
-        entity_id: globalId,
-        event_type: 'rating',
-        event_value: star,
-        context: { source: 'frontend', query: query || '' },
-      });
-      onToast?.({ type: 'success', message: `Rated ${star}/5 - saved.` });
-    } catch {
-      onToast?.({
-        type: 'error',
-        title: 'Rating failed',
-        message: 'Could not save rating. Is the backend running?',
-      });
-    } finally {
-      setLoading((prev) => ({ ...prev, rating: false }));
-    }
+  function press({ type, done }) {
+    if (busy) return;
+    const turningOn = !active[type];
+    toggleActive(type);
+    send(type, 1, turningOn ? done : null, () => toggleActive(type));
+  }
+
+  function rate(star) {
+    const before = rating;
+    setRating(star);
+    send('rating', star, `Rated ${star} out of 5.`, () => setRating(before));
   }
 
   return (
-    <div className="mt-3.5 flex items-center gap-2 border-t border-line pt-3">
-      {/* ---- icon actions ---- */}
-      <div className="flex items-center gap-1">
-        {ACTIONS.map(({ type, icon: Icon, label, tint }) => {
-          const isActive = !!active[type];
-          const isLoading = !!loading[type];
-          return (
-            <motion.button
-              key={type}
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => handleAction(type)}
-              title={label}
-              aria-label={label}
-              aria-pressed={isActive}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border transition-colors"
-              style={{
-                borderColor: isActive ? tint : 'var(--line)',
-                background: isActive ? `color-mix(in oklab, ${tint} 16%, transparent)` : 'transparent',
-                color: isActive ? tint : 'var(--ink-faint)',
-              }}
-            >
-              {isLoading ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Icon size={13} fill={isActive && FILLED.has(type) ? 'currentColor' : 'none'} />
-              )}
-            </motion.button>
-          );
-        })}
-      </div>
-
-      {/* ---- star rating ---- */}
-      <div
-        className="ml-auto flex items-center gap-0.5"
-        onMouseLeave={() => setHoveredStar(0)}
-      >
-        {[1, 2, 3, 4, 5].map((star) => {
-          const lit = star <= (hoveredStar || rating);
-          return (
-            <button
-              key={star}
-              type="button"
-              onMouseEnter={() => setHoveredStar(star)}
-              onClick={() => handleRating(star)}
-              disabled={!!loading.rating}
-              title={`Rate ${star}/5`}
-              aria-label={`Rate ${star} out of 5`}
-              className="p-0.5 transition-transform hover:scale-110 disabled:cursor-wait"
-            >
-              <Star
-                size={13}
-                style={{ color: lit ? 'var(--warn)' : 'var(--ink-faint)', opacity: lit ? 1 : 0.4 }}
-                fill={lit ? 'currentColor' : 'none'}
-              />
-            </button>
-          );
-        })}
-      </div>
+    <div className="flex flex-wrap items-center gap-2">
+      {ACTIONS.filter(({ type }) => !quick || QUICK.has(type)).map((action) => {
+        const on = Boolean(active[action.type]);
+        const Icon = action.icon;
+        return (
+          <button
+            key={action.type}
+            type="button"
+            onClick={() => press(action)}
+            aria-label={`${action.label}: ${item.title}`}
+            aria-pressed={on}
+            title={action.label}
+            className={`btn btn-icon ${on ? '!bg-white !text-[oklch(16%_0.01_262)]' : ''}`}
+          >
+            <Icon size={19} fill={on && action.type !== 'complete' && action.type !== 'view' ? 'currentColor' : 'none'} aria-hidden="true" />
+          </button>
+        );
+      })}
+      {!quick && (
+        <div role="group" aria-label={`Rate ${item.title}`} className="ml-1 flex" onMouseLeave={() => setHovered(0)}>
+          {[1, 2, 3, 4, 5].map((star) => {
+            const lit = star <= (hovered || rating);
+            return (
+              <button
+                key={star}
+                type="button"
+                onMouseEnter={() => setHovered(star)}
+                onClick={() => rate(star)}
+                disabled={busy === 'rating'}
+                aria-label={`${star} out of 5`}
+                aria-pressed={star === rating}
+                className="flex h-11 w-8 items-center justify-center"
+              >
+                <Star size={22} fill={lit ? 'currentColor' : 'none'} className={`transition-[color,scale] duration-150 ${lit ? 'text-ink' : 'text-ink-faint'} ${hovered === star ? 'scale-125' : ''}`} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

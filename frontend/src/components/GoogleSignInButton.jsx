@@ -28,5 +28,6 @@ export default function GoogleSignInButton({ clientId, text, onCredential, onErr
     };
   }, [clientId, text]);
 
-  return <div ref={boxRef} className="flex min-h-[44px] w-full justify-center" />;
+  // The scheme of Google's frame: under the dark one the browser paints white behind it.
+  return <div ref={boxRef} className="flex min-h-[44px] w-full justify-center" style={{ colorScheme: 'light' }} />;
 }

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import {
-  demoDomains, demoHealth, demoInteractionState, demoPostInteraction,
-  demoRecommend, demoSimilar, demoSuggest,
+  demoBrowse, demoDomains, demoHealth, demoInteractionState, demoPostInteraction,
+  demoRecommend, demoSimilar, demoSuggest, demoWatch,
 } from './demo';
 
 // `VITE_DEMO=1` builds the hosted static demo, which answers from recorded
@@ -144,6 +144,30 @@ export async function getSimilarItems({
   return res.data;
 }
 
+/** The front page (type null) or one type's page: { hero, rows }. */
+export async function getBrowse({ type, age, safeMode }) {
+  if (DEMO) return demoBrowse({ type, age, safeMode });
+  const res = await api.get('/browse', { params: { content_type: type, age, safe_mode: safeMode } });
+  return res.data;
+}
+
+/** "Because you liked ..." rows for one person: { rows }. */
+export async function getLikedRows({ userId, type, age, safeMode }) {
+  if (DEMO) return { rows: [] };
+  const res = await api.get(`/browse/liked/${encodeURIComponent(userId)}`, { params: { content_type: type, age, safe_mode: safeMode } });
+  return res.data;
+}
+
+/**
+ * Services that stream, rent or sell a film or show in the backend's country.
+ * Returns: { global_id, country, link, groups: [{ kind, label, providers: [{ name, logo_url }] }] }
+ */
+export async function getWatchOptions(globalId) {
+  if (DEMO) return demoWatch(globalId);
+  const res = await api.get(`/watch/${encodeURIComponent(globalId)}`);
+  return res.data;
+}
+
 export async function postInteraction({ user_id, entity_id, event_type, event_value = 1, context = {} }) {
   if (DEMO) return demoPostInteraction({ user_id, entity_id, event_type, event_value });
   const res = await api.post('/interactions', { user_id, entity_id, event_type, event_value, context });
@@ -165,7 +189,8 @@ export async function getUserInteractionState(userId, entityId) {
  * Fetch autocomplete suggestions for a partial query.
  * `audience` ({ age, safeMode, domain }) limits them to what this viewer may
  * open, under the same policy as /recommend.
- * Returns: { q, suggestions: [{ label, hint, kind, query }] }
+ * Returns: { q, suggestions: [{ label, hint, kind, query, image_url }], hidden: [{ label, min_age }] }
+ * `hidden` holds titles that match but need an age this viewer has not set.
  */
 export async function getSuggestions(q, limit = 8, audience = {}) {
   if (DEMO) return demoSuggest(q, limit, audience);

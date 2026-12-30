@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { apiErrorMessage, deleteAccount } from '../api/client';
+import Avatar from './Avatar';
 
 /**
  * The header's account chip, and the dialog it opens: who is signed in, what
@@ -48,47 +49,35 @@ export default function AccountDialog({ user, chip, onDeleted }) {
 
   return (
     <>
-      {/* Visible on phones too (initials only): it is the way to the account. */}
-      <button
-        type="button"
-        onClick={() => ref.current?.showModal()}
-        className="flex items-center gap-2 rounded-xl border border-line bg-surface-3 px-2 py-1.5 transition-colors hover:border-line-strong"
-        title="Your account"
-      >
-        <span
-          className="flex h-6 w-6 items-center justify-center rounded-lg text-[9px] font-bold text-white"
-          style={{ background: chip.accent }}
-        >
-          {chip.initials}
-        </span>
-        <span className="hidden text-[12px] font-semibold text-ink md:inline">{chip.label}</span>
+      <button type="button" onClick={() => ref.current?.showModal()} className="rounded-full" aria-label={`Your account, ${chip.label}`}>
+        <Avatar user={chip} />
       </button>
 
-      <dialog ref={ref} className="dialog-sheet" aria-labelledby="account-dialog-title" closedby="any">
-        <div className="flex items-center justify-between gap-3 border-b px-5 py-4" style={{ borderColor: 'var(--line)' }}>
-          <h2 id="account-dialog-title" className="display text-xl text-ink">Your account</h2>
+      <dialog ref={ref} className="sheet" aria-labelledby="account-dialog-title" closedby="any">
+        <div className="flex items-center justify-between gap-3 px-6 pt-5">
+          <h2 id="account-dialog-title" className="display text-2xl">Your account</h2>
           <button
             type="button"
             onClick={() => ref.current?.close()}
-            className="btn btn-ghost h-8 w-8 p-0"
+            className="btn btn-ghost btn-icon -mr-2"
             aria-label="Close"
           >
-            <X size={15} />
+            <X size={20} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="space-y-5 px-5 py-5">
+        <div className="space-y-6 px-6 pb-6 pt-5">
           <div className="flex items-center gap-3">
             <span
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[13px] font-bold text-white"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold text-white"
               style={{ background: user.accent }}
             >
               {user.initials}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-[14px] font-semibold text-ink">{user.label}</p>
-              <p className="truncate text-[12.5px] text-ink-muted">{user.email}</p>
-              <p className="text-[11.5px] text-ink-faint">
+              <p className="truncate text-lg font-semibold text-ink">{user.label}</p>
+              <p className="truncate text-[0.9375rem] text-ink-muted">{user.email}</p>
+              <p className="text-sm text-ink-faint">
                 {user.hasGoogle ? 'Signs in with Google' : 'Signs in with email and password'}
               </p>
             </div>
@@ -96,7 +85,7 @@ export default function AccountDialog({ user, chip, onDeleted }) {
 
           <section>
             <h3 className="label">What is saved</h3>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-[12.5px] leading-relaxed text-ink-muted">
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-[0.9375rem] leading-relaxed text-ink-muted">
               <li>Your name and email, to sign you in.</li>
               <li>What you like, rate, skip or open, which tunes your results.</li>
               <li>Nothing is shared or sold, and a Google sign-in gives only your name and email.</li>
@@ -106,13 +95,13 @@ export default function AccountDialog({ user, chip, onDeleted }) {
           <section className="border-t pt-4" style={{ borderColor: 'var(--line)' }}>
             {confirming ? (
               <div>
-                <p className="text-[13px] font-semibold text-ink">Delete your account?</p>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-muted">
+                <p className="text-base font-semibold text-ink">Delete your account?</p>
+                <p className="mt-1 text-[0.9375rem] leading-relaxed text-ink-muted">
                   This permanently removes your account, every like, rating and view, and your taste
                   profile. It cannot be undone.
                 </p>
                 {error && (
-                  <p role="alert" className="mt-2 text-[12px] font-medium" style={{ color: 'var(--bad)' }}>
+                  <p role="alert" className="mt-2 text-sm font-medium" style={{ color: 'var(--bad)' }}>
                     {error}
                   </p>
                 )}
@@ -130,7 +119,7 @@ export default function AccountDialog({ user, chip, onDeleted }) {
                     Cancel
                   </button>
                   <button type="button" onClick={handleDelete} disabled={busy} className="btn btn-danger">
-                    <Trash2 size={14} />
+                    <Trash2 size={17} aria-hidden="true" />
                     {busy ? 'Deleting…' : 'Delete permanently'}
                   </button>
                 </div>
@@ -139,10 +128,10 @@ export default function AccountDialog({ user, chip, onDeleted }) {
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="btn btn-ghost -ml-3"
+                className="btn btn-ghost -ml-5"
                 style={{ color: 'var(--bad)' }}
               >
-                <Trash2 size={14} />
+                <Trash2 size={17} aria-hidden="true" />
                 Delete account…
               </button>
             )}
