@@ -168,7 +168,7 @@ export async function getUserInteractionState(userId, entityId) {
  * Returns: { q, suggestions: [{ label, hint, kind, query }] }
  */
 export async function getSuggestions(q, limit = 8, audience = {}) {
-  if (DEMO) return demoSuggest(q, limit);
+  if (DEMO) return demoSuggest(q, limit, audience);
   const params = { q, limit };
   if (audience.age !== null && audience.age !== undefined) params.age = audience.age;
   if (audience.safeMode) params.safe_mode = true;

@@ -143,8 +143,10 @@ export async function demoSimilar({ global_id, top_k = 10, content_type = null, 
   return settle({ global_id, top_k, content_type, domain, advisory: advisoryFor(snap, domain, results), results });
 }
 
-export async function demoSuggest(q, limit = 8) {
+export async function demoSuggest(q, limit = 8, { age = null, safeMode = false, domain = null } = {}) {
   const snap = await loadSnapshot();
+  // Only what this viewer may open, as /search/suggest does.
+  const items = Object.values(snap.items).filter((item) => eligible(item, { age, safe_mode: safeMode, domain }));
   const needle = norm(q);
   const seen = new Set();
   const out = [];
@@ -154,15 +156,15 @@ export async function demoSuggest(q, limit = 8) {
     seen.add(key);
     out.push({ label, hint, kind, query: label });
   };
-  for (const item of Object.values(snap.items)) {
+  for (const item of items) {
     if (norm(item.title).includes(needle)) push(item.title, item.content_type, 'title');
   }
-  for (const item of Object.values(snap.items)) {
+  for (const item of items) {
     for (const creator of String(item.creators || '').split(',')) {
       if (creator.trim() && norm(creator).includes(needle)) push(creator.trim(), 'creator', 'person');
     }
   }
-  for (const item of Object.values(snap.items)) {
+  for (const item of items) {
     for (const cat of String(item.categories || '').split(',')) {
       if (cat.trim() && norm(cat).includes(needle)) push(cat.trim(), 'category', 'category');
     }
