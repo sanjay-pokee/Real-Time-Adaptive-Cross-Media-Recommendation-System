@@ -35,6 +35,7 @@ export default function TitlePage({ item, depth, audience, followed, onFollow, o
   const ref = useRef(null);
   const heading = useRef(null);
   const [scrolled, setScrolled] = useState(false);
+  const [overArt, setOverArt] = useState(!item._kind);
   const back = useRef(onBack);
   useEffect(() => { back.current = onBack; }, [onBack]);
 
@@ -74,13 +75,21 @@ export default function TitlePage({ item, depth, audience, followed, onFollow, o
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting && entry.boundingClientRect.top < 100), { rootMargin: '-84px 0px 0px 0px' });
     observer.observe(heading.current);
-    return () => observer.disconnect();
+    // And it stays dark for as long as the photograph lies under it.
+    const under = new IntersectionObserver(([entry]) => setOverArt(entry.isIntersecting), { rootMargin: '0px 0px -94% 0px' });
+    const stage = ref.current.querySelector('.title-stage');
+    if (stage) under.observe(stage);
+    else setOverArt(false);
+    return () => {
+      observer.disconnect();
+      under.disconnect();
+    };
   }, [item.global_id]);
 
   const page = { heading, audience, onOpen, onSetAge };
   return (
     <dialog ref={ref} className="title-page" aria-label={item.title} onScroll={(event) => { if (event.target === ref.current) places.current.set(item.global_id, ref.current.scrollTop); }}>
-      <PageBar name={scrolled ? item.title : ''} onBack={onBack} onNavigate={onNavigate} onSearch={onSearch} />
+      <PageBar name={scrolled ? item.title : ''} overArt={overArt} onBack={onBack} onNavigate={onNavigate} onSearch={onSearch} />
       {item._kind === 'person' ? (
         <PersonPage key={item.global_id} entry={item} following={followed.some((person) => person.ref === item.ref)} onFollow={onFollow} {...page} />
       ) : item._kind === 'studio' ? (
@@ -148,7 +157,7 @@ function TitleContent({ item, heading, results, query, userId, audience, effecti
       ) : (
         <header className="title-stage flex items-end" data-kind="cover">
           <Art item={item} sizes="160px" className="!absolute inset-0 scale-125 opacity-50 blur-3xl saturate-150" />
-          <div className="absolute -inset-px bg-gradient-to-t from-bg from-1% via-[oklch(12%_0.008_262/0.55)] to-[oklch(12%_0.008_262/0.35)]" aria-hidden="true" />
+          <div className="absolute -inset-px bg-gradient-to-t from-bg from-1% via-[color-mix(in_oklab,var(--bg)_55%,transparent)] to-[color-mix(in_oklab,var(--bg)_35%,transparent)]" aria-hidden="true" />
           <div className="gutter relative flex w-full flex-col items-start gap-x-14 gap-y-8 pb-10 pt-28 md:flex-row md:items-end">
             <div data-stage-art className={`flex-none overflow-hidden rounded-[18px] shadow-[0_40px_90px_-20px_rgb(0_0_0/0.9)] ${artShape(item.content_type) === 'square' ? 'aspect-square w-[min(62vw,340px)]' : 'aspect-[2/3] w-[min(46vw,264px)]'}`}>
               <Art item={item} priority sizes="340px" className="h-full w-full" />
@@ -243,7 +252,7 @@ function MoreLikeThis({ item, userId, audience, types, onOpen, onToast }) {
     <section ref={root} className="scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="display text-[clamp(1.35rem,2vw,1.9rem)]">More like this</h2>
-        {types.length > 1 && <ContentFilter value={type} onChange={setType} contentTypes={types} label="Kind of title" className="max-w-full overflow-x-auto [scrollbar-width:none]" />}
+        {types.length > 1 && <ContentFilter value={type} onChange={setType} contentTypes={types} label="Kind of title" className="max-w-full overflow-x-auto overflow-y-hidden [scrollbar-width:none]" />}
       </div>
       {loading ? (
         <div className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-4 lg:grid-cols-6" role="status" aria-label="Finding similar titles">

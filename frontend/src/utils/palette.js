@@ -1,8 +1,9 @@
 import { readableUrl } from './images';
+import { getSettings } from './settings';
 
 /**
- * The colour a picture is remembered by, as an OKLCH string light enough to
- * read on the page's near-black ground. The page takes its only colour from it.
+ * The colour a picture is remembered by: deep enough to read on the light
+ * ground, bright enough on the dark one. The page takes its only colour from it.
  */
 const cache = new Map();
 const SIZE = 28;
@@ -56,7 +57,8 @@ async function read(url) {
   const found = dominantHue(context.getImageData(0, 0, SIZE, SIZE).data);
   if (!found) return null;
   const chroma = Math.min(0.13, Math.max(0.06, found.chroma));
-  return `oklch(82% ${chroma.toFixed(3)} ${found.hue.toFixed(0)})`;
+  const tint = `${chroma.toFixed(3)} ${found.hue.toFixed(0)}`;
+  return `light-dark(oklch(50% ${tint}), oklch(82% ${tint}))`;
 }
 
 /** Resolves to a colour, or null when the picture is grey or cannot be read. */
@@ -68,6 +70,7 @@ export function artColor(url) {
 
 /** Tint the page with a picture's colour; returns a function that cancels a late answer. */
 export function tintPage(url) {
+  if (!getSettings().tint) return undefined;
   let current = true;
   artColor(url).then((color) => {
     if (!current) return;

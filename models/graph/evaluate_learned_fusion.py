@@ -18,6 +18,9 @@ training interactions only.
 (``models.graph.nearby``), and a second gate that uses it. The systems without it still run,
 so the two can be paired.
 
+``--item-vectors`` takes ready-made item vectors instead of embedding the items' text. For
+songs they come from the audio, so S and E are then what a song sounds like.
+
     python -m models.graph.evaluate_learned_fusion \\
         --dataset datasets/amazon/kaggle_dec14/prepared_industrial_and_scientific_0.parquet \\
         --metadata datasets/amazon/kaggle_dec14/Industrial_and_Scientific_benchmark.csv \\
@@ -104,8 +107,13 @@ STEPS = (
 NEARBY = "N"
 FULL_NEARBY = (NEARBY, *FULL)
 GATE_NEARBY, GLOBAL_NEARBY = f"{GATE}+N", f"{GLOBAL}+N"
-NEARBY_SYSTEMS: tuple[tuple[str, ...], ...] = ((NEARBY,), (NEARBY, "P"), (NEARBY, "G", "P"), FULL_NEARBY)
+NEARBY_SYSTEMS: tuple[tuple[str, ...], ...] = (
+    (NEARBY,), (NEARBY, "P"), (NEARBY, "G", "P"),
+    (NEARBY, "G", "K", "P"),           # everything but the items' own text or audio
+    FULL_NEARBY,
+)
 NEARBY_STEPS = (
+    ("N+S+E+G+K+P", "N+G+K+P"),
     ("N+S+E+G+K+P", "S+E+G+K+P"),
     ("N+S+E+G+K+P", "N"),
     (GATE_NEARBY, "N+S+E+G+K+P"),
@@ -284,9 +292,11 @@ def weight_grid(size: int) -> np.ndarray:
     return np.array([(1.0, *rest) for rest in itertools.product(RATIO_GRID, repeat=size - 1)], dtype=np.float32)
 
 
-def grid_search(gaps: torch.Tensor, valid: torch.Tensor, max_cells: int = 40_000_000) -> tuple[np.ndarray, torch.Tensor]:
+def grid_search(
+    gaps: torch.Tensor, valid: torch.Tensor, max_cells: int = 40_000_000, grid: np.ndarray | None = None
+) -> tuple[np.ndarray, torch.Tensor]:
     """Every grid weighting's NDCG@20 per user: the grid and a U x C matrix (on the CPU)."""
-    grid = weight_grid(gaps.shape[2] - 1)
+    grid = weight_grid(gaps.shape[2] - 1) if grid is None else grid
     weights = torch.as_tensor(grid, device=gaps.device)
     step = max(1, max_cells // (gaps.shape[1] * len(grid)))
     scores = [
@@ -369,6 +379,21 @@ def text_vectors(texts: list[str], item_ids: list[str], encoder: str, device, ca
     return vectors
 
 
+def stored_vectors(path: Path, item_ids: list[str]) -> tuple[np.ndarray, np.ndarray, str]:
+    """Ready-made vectors in ``item_ids`` order at unit length, which items have one, and their name.
+
+    The file holds ``item_ids``, ``vectors`` and ``encoder``. An item without a vector gets zeros.
+    """
+    with np.load(path, allow_pickle=False) as stored:
+        row = {item: i for i, item in enumerate(stored["item_ids"].tolist())}
+        table, name = stored["vectors"], str(stored["encoder"])
+    found = np.array([item in row for item in item_ids])
+    vectors = np.zeros((len(item_ids), table.shape[1]), dtype=np.float32)
+    vectors[found] = table[[row[item] for item in item_ids if item in row]]
+    lengths = np.linalg.norm(vectors, axis=1, keepdims=True)
+    return vectors / np.maximum(lengths, 1e-12), found & (lengths[:, 0] > 0), name
+
+
 def kg_training_cases(train_hist: dict[str, np.ndarray]) -> tuple[list[np.ndarray], np.ndarray]:
     """(earlier items, last item) of every user, from training interactions only."""
     cases = [(items[:-1], items[-1]) for items in train_hist.values() if len(items) >= 2]
@@ -437,8 +462,11 @@ def run(args: argparse.Namespace) -> dict:
     item_to_idx = {it: i for i, it in enumerate(item_ids)}
 
     meta = load_item_metadata(args.metadata, item_ids)
-    texts = item_texts(meta)
-    vectors = text_vectors(texts, item_ids, args.encoder, device, args.vector_cache)
+    if args.item_vectors:
+        vectors, described, encoder = stored_vectors(args.item_vectors, item_ids)
+    else:
+        texts, encoder = item_texts(meta), args.encoder
+        vectors, described = text_vectors(texts, item_ids, encoder, device, args.vector_cache), [bool(t) for t in texts]
     entities = item_entities(meta)
     overlap = entity_matrix(entities, device)
     entities = with_people(entities, meta["store"])
@@ -467,7 +495,7 @@ def run(args: argparse.Namespace) -> dict:
         ctx=Context(
             device=device,
             item_text=torch.as_tensor(vectors, device=device),
-            has_text=torch.as_tensor([bool(t) for t in texts], device=device),
+            has_text=torch.as_tensor(described, device=device),
             user_graph=torch.as_tensor(dot_user, device=device), item_graph=torch.as_tensor(dot_item, device=device),
             item_by_entity=overlap[0], entity_by_item=overlap[1], entities_per_item=overlap[2],
             popularity=torch.as_tensor(popularity, device=device),
@@ -573,7 +601,7 @@ def run(args: argparse.Namespace) -> dict:
     if args.nearby:
         compared += [NEARBY, label(FULL_NEARBY), GATE_NEARBY]
     report = {
-        "dataset": args.dataset.name, "seed": args.seed, "encoder": args.encoder,
+        "dataset": args.dataset.name, "seed": args.seed, "encoder": encoder,
         "protocol": {
             **split.about,
             "ties": "fixed random order per user", "popularity": "own signal, log(1 + train count) / max",
@@ -619,6 +647,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--graph-cache", type=Path, default=None, help="raw LightGCN embeddings; trained if missing")
     parser.add_argument("--vector-cache", type=Path, default=None, help="item text vectors (.npz), shared by seeds")
     parser.add_argument("--encoder", default="sentence-transformers/all-MiniLM-L6-v2")
+    parser.add_argument("--item-vectors", type=Path, default=None, help="ready-made item vectors (.npz), e.g. from audio")
     parser.add_argument("--report", type=Path, default=None)
     parser.add_argument("--per-user-out", type=Path, default=None)
     parser.add_argument("--factorial", action="store_true", help="also run all combinations of S, E, G, K, P")

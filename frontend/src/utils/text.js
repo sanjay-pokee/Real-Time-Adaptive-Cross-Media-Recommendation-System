@@ -16,6 +16,11 @@ export function plainText(text) {
     .trim();
 }
 
+/** In small letters without accents, so "pokemon" finds "Pokémon". */
+export function plainLetters(text) {
+  return String(text || '').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+}
+
 /** "2008-01-20" as "20 January 2008"; a bare year or free text stays as it is. */
 export function formatDate(value) {
   const text = String(value || '');

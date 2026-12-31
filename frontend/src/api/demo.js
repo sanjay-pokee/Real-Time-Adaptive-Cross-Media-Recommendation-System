@@ -7,8 +7,10 @@
  * Anything not recorded falls back to recorded results for the same query
  * re-filtered for the requested scope, then, for a title, to that title and the
  * engine's recorded "more like this" for it, then to a keyword match over every
- * item in the snapshot - with the same age/domain eligibility rules the backend uses.
+ * item in the snapshot (of one language, for "tamil movies") - with the same age/domain eligibility rules the backend uses.
  */
+
+import { plainLetters as plain } from '../utils/text';
 
 const files = {};
 
@@ -28,12 +30,19 @@ const loadSnapshot = () => load('demo-snapshot');
 // The front pages with their items, small enough not to keep the first screen waiting.
 const loadFront = () => load('demo-front');
 
+/** A language's pages and titles. Its titles join the rest, for their own pages and for search. */
+const loadLanguage = (code) => load(`demo/language-${code}`).then((file) => {
+  if (!file.joined) {
+    file.joined = true;
+    loadSnapshot().then((snap) => { snap.items = { ...file.items, ...snap.items }; }).catch(() => { file.joined = false; });
+  }
+  return file;
+});
+
 // A short pause so loading states render the way they do against the real API.
 const settle = (value) => new Promise((resolve) => setTimeout(() => resolve(value), 180));
 
 const norm = (text) => String(text || '').trim().toLowerCase();
-/** Without accents too, so "pokemon" finds "Pokémon". */
-const plain = (text) => norm(text).normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
 
 /** As in backend/suggest.py: 0 the whole name, 1 its start, 2 the start of a word in it, 3 anywhere. */
 function closeness(text, query) {
@@ -48,7 +57,7 @@ const bestKnown = (a, b) => Number(SCREEN.has(b.content_type)) - Number(SCREEN.h
   || (Number(b.popularity) || 0) - (Number(a.popularity) || 0);
 
 // Words that say nothing about what is being looked for.
-const COMMON = new Set('a an and are as at by for from in is it its of on or that the this to with'.split(' '));
+const COMMON = new Set('a about an and are as at by for from in is it its of on or that the this to with'.split(' '));
 
 /** Every recording of one search as [age, entry]. */
 function recordingsOf(snap, user, query, domain) {
@@ -108,7 +117,7 @@ function hiddenNotice(item, { age, safe_mode }, similar) {
 function titleSearch(snap, query, scope) {
   const wanted = plain(query);
   const named = Object.values(snap.items)
-    .filter((item) => plain(item.title) === wanted && eligible(item, { ...scope, age: 99, safe_mode: false }))
+    .filter((item) => (plain(item.title) === wanted || plain(item.original_title) === wanted) && eligible(item, { ...scope, age: 99, safe_mode: false }))
     .sort(bestKnown);
   if (!named.length) return null;
   const shown = named.filter((item) => eligible(item, scope));
@@ -126,7 +135,7 @@ function titleSearch(snap, query, scope) {
   }
   const known = new Set(shown.map((item) => item.global_id));
   // In no list at all: what shares its genres and people, as demoSimilar falls back to.
-  const related = list.length ? hydrate(snap, { results: list }) : keywordSearch(snap, `${target.categories} ${target.creators}`, scope);
+  const related = list.length ? hydrate(snap, { results: list }) : keywordSearch(snap, `${target.categories} ${target.creators}`, scope, new Map());
   const similar = related.filter((item) => {
     if (known.has(item.global_id) || item.global_id === target.global_id || !eligible(item, scope)) return false;
     known.add(item.global_id);
@@ -138,24 +147,85 @@ function titleSearch(snap, query, scope) {
   };
 }
 
-function keywordSearch(snap, query, scope) {
+// As TYPE_WORDS in the engine, for the kinds of title that have a language.
+const KINDS = Object.entries({
+  movie: 'movie movies film films cinema flick flicks',
+  show: 'show shows series serial serials tv drama dramas anime',
+  music: 'song songs music track tracks album albums playlist',
+  book: 'book books novel novels',
+}).flatMap(([kind, words]) => words.split(' ').map((word) => [word, kind]));
+const KIND_OF = new Map(KINDS);
+// Without a language before them, these are a genre.
+const TYPE_OF = new Map(KINDS.filter(([word]) => !/^(dramas?|anime)$/.test(word)));
+
+/** "tamil action movies": { codes: ['ta'], kind: 'movie', rest: 'action' }, or null when no language is asked for. */
+function languageAsked(query, names) {
+  const words = norm(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  for (let at = 0; at < words.length; at += 1) {
+    for (const size of [3, 2, 1]) {
+      const named = at + size <= words.length && names[words.slice(at, at + size).join(' ')];
+      if (!named) continue;
+      const [codes, implied] = named;
+      const after = words.slice(at + size);
+      const rest = [...words.slice(0, at), ...after];
+      const kind = after.map((word) => KIND_OF.get(word)).find(Boolean);
+      // "a movie about a french chef" is not a French film.
+      const last = !after.length && (/^(in|from)$/.test(words[at - 1]) || words[at] === 'from');
+      if (!kind && !implied && !last && rest.length) continue;
+      return {
+        codes,
+        kind: kind || implied || rest.map((word) => KIND_OF.get(word)).find(Boolean) || null,
+        rest: rest.filter((word) => !KIND_OF.has(word)).join(' '),
+      };
+    }
+  }
+  return null;
+}
+
+/** Titles in the language a search names, recorded where it is one of the language's own examples. */
+async function languageSearch(query, scope) {
+  const front = await loadFront();
+  const asked = languageAsked(query, front.language_words);
+  if (!asked) return null;
+  const files = (await Promise.all(asked.codes.filter((code) => front.language_names[code]).map((code) => loadLanguage(code).catch(() => null)))).filter(Boolean);
+  const own = files.find((file) => file.searches[norm(query)]);
+  if (own) return hydrate(own, { results: own.searches[norm(query)] }).filter((item) => eligible(item, scope));
+  const wanted = { ...scope, content_type: scope.content_type || asked.kind };
+  let items = Object.fromEntries(files.flatMap((file) => Object.entries(file.items)));
+  // "new tamil movies" are this year's and last year's, as in the engine.
+  const words = asked.rest.split(' ');
+  const rest = words.filter((word) => !/^(new|newest|latest|recent)$/.test(word)).join(' ');
+  if (rest.length < asked.rest.length) {
+    const recent = Object.values(items).filter((item) => Number(String(item.release_date).slice(0, 4)) >= new Date().getFullYear() - 1);
+    if (recent.some((item) => eligible(item, wanted))) items = Object.fromEntries(recent.map((item) => [item.global_id, item]));
+  }
+  const found = rest && keywordSearch({ items }, rest, wanted);
+  if (found?.length) return found;
+  return Object.values(items).filter((item) => eligible(item, wanted)).sort(bestKnown).map((item) => ({ ...item, match_kind: 'keyword' }));
+}
+
+const spaced = (text) => ` ${norm(text).replace(/[^\p{L}\p{N}]+/gu, ' ')}`;
+
+function keywordSearch(snap, query, scope, kinds = TYPE_OF) {
   const words = norm(query).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
   const telling = words.filter((t) => !COMMON.has(t));
-  const tokens = telling.length ? telling : words;
+  // "movies about robots" is a film and robots, not Scary Movie.
+  const subject = telling.filter((t) => !kinds.has(t));
+  const kind = !scope.content_type && subject.length ? telling.map((t) => kinds.get(t)).find(Boolean) : null;
+  // "doctors" finds "a young doctor" too.
+  const tokens = [subject, telling, words].find((some) => some.length || some === words).map((t) => (/[^s]s$/.test(t) && t.length > 4 ? t.slice(0, -1) : t));
   if (!tokens.length) return [];
   const scored = [];
   for (const item of Object.values(snap.items)) {
-    if (!eligible(item, scope)) continue;
-    const title = norm(item.title);
-    const cats = norm(item.categories);
-    const creators = norm(item.creators);
-    const desc = norm(item.description);
-    let score = title.includes(norm(query)) ? 3 * tokens.length : 0;
+    if (!eligible(item, scope) || (kind && item.content_type !== kind)) continue;
+    // Each word with a space before it, so that "rain" finds "Rainy Days" and not "Train".
+    const [title, cats, creators, desc] = [item.title, item.categories, item.creators, item.description].map(spaced);
+    let score = title.includes(spaced(query)) ? 3 * tokens.length : 0;
     for (const t of tokens) {
-      if (title.includes(t)) score += 3;
-      if (cats.includes(t)) score += 2;
-      if (creators.includes(t)) score += 2;
-      if (desc.includes(t)) score += 1;
+      if (title.includes(` ${t}`)) score += 3;
+      if (cats.includes(` ${t}`)) score += 2;
+      if (creators.includes(` ${t}`)) score += 2;
+      if (desc.includes(` ${t}`)) score += 1;
     }
     if (score > 0) scored.push({ item, score });
   }
@@ -193,7 +263,10 @@ export async function demoRecommend({ query, user_id, top_k = 10, content_type =
     }
   }
 
-  // 3. The name of a title.
+  // 3. A language, unless a title is called that.
+  if (!results?.length) results = await languageSearch(query, scope);
+
+  // 4. The name of a title.
   if (!results?.length) {
     const named = titleSearch(snap, query, scope);
     if (named) {
@@ -202,7 +275,7 @@ export async function demoRecommend({ query, user_id, top_k = 10, content_type =
     }
   }
 
-  // 4. Keyword match over every item in the snapshot.
+  // 5. Keyword match over every item in the snapshot.
   if (!results?.length) results = keywordSearch(snap, query, scope);
 
   results = results.slice(0, top_k);
@@ -233,24 +306,30 @@ export async function demoSimilar({ global_id, top_k = 10, content_type = null, 
   if (!results.length && !(content_type && recorded)) {
     const source = snap.items[global_id];
     results = source
-      ? keywordSearch(snap, `${source.categories} ${source.creators}`, scope).filter((r) => r.global_id !== global_id)
+      ? keywordSearch(snap, `${source.categories} ${source.creators}`, scope, new Map()).filter((r) => r.global_id !== global_id)
+        .sort((a, b) => Number(b.language === source.language) - Number(a.language === source.language))
       : [];
   }
   results = results.slice(0, top_k);
   return settle({ global_id, top_k, content_type, domain, advisory: advisoryFor(await loadFront(), domain, results), results });
 }
 
-/** The front page recorded from the live API, by type and age limit; see record_demo_snapshot.py. */
-export async function demoBrowse({ type, age, safeMode }) {
+/** The front page recorded from the live API, by type and age limit, or a language's; see record_demo_snapshot.py. */
+export async function demoBrowse({ type, language, age, safeMode }) {
   const front = await loadFront();
   loadSnapshot().catch(() => {}); // so the first search does not wait for it
+  const own = language ? await loadLanguage(language) : { pages: front.browse, items: front.items };
   const scope = { age, safe_mode: safeMode };
-  const visible = (ids) => ids.map((id) => front.items[id]).filter((item) => item && eligible(item, scope));
-  const recordings = Object.entries(front.browse)
-    .filter(([key]) => key.split('|')[0] === (type || ''))
-    .map(([key, page]) => [key.split('|')[1], page]);
-  const page = forViewer(recordings, scope)?.entry || { hero: [], rows: [] };
+  const visible = (ids) => ids.map((id) => own.items[id]).filter((item) => item && eligible(item, scope));
+  const recorded = (pages, kind) => forViewer(
+    Object.entries(pages).filter(([key]) => key.split('|')[0] === (kind || '')).map(([key, page]) => [key.split('|')[1], page]), scope,
+  )?.entry || { hero: [], rows: [] };
+  const page = recorded(own.pages, type);
+  const listed = Object.fromEntries(['movie', 'show', 'music', 'book'].map((kind) => [kind, recorded(front.browse, kind).languages || {}]));
   return settle({
+    languages: Object.entries(recorded(front.browse, type).languages || {}).map(([code, titles]) => ({
+      code, titles, name: front.language_names[code], types: Object.keys(listed).filter((kind) => listed[kind][code]),
+    })).sort((a, b) => b.titles - a.titles || a.code.localeCompare(b.code)),
     hero: visible(page.hero),
     rows: page.rows.map((row) => ({ ...row, items: visible(row.items) })).filter((row) => row.items.length >= 5),
   });
@@ -336,12 +415,14 @@ export async function demoSuggest(q, limit = 8, { age = null, safeMode = false, 
     out.push({ label, hint, kind, query: label, image_url });
   };
   const matching = Object.values(snap.items)
-    .map((item) => ({ item, title: plain(item.title) }))
-    .filter(({ title }) => title.includes(needle))
-    .map(({ item, title }) => ({ item, near: closeness(title, needle) }))
+    .map((item) => ({ item, names: [item.title, item.original_title].map(plain).filter((name) => name.includes(needle)) }))
+    .filter(({ names }) => names.length)
+    .map(({ item, names }) => ({ item, near: Math.min(...names.map((name) => closeness(name, needle))) }))
     .sort((a, b) => a.near - b.near || bestKnown(a.item, b.item));
   const hintOf = (item) => {
     const kind = `${item.content_type.charAt(0).toUpperCase()}${item.content_type.slice(1)}`;
+    // Found by the name it has at home: that is what was typed.
+    if (item.original_title && !plain(item.title).includes(needle)) return `${kind} - ${item.original_title}`;
     const genre = String(item.categories || '').split(',')[0].trim();
     return genre ? `${kind} - ${genre}` : kind;
   };
@@ -371,26 +452,60 @@ export async function demoSuggest(q, limit = 8, { age = null, safeMode = false, 
   return { q, suggestions: out, hidden };
 }
 
-// Interactions live in memory for the visit; there is no server to persist them.
-const interactions = new Map();
-const BOOLEAN_EVENTS = new Set(['view', 'like', 'bookmark', 'skip', 'complete']);
+// There is no server to keep what someone likes and saves, so this browser does:
+// { user: { global_id: { item, rating, like: when it was pressed, ... } } }.
+const KEPT_KEY = 'nexus_demo_library';
+const TOGGLES = ['view', 'like', 'bookmark', 'watch_later', 'skip', 'complete'];
+const SHELVES = { liked: 'like', saved: 'bookmark', watch_later: 'watch_later', finished: 'complete' };
+const CARD_FIELDS = [
+  'global_id', 'content_type', 'title', 'original_title', 'language', 'creators', 'categories', 'release_date', 'popularity', 'rating',
+  'image_url', 'backdrop_url', 'domain', 'audience_min_age', 'description',
+];
 
-export async function demoPostInteraction({ user_id, entity_id, event_type, event_value = 1 }) {
-  const key = `${user_id}|${entity_id}`;
-  const state = interactions.get(key) || {};
-  if (BOOLEAN_EVENTS.has(event_type)) state[event_type] = !state[event_type];
+function readKept() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(KEPT_KEY) || '{}');
+    return saved && typeof saved === 'object' ? saved : {};
+  } catch {
+    return {};
+  }
+}
+let kept = readKept();
+// Pressed in another tab.
+window.addEventListener('storage', (event) => { if (event.key === KEPT_KEY || event.key === null) kept = readKept(); });
+
+export async function demoPostInteraction({ user_id, entity_id, event_type, event_value = 1, item }) {
+  const mine = kept[user_id] ??= {};
+  const state = mine[entity_id] ??= {};
   if (event_type === 'rating') state.rating = Number(event_value) || 0;
-  interactions.set(key, state);
+  else if (state[event_type]) delete state[event_type];
+  else state[event_type] = Date.now();
+  if (item) state.item = Object.fromEntries(CARD_FIELDS.filter((field) => item[field] != null && item[field] !== '').map((field) => [field, item[field]]));
+  if (!state.rating && !TOGGLES.some((name) => state[name])) delete mine[entity_id];
+  try {
+    window.localStorage.setItem(KEPT_KEY, JSON.stringify(kept));
+  } catch {
+    /* storage full or unavailable: kept for this visit */
+  }
   return settle({ status: 'recorded', user_id, entity_id, event_type });
 }
 
 export async function demoInteractionState(userId, entityId) {
-  const state = interactions.get(`${userId}|${entityId}`) || {};
+  const state = kept[userId]?.[entityId] || {};
   return {
-    user_id: userId, entity_id: entityId,
-    view: false, like: false, bookmark: false, skip: false, complete: false, rating: 0,
-    ...state,
+    user_id: userId, entity_id: entityId, rating: state.rating || 0,
+    ...Object.fromEntries(TOGGLES.map((name) => [name, Boolean(state[name])])),
   };
+}
+
+export async function demoLibrary({ userId, age, safeMode }) {
+  const mine = Object.values(kept[userId] || {}).filter(({ item }) => item);
+  const shelf = (event) => {
+    const held = mine.filter((state) => state[event]).sort((a, b) => b[event] - a[event]).map(({ item }) => item);
+    const items = held.filter((item) => eligible(item, { age, safe_mode: safeMode }));
+    return { items, hidden: age == null && !safeMode ? held.length - items.length : 0 };
+  };
+  return settle(Object.fromEntries(Object.entries(SHELVES).map(([name, event]) => [name, shelf(event)])));
 }
 
 export async function demoHealth() {

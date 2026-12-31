@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { splitCategories } from '../utils/categories';
+import { languageName, languageTag } from '../utils/languages';
 import { factsOf } from '../utils/reasons';
 import { formatDate, runningTime } from '../utils/text';
 
@@ -25,7 +26,7 @@ function People({ people, onPerson }) {
     <span key={person.ref || person.name}>
       {index > 0 && ', '}
       {person.ref
-        ? <button type="button" className="font-semibold underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white" onClick={() => onPerson(person)}>{person.name}</button>
+        ? <button type="button" className="font-semibold underline decoration-ink-faint underline-offset-4 transition-colors hover:decoration-ink" onClick={() => onPerson(person)}>{person.name}</button>
         : person.name}
     </span>
   ));
@@ -43,7 +44,8 @@ export default function Facts({ item, watch, makers, onPerson, onStudio }) {
     ['Runtime', film && watch?.runtime > 0 && <Runtime key="runtime" minutes={watch.runtime} />],
     ['Length', show && watch?.seasons > 0 && [plural(watch.seasons, 'season'), watch.episodes && plural(watch.episodes, 'episode')].filter(Boolean).join(' · ')],
     [byLine, madeBy?.length ? <People key="people" people={madeBy} onPerson={onPerson} /> : !film && !show && creators.slice(0, 3).join(', ')],
-    ['Language', watch?.language],
+    ['Language', watch?.language || languageName(item.language)],
+    ['Original title', item.original_title && <span key="original" lang={languageTag(item.language) || undefined} dir="auto">{item.original_title}</span>],
     [show ? 'First aired' : film ? 'Release date' : 'Released', formatDate(item.release_date)],
     ['Status', watch?.status && watch.status !== 'Released' && (watch.status === 'Returning Series' ? 'More to come' : watch.status)],
     ['Budget', watch?.budget > 0 && dollars.format(watch.budget)],

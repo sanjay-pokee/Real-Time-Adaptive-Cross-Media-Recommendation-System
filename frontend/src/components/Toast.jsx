@@ -46,7 +46,7 @@ function ToastItem({ toast, onDismiss }) {
 
   const { Icon, color } = TONES[toast.type] || TONES.info;
   return (
-    <div className="rise pointer-events-auto rounded-[20px] bg-surface-3 shadow-[0_20px_60px_-10px_rgb(0_0_0/0.9),inset_0_0_0_1px_var(--line)]">
+    <div className="rise pointer-events-auto rounded-[20px] bg-surface-3 shadow-[0_20px_60px_-10px_var(--drop),inset_0_0_0_1px_var(--line)]">
       <div className="flex items-center gap-3 py-2 pl-5 pr-2">
         <Icon size={20} className="flex-none" style={{ color }} aria-hidden="true" />
         <p className="min-w-0 flex-1 text-[0.9375rem]">

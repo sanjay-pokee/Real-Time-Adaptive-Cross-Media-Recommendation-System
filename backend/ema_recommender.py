@@ -28,7 +28,7 @@ class EMAEmbeddingStore:
             raise FileNotFoundError(f"Embedding index not found: {self.index_path}")
 
         self.embeddings = _normalize_rows(np.load(self.embeddings_path).astype(np.float32))
-        self.index = pd.read_csv(self.index_path)
+        self.index = pd.read_csv(self.index_path, low_memory=False)
         self.item_to_row = {
             str(row.global_id): int(row.embedding_row)
             for row in self.index.itertuples(index=False)

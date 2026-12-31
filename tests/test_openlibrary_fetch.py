@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
+import pytest
 
 from scripts.fetch_openlibrary_books import (
     build_query,
@@ -244,3 +245,13 @@ class TestPasses:
     def test_empty_language_filter_accepts_anything(self):
         doc = _doc(language=["fre"])
         assert passes(build_row(doc, "science fiction", 12), doc, 20, "")
+
+
+@pytest.mark.parametrize("card, title", [
+    ("I am Maru =", "I am Maru"), ("Snorkel,", "Snorkel"), ("Stop the world .", "Stop the world"), ("Virgil translated, ..", "Virgil translated"),
+    ("And then ...", "And then ..."), ("Who's There?", "Who's There?"), ("Mr.", "Mr."), (None, ""),
+])
+def test_a_title_loses_the_marks_of_its_library_card(card, title):
+    from scripts.fetch_openlibrary_books import clean_title
+
+    assert clean_title(card) == title

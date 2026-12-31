@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 const TEEN_CEILING = 13;
 const SAFE_AGE = 7;
 
@@ -13,17 +15,18 @@ function ceilingLabel({ age, safeMode }) {
  * no age is not treated as an adult: they are kept to titles suitable from 13.
  */
 export default function AudienceControls({ age, onAgeChange, safeMode, onSafeModeChange }) {
+  const id = useId();
   const known = age !== null;
   const shown = known ? age : TEEN_CEILING;
   return (
     <div className="grid gap-5">
       <div>
         <div className="flex items-baseline justify-between">
-          <label htmlFor="viewer-age" className="font-semibold">Your age</label>
+          <label htmlFor={id} className="font-semibold">Your age</label>
           <span className="num text-lg font-bold">{known ? age : 'Not set'}</span>
         </div>
         <input
-          id="viewer-age"
+          id={id}
           type="range"
           className="slider mt-1"
           min={3}

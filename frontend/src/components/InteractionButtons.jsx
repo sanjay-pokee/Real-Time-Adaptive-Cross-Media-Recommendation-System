@@ -1,20 +1,22 @@
-import { Bookmark, Check, Eye, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Bookmark, Check, Clock, Eye, Star, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { postInteraction } from '../api/client';
 import { useInteractionState } from '../context/useInteractionState';
 
 const ACTIONS = [
-  { type: 'like', icon: ThumbsUp, label: 'Like', done: 'Liked. Your recommendations will follow.' },
-  { type: 'bookmark', icon: Bookmark, label: 'Save', done: 'Saved.' },
+  { type: 'like', icon: ThumbsUp, label: 'Like', done: 'Liked, and kept in your library.' },
+  { type: 'bookmark', icon: Bookmark, label: 'Save', done: 'Saved to your library.' },
+  { type: 'watch_later', icon: Clock, label: 'Watch later', done: 'On your Watch later list.', only: ['movie', 'show'] },
   { type: 'skip', icon: ThumbsDown, label: 'Not for me', done: 'Noted. You will see less like this.' },
   { type: 'view', icon: Eye, label: 'Mark viewed', done: 'Marked as viewed.' },
   { type: 'complete', icon: Check, label: 'Finished it', done: 'Marked as finished.' },
 ];
-const QUICK = new Set(['like', 'bookmark', 'skip']);
+const QUICK = new Set(['like', 'bookmark', 'watch_later', 'skip']);
+const FILLED = new Set(['like', 'bookmark', 'skip']);
 
-/** Like, save and the rest. `quick` keeps to the three that fit on a result card. */
+/** Like, save and the rest. `quick` keeps to those that fit on a result card. */
 export default function InteractionButtons({ item, userId, query, onToast, quick = false }) {
-  const { active, rating, toggleActive, setRating } = useInteractionState(userId, item.global_id);
+  const { active, rating, toggleActive, setRating, noteChange } = useInteractionState(userId, item.global_id);
   const [busy, setBusy] = useState(null);
   const [hovered, setHovered] = useState(0);
 
@@ -27,7 +29,9 @@ export default function InteractionButtons({ item, userId, query, onToast, quick
         event_type: eventType,
         event_value: eventValue,
         context: { source: 'frontend', query: query || '' },
+        item,
       });
+      noteChange();
       if (message) onToast?.({ type: 'success', message });
     } catch {
       undo();
@@ -52,7 +56,7 @@ export default function InteractionButtons({ item, userId, query, onToast, quick
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {ACTIONS.filter(({ type }) => !quick || QUICK.has(type)).map((action) => {
+      {ACTIONS.filter(({ type, only }) => (!quick || QUICK.has(type)) && (!only || only.includes(item.content_type))).map((action) => {
         const on = Boolean(active[action.type]);
         const Icon = action.icon;
         return (
@@ -63,9 +67,9 @@ export default function InteractionButtons({ item, userId, query, onToast, quick
             aria-label={`${action.label}: ${item.title}`}
             aria-pressed={on}
             title={action.label}
-            className={`btn btn-icon ${on ? '!bg-white !text-[oklch(16%_0.01_262)]' : ''}`}
+            className={`btn btn-icon ${on ? '!bg-none !bg-solid !text-solid-on' : ''}`}
           >
-            <Icon size={19} fill={on && action.type !== 'complete' && action.type !== 'view' ? 'currentColor' : 'none'} aria-hidden="true" />
+            <Icon size={19} fill={on && FILLED.has(action.type) ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
         );
       })}

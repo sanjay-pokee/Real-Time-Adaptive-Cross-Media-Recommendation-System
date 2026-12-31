@@ -1,6 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { contentTypeName } from '../utils/contentTypes';
 import { backdropArt } from '../utils/images';
+import { languageName } from '../utils/languages';
 import { factsOf, shortReason } from '../utils/reasons';
 import { plainText } from '../utils/text';
 import Art from './Art';
@@ -13,6 +14,7 @@ function Facts({ item, className = '' }) {
     <p className={`num flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.9375rem] text-ink-muted ${className}`}>
       <span className="capitalize">{contentTypeName(item.content_type)}</span>
       {year && <span>{year}</span>}
+      {item.language && item.language !== 'en' && <span>{languageName(item.language)}</span>}
       {rating && <span className="font-semibold text-ink">★ {rating.toFixed(1)}</span>}
       {!item.backdrop_url && creators[0] && <span className="max-w-[16rem] truncate">{creators[0]}</span>}
       <MaturityBadge minAge={item.audience_min_age} />
@@ -33,7 +35,7 @@ function WideArt({ item, sizes, priority, className }) {
           item={item}
           sizes="240px"
           priority={priority}
-          className={`h-full rounded-[10px] shadow-[0_18px_40px_-10px_rgb(0_0_0/0.8)] ${['movie', 'show', 'book', 'finance'].includes(item.content_type) ? 'aspect-[2/3]' : 'aspect-square'}`}
+          className={`h-full rounded-[10px] shadow-[0_18px_40px_-10px_var(--drop)] ${['movie', 'show', 'book', 'finance'].includes(item.content_type) ? 'aspect-[2/3]' : 'aspect-square'}`}
         />
       </span>
     </span>

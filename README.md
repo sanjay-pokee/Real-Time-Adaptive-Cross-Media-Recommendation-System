@@ -1,6 +1,6 @@
 # Real-Time Adaptive Cross-Media Recommendation System
 
-A domain-agnostic recommendation engine over **120,747 items**:
+A domain-agnostic recommendation engine over **243,521 items**:
 - **Entertainment:** movies, TV shows, books, music
 - **Products:** health, industrial and finance
 
@@ -37,17 +37,18 @@ Liking an item changes the next search immediately, with no retraining.
 
 | | |
 | --- | --- |
-| Catalog | 120,747 items × 20 columns, 7 content types, 4 domains |
-| Embeddings | `BAAI/bge-small-en-v1.5` (replaced `all-MiniLM-L6-v2` on 17 Nov 2026), 384-d, L2-normalized: 120,747 item vectors (~185 MB) plus 46,354 synopsis vectors |
+| Catalog | 243,521 items × 22 columns, 7 content types, 4 domains |
+| Embeddings | `BAAI/bge-small-en-v1.5` (replaced `all-MiniLM-L6-v2` on 17 Nov 2026), 384-d, L2-normalized: 243,521 item vectors (~374 MB) plus 88,004 synopsis vectors |
 | Vector store | Qdrant, cosine distance, eligibility filter applied inside the search |
 | Collaborative filtering | LightGCN in PyTorch (d=64, 3 layers, BPR loss) |
 | LightGCN vs popularity, Recall@20 | **1.59x** on Movies & TV, **1.24x** on Industrial & Scientific, 0.55x on Health & Household (Amazon Reviews 2023) |
+| Languages | 155 languages across films, shows, books and songs |
 | Real-time adaptation | EMA taste vector (α = 0.25), updated on every interaction, no retraining |
-| Knowledge graph | 260,109 nodes, 1,015,044 typed edges; query-entity links and 2-hop paths, each result explained in words |
+| Knowledge graph | 478,510 nodes, 1,884,397 typed edges; query-entity links and 2-hop paths, each result explained in words |
 | Search quality | Recall@10 on an 18-query yardstick: **0.08 → 0.42** (popularity prior, knowledge-graph candidates, synopsis vectors, query intent, BGE-small); "more like this" **0.20 → 0.33**. 22 of 30 famous plots described without their title return the film at #1 |
 | Explainability | Per-signal score breakdown plus counterfactual re-ranking in the UI |
 | NCF baseline (NeuMF), Recall@20 | Beats cosine-scored LightGCN (1.19x / 1.27x), but LightGCN scored by dot product beats NeuMF: **1.32x** on Movies & TV, **1.42x** on Industrial & Scientific |
-| Tests | 459 passing (`pytest`), run by GitHub Actions on every push |
+| Tests | 841 passing (`pytest`), run by GitHub Actions on every push |
 
 ---
 
@@ -58,7 +59,7 @@ Liking an item changes the next search immediately, with no retraining.
  TMDb · Open Library · Last.fm · Spotify CSV · Amazon Reviews 2023
         │  scripts/fetch_*.py
         ▼
- preprocessing/build_content_catalog.py ──► content_catalog.csv (120,747 × 20)
+ preprocessing/build_content_catalog.py ──► content_catalog.csv (243,521 × 22)
         │  normalize · audience tagging · cover art
         ├──► embeddings/build_embeddings.py ──► 384-d BGE-small matrix (incremental, hash-cached)
         │        └──► embeddings/build_qdrant_collection.py ──► Qdrant collection + payload
@@ -91,10 +92,10 @@ The pieces:
 
 | Content type | Domain | Source | Items | Notes |
 | --- | --- | --- | --- | --- |
-| `movie` | entertainment | TMDb `/discover/movie` (live API) | 23,492 | ≥ 100 votes, from 1960. Credits, US certifications, backdrops and franchise keywords are fetched separately. |
-| `show` | entertainment | TMDb `/discover/tv` (live API) | 10,617 | ≥ 25 votes (TV accrues far fewer votes) |
-| `book` | entertainment | Open Library search API | 12,402 | 60 subjects, `sort=rating`, description and cover required |
-| `music` | entertainment | Spotify songs CSV + Last.fm API | 31,133 | Spotify stops at 2020; Last.fm adds current music; adult-listing filter on ingest |
+| `movie` | entertainment | TMDb `/discover/movie` (live API) | 51,605 | ≥ 100 votes, from 1960, and fewer votes for films not in English. Credits, US certifications, backdrops and franchise keywords are fetched separately. |
+| `show` | entertainment | TMDb `/discover/tv` (live API) | 22,737 | ≥ 25 votes (TV accrues far fewer votes), fewer for shows not in English |
+| `book` | entertainment | Open Library search API | 13,895 | 60 subjects, `sort=rating`, description and cover required; books of other languages by `scripts/fetch_world_books.py` |
+| `music` | entertainment | Spotify songs CSV + Last.fm API + iTunes Search API | 112,181 | Spotify stops at 2020; Last.fm adds current music; songs of the singers in `config/world_artists.yaml` and the current charts of each country by `scripts/fetch_world_songs.py`; adult-listing filter on ingest |
 | `health` | health | Amazon Reviews 2023 metadata | 20,000 | Health & Household |
 | `industrial` | industry | Amazon Reviews 2023 metadata | 20,000 | Industrial & Scientific |
 | `finance` | finance | Amazon Software › Accounting & Finance + Open Library finance books | 3,103 | Finance is not an Amazon top-level category |
@@ -114,6 +115,7 @@ Why these sources:
 | Content | `title`, `description`, `creators`, `categories`, `release_date`, `popularity`, `rating`, `image_url`, `backdrop_url` |
 | Text | `metadata_text` (everything), `embedding_text` (curated per type), `text_hash` (SHA-256 of `embedding_text`) |
 | Audience | `domain`, `maturity`, `audience_min_age`, `risk_tier` |
+| Language | `language` (ISO 639 code, blank where unknown), `original_title` |
 
 `embedding_text` is curated per type:
 - **Movie:** title + categories + description + director + top-5 cast.
@@ -208,7 +210,7 @@ Every match is whole-word: haystacks are space-padded and tokenized, so "incepti
 
 ### Typos and nonsense (`backend/query_vocabulary.py`)
 
-A sentence encoder embeds a misspelling or a keyboard mash like any other text, and its nearest neighbours score like real matches. Measured with all-MiniLM-L6-v2, "qwertyuiop" scored 0.53, above the real searches "dog" (0.46) and "f1" (0.48). Over 53 real and 25 mashed queries the best-match scores overlap from 0.45 to 0.54, so no cosine cut-off can separate them. The catalogue's own words can: the vocabulary counts how many of the 120,747 rows use each word.
+A sentence encoder embeds a misspelling or a keyboard mash like any other text, and its nearest neighbours score like real matches. Measured with all-MiniLM-L6-v2, "qwertyuiop" scored 0.53, above the real searches "dog" (0.46) and "f1" (0.48). Over 53 real and 25 mashed queries the best-match scores overlap from 0.45 to 0.54, so no cosine cut-off can separate them. The catalogue's own words can: the vocabulary counts how many of the 243,521 rows use each word.
 
 - **Typo correction:** a word in fewer than 2 rows that is one edit from a known word (two edits from 8 letters) is corrected before searching. Ties go to the usual slips (a doubled letter typed once, two letters swapped), then to the pair that forms a title phrase. "hary poter" becomes "harry potter", not the commoner "hard power". The response's `corrected_query` says what was searched, the UI shows "Showing results for … / Search instead for …", and `"spellcheck": false` searches the query as typed. A query that already names a title or creator is never corrected.
 - **Nonsense gate:** if no word of the query (stop words aside) is in the catalogue, the vector search is skipped, and only creator and title matches can appear. "qzxv blorf wumple" returns nothing instead of ten arbitrary items.
@@ -306,19 +308,19 @@ These are the live engine's weights. The paper's 16-combination ablation used it
 
 ### Knowledge graph (`backend/kg_graph.py`)
 
-A typed graph built from the catalogue at start-up (about 3 s), held as one sparse item × entity matrix.
+A typed graph built from the catalogue at start-up (about 8 s), held as one sparse item × entity matrix.
 
 | Node type | Count | Edge (item → node) |
 | --- | --- | --- |
-| Item | 120,747 | — |
-| Person | 72,921 | `DIRECTED_BY` (first movie credit), `STARS` (next five), `WRITTEN_BY` (books), `PERFORMED_BY` (music) |
+| Item | 243,521 | — |
+| Person | 154,670 | `DIRECTED_BY` (first movie credit), `STARS` (next five), `WRITTEN_BY` (books), `PERFORMED_BY` (music) |
 | Brand | 20,500 | `MADE_BY` (Amazon products) |
-| Genre / category | 34,225 | `IN_GENRE` |
-| Franchise | 987 | `PART_OF` (TMDb "… Collection") |
-| Keyword | 10,718 | `TAGGED` (lower-case TMDb plot keywords) |
+| Genre / category | 36,692 | `IN_GENRE` |
+| Franchise | 3,605 | `PART_OF` (TMDb "… Collection") |
+| Keyword | 19,511 | `TAGGED` (lower-case TMDb plot keywords) |
 | Content type, domain | 11 | `IS_A`, `IN_DOMAIN` (structure only, not scored) |
 
-260,109 nodes and 1,015,044 typed edges in total (`GET /kg/stats`).
+478,510 nodes and 1,884,397 typed edges in total (`GET /kg/stats`).
 
 - **Query links:** n-grams of the query are matched to entity names, longest first, so "christopher nolan" is one Person node. An item scores the share of the linked entities, weighted by rarity (IDF), it is connected to. Any credited role counts here.
 - **User paths:** the items a user currently likes are seeds. A candidate scores by the meta-path *liked item → entity ← candidate*: the cosine between the two entity vectors, weighted by relation (director 1.0, star 0.7, genre 0.5, keyword 0.4, …) and IDF.
@@ -634,7 +636,7 @@ tests/              pytest suite
 ## Testing
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ -q     # 459 passed
+.\.venv\Scripts\python.exe -m pytest tests/ -q     # 841 passed
 ```
 
 The suite covers:

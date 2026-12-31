@@ -20,6 +20,9 @@ export function InteractionProvider({ children }) {
   const [store, setStore] = useState({});
   // Track which keys are currently being fetched to avoid double-requests
   const fetchingRef = useRef(new Set());
+  // How many presses the backend has stored this visit; the library page asks again when it grows.
+  const [changes, setChanges] = useState(0);
+  const noteChange = useCallback(() => setChanges(count => count + 1), []);
 
   /**
    * Ensure the state for a key is initialised.
@@ -48,6 +51,7 @@ export function InteractionProvider({ children }) {
                   view: !!data.view,
                   like: !!data.like,
                   bookmark: !!data.bookmark,
+                  watch_later: !!data.watch_later,
                   skip: !!data.skip,
                   complete: !!data.complete,
                 },
@@ -112,7 +116,7 @@ export function InteractionProvider({ children }) {
   );
 
   return (
-    <InteractionContext.Provider value={{ ensureLoaded, toggleActive, setRating, getState }}>
+    <InteractionContext.Provider value={{ ensureLoaded, toggleActive, setRating, getState, changes, noteChange }}>
       {children}
     </InteractionContext.Provider>
   );

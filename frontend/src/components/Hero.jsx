@@ -5,7 +5,9 @@ import { contentTypeName } from '../utils/contentTypes';
 import { artShape, backdropArt, backdropUrlFor, readableUrl, tinyArtUrl } from '../utils/images';
 import { tintPage } from '../utils/palette';
 import { factsOf } from '../utils/reasons';
+import { getSettings } from '../utils/settings';
 import { plainText } from '../utils/text';
+import { useOverArt } from '../utils/useOverArt';
 import { lookUpWatch, useWatch } from '../utils/useWatch';
 import Art from './Art';
 import { GlassButton } from './LiquidGlass';
@@ -24,7 +26,7 @@ export default function Hero({ items, onOpen, onSimilar, covered }) {
   const [leaving, setLeaving] = useState(null);
   const [moved, setMoved] = useState(false);
   const origin = useRef({ x: 0.5, y: 0.85 });
-  const [playing, setPlaying] = useState(() => !stillPreferred());
+  const [playing, setPlaying] = useState(() => getSettings().autoplay && !stillPreferred());
   const [held, setHeld] = useState(false);
   const [visible, setVisible] = useState(true);
   const root = useRef(null);
@@ -51,6 +53,8 @@ export default function Hero({ items, onOpen, onSimilar, covered }) {
     const timer = setTimeout(() => setLeaving(null), WORDS_OUT_MS);
     return () => clearTimeout(timer);
   }, [leaving]);
+
+  useOverArt(root);
 
   // Off screen or behind a title page, the slides wait.
   useEffect(() => {
@@ -200,8 +204,10 @@ function PauseButton({ playing, onToggle }) {
 }
 
 export function HeroSkeleton() {
+  const root = useRef(null);
+  useOverArt(root);
   return (
-    <div className="hero" aria-hidden="true">
+    <div ref={root} className="hero" aria-hidden="true">
       <div className="gutter absolute inset-x-0 bottom-[clamp(5.5rem,13svh,8.5rem)]">
         <div className="skeleton h-24 w-[min(80%,28rem)]" />
         <div className="skeleton mt-6 h-5 w-[min(90%,36rem)]" />

@@ -26,6 +26,9 @@ def normalize(text: str) -> str:
 class SuggestTables:
     def __init__(self, catalog: pd.DataFrame):
         self.titles = catalog["title"].fillna("").astype(str).str.strip().map(normalize).reset_index(drop=True)
+        # "기생충" finds Parasite, and "la casa de papel" Money Heist.
+        originals = catalog["original_title"] if "original_title" in catalog else pd.Series("", index=catalog.index)
+        self.originals = originals.fillna("").astype(str).str.strip().map(normalize).reset_index(drop=True)
         names = catalog["creators"].fillna("").astype(str).reset_index(drop=True).str.split(",").explode().str.strip()
         names = names[names.ne("")]
         # One entry per distinct person, and which catalogue rows each is on.
@@ -72,16 +75,20 @@ def suggest(recommender: Any, query: str, audience: AudienceContext, limit: int 
     visible = recommender.eligible_mask(audience)
     prominence = recommender._prominence_array()
 
-    matches = np.flatnonzero(tables.titles.str.contains(wanted, regex=False).to_numpy())
-    ranked = sorted(
-        matches.tolist(),
-        key=lambda row: (_closeness(tables.titles.iat[row], wanted), -prominence[row]),
-    )
+    near = {
+        row: min(_closeness(name, wanted) for name in (tables.titles.iat[row], tables.originals.iat[row]) if wanted in name)
+        for names in (tables.titles, tables.originals)
+        for row in np.flatnonzero(names.str.contains(wanted, regex=False).to_numpy()).tolist()
+    }
+    ranked = sorted(near, key=lambda row: (near[row], -prominence[row]))
 
     def title(row: int) -> dict[str, Any]:
         record = catalog.iloc[row]
         kind = str(record.get("content_type", "") or "").capitalize()
         genre = str(record.get("categories", "") or "").split(",")[0].strip()
+        # Why this one is here, when what was typed is not in the title it is listed under.
+        if wanted not in tables.titles.iat[row]:
+            genre = str(record["original_title"]).strip()
         image = record.get("image_url", "")
         return {
             "label": str(record["title"]).strip(),
@@ -107,7 +114,7 @@ def suggest(recommender: Any, query: str, audience: AudienceContext, limit: int 
     if audience.age is None and not audience.safe_mode:
         minimum_age, _, content_types = recommender._eligibility_columns
         for row in ranked:
-            if len(hidden) >= MAX_HIDDEN or _closeness(tables.titles.iat[row], wanted) > 1:
+            if len(hidden) >= MAX_HIDDEN or near[row] > 1:
                 break
             in_domain = audience.domain is None or content_types[row] in audience.allowed_content_types
             if visible[row] or not in_domain:

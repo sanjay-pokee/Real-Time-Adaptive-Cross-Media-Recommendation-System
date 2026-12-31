@@ -1,22 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { apiErrorMessage, deleteAccount } from '../api/client';
-import Avatar from './Avatar';
 
 /**
- * The header's account chip, and the dialog it opens: who is signed in, what
+ * A button, such as the header's account chip, and the dialog it opens: who is signed in, what
  * is stored about them, and the way to remove all of it.
  *
  * A native <dialog> opened with showModal(), deliberately, not a custom
  * overlay: the browser makes the page inert, keeps focus inside, closes on Esc
  * or the back gesture, and returns focus to the chip that opened it.
  *
- * The chip opens the dialog directly rather than through an `open` prop.
+ * The button opens the dialog directly rather than through an `open` prop.
  * Esc closes it outside React, and mirroring that back into state through the
- * close event left a window where the chip set `open` to a value React
+ * close event left a window where the button set `open` to a value React
  * already held, so a click right after Esc did nothing.
  */
-export default function AccountDialog({ user, chip, onDeleted }) {
+export default function AccountDialog({ user, onDeleted, className = '', label, children }) {
   const ref = useRef(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,9 +48,7 @@ export default function AccountDialog({ user, chip, onDeleted }) {
 
   return (
     <>
-      <button type="button" onClick={() => ref.current?.showModal()} className="rounded-full" aria-label={`Your account, ${chip.label}`}>
-        <Avatar user={chip} />
-      </button>
+      <button type="button" onClick={() => ref.current?.showModal()} className={className} aria-label={label}>{children}</button>
 
       <dialog ref={ref} className="sheet" aria-labelledby="account-dialog-title" closedby="any">
         <div className="flex items-center justify-between gap-3 px-6 pt-5">

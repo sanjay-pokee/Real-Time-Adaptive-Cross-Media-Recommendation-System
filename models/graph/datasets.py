@@ -46,6 +46,8 @@ _TIME_COLS = ("timestamp", "unixreviewtime", "time", "unix_time")
 # The column contract every downstream stage expects; also the cache marker.
 PREPARED_COLUMNS = ["user_id", "entity_id", "event_type", "event_value", "timestamp"]
 PREPARED_KEY_COLUMNS = {"user_id", "entity_id", "event_type"}
+# The filter of a domain too small for the usual one (``min_users``).
+SMALL_CORE = 5
 
 
 # ---------------------------------------------------------------------------
@@ -237,8 +239,9 @@ def prepare_interactions(
     item_core: int = 10,
     max_users: int = 0,
     seed: int = 42,
+    min_users: int = 0,
 ) -> pd.DataFrame:
-    """Full pipeline: read -> binarise positives -> k-core -> optional subsample.
+    """Full pipeline: read -> binarise positives -> ``filter_interactions``.
 
     Returns a DataFrame with columns:
         user_id, entity_id, event_type, event_value, timestamp
@@ -262,10 +265,33 @@ def prepare_interactions(
     del raw
 
     positives = positives.drop_duplicates(subset=["user_id", "entity_id"], keep="last")
+    prepared = filter_interactions(positives, user_core, item_core, max_users, seed, min_users)
+    print(f"[datasets] prepared in {time.perf_counter() - started:.1f}s total", flush=True)
+    return prepared
 
+
+def filter_interactions(
+    positives: pd.DataFrame,
+    user_core: int = 10,
+    item_core: int = 10,
+    max_users: int = 0,
+    seed: int = 42,
+    min_users: int = 0,
+) -> pd.DataFrame:
+    """k-core -> optional subsample, for distinct (user, item) pairs with a timestamp.
+
+    With ``min_users``, a domain the core filter leaves with fewer users is filtered at
+    ``SMALL_CORE`` instead, so that one rule covers large and small domains.
+    """
     # 1. Establish a dense core on the FULL user base first.
     stage = time.perf_counter()
-    positives = k_core_filter(positives, user_core=user_core, item_core=item_core)
+    dense = k_core_filter(positives, user_core=user_core, item_core=item_core)
+    if min_users and dense["user_id"].nunique() < min_users:
+        print(f"[datasets] {user_core}/{item_core}-core leaves {dense['user_id'].nunique():,} users, "
+              f"fewer than {min_users:,}: using {SMALL_CORE}-core", flush=True)
+        user_core = item_core = SMALL_CORE
+        dense = k_core_filter(positives, user_core=user_core, item_core=item_core)
+    positives = dense
     print(
         f"[datasets] {user_core}/{item_core}-core kept {len(positives):,} rows "
         f"in {time.perf_counter() - stage:.1f}s",
@@ -293,11 +319,7 @@ def prepare_interactions(
             "or lower --user-core / --item-core."
         )
 
-    positives["event_type"] = "like"
-    positives["event_value"] = 1.0
-    prepared = positives[PREPARED_COLUMNS]
-    print(f"[datasets] prepared in {time.perf_counter() - started:.1f}s total", flush=True)
-    return prepared
+    return positives.assign(event_type="like", event_value=1.0)[PREPARED_COLUMNS]
 
 
 def _cache_columns(path: Path) -> set[str]:
@@ -388,6 +410,8 @@ def main() -> None:
     parser.add_argument("--user-core", type=int, default=10)
     parser.add_argument("--item-core", type=int, default=10)
     parser.add_argument("--max-users", type=int, default=0, help="0 = keep all users")
+    parser.add_argument("--min-users", type=int, default=0,
+                        help=f"use {SMALL_CORE}-core instead if fewer users than this are left")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--out",
@@ -404,6 +428,7 @@ def main() -> None:
         item_core=args.item_core,
         max_users=args.max_users,
         seed=args.seed,
+        min_users=args.min_users,
     )
     print("after filtering:")
     print("  " + describe(prepared))

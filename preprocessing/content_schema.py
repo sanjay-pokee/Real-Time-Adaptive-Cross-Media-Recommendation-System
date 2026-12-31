@@ -38,8 +38,13 @@ AUDIENCE_COLUMNS = ["domain", "maturity", "audience_min_age", "risk_tier"]
 # source ships nothing equivalent, and those rows carry an empty string.
 MEDIA_COLUMNS = ["backdrop_url"]
 
+# The language a film, show, song or book was made in, as an ISO 639 code (the names are in
+# backend/languages.py), and its title there where that differs: "La casa de papel" for Money
+# Heist. Empty for products, and wherever the source does not say.
+LANGUAGE_COLUMNS = ["language", "original_title"]
+
 # The full on-disk catalog schema.
-CATALOG_COLUMNS = CONTENT_COLUMNS + AUDIENCE_COLUMNS + MEDIA_COLUMNS
+CATALOG_COLUMNS = CONTENT_COLUMNS + AUDIENCE_COLUMNS + MEDIA_COLUMNS + LANGUAGE_COLUMNS
 
 # Columns that must always be present and non-empty for a valid row.
 REQUIRED_NON_EMPTY = ["global_id", "title", "embedding_text", "text_hash"]

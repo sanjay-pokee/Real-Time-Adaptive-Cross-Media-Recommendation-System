@@ -17,6 +17,7 @@ from preprocessing.content_schema import (
     AUDIENCE_COLUMNS,
     CATALOG_COLUMNS,
     CONTENT_COLUMNS,
+    LANGUAGE_COLUMNS,
     MEDIA_COLUMNS,
 )
 
@@ -30,7 +31,7 @@ def test_catalog_schema_extends_rather_than_replaces_the_base():
     """
     assert CATALOG_COLUMNS[: len(CONTENT_COLUMNS)] == CONTENT_COLUMNS
     assert (
-        CATALOG_COLUMNS[len(CONTENT_COLUMNS) :] == AUDIENCE_COLUMNS + MEDIA_COLUMNS
+        CATALOG_COLUMNS[len(CONTENT_COLUMNS) :] == AUDIENCE_COLUMNS + MEDIA_COLUMNS + LANGUAGE_COLUMNS
     )
     # No column is declared twice across the three groups.
     assert len(set(CATALOG_COLUMNS)) == len(CATALOG_COLUMNS)

@@ -115,7 +115,7 @@ export default function OnboardingPage({ user, onDone }) {
       </main>
 
       {/* Fixed, so the count and Continue stay in reach while scrolling the pictures. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-[oklch(12%_0.008_262/0.94)] to-transparent pb-5 pt-16">
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-bg via-[color-mix(in_oklab,var(--bg)_94%,transparent)] to-transparent pb-5 pt-16">
         <div className="gutter mx-auto flex max-w-[1500px] flex-wrap items-center gap-3">
           <p className="num min-w-0 flex-1 text-lg font-semibold" aria-live="polite">
             {error

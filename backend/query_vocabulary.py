@@ -21,6 +21,7 @@ catalogue rows use each word and answers two questions from that:
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import product
 
@@ -73,6 +74,7 @@ class QueryVocabulary:
         fulltext: pd.Series,
         titles: pd.Series,
         creators: pd.Series,
+        known: Iterable[str] = (),
     ) -> QueryVocabulary:
         """Count words per row from the recommender's lookup haystacks.
 
@@ -80,6 +82,9 @@ class QueryVocabulary:
         accents, punctuation as spaces), so a query word and a catalogue word
         compare directly. Counting rows rather than occurrences keeps one
         listing that repeats a word forty times from making it common.
+
+        ``known`` words mean something to the search although few titles use them:
+        "kollywood" is no typo of "hollywood", and "telgu" is one of "telugu".
         """
         rows: Counter = Counter()
         names: set[str] = set()
@@ -92,6 +97,10 @@ class QueryVocabulary:
             rows.update(words)
             names.update(name_words)
             bigrams.update(hash(pair) for pair in zip(title_words, title_words[1:]))
+
+        for word in known:
+            rows[word] = max(rows[word], KNOWN_ROWS)
+            names.add(word)
 
         targets: dict[int, list[str]] = {}
         for word, count in rows.items():

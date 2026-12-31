@@ -32,7 +32,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from backend import browse
+from backend import browse, languages
 from backend.app import domains
 from backend.audience import AudienceContext
 from backend.domains import get_registry
@@ -89,7 +89,28 @@ SHOWCASE = [
     "toy story",
     "marvel cinematic universe",
     "how to invest my money",
+    "tamil action movies",
+    "hindi songs by arijit singh",
+    "new hindi songs",
+    "anirudh songs",
+    "ar rahman songs",
+    "korean drama",
+    "anime",
+    "bollywood love stories",
+    "movies like parasite",
+    "songs from india",
+    "k-pop",
+    "god of mischief arrested by the time police",
+    "loki saves the multiverse",
+    "billionaire builds an iron suit in a cave",
+    "boy bitten by a spider becomes a hero",
+    "students fight to the death on an island",
+    "movies about robots",
 ]
+# What the page of a language offers to try (LANGUAGE_EXAMPLES in frontend/src/pages/Home.jsx).
+LANGUAGE_EXAMPLES = {"movie": ("{} action movies", "romantic {} movies"), "show": ("{} crime shows",), "music": ("new {} songs",),
+                     "book": ("{} books",)}
+LANGUAGE_FILES = SNAPSHOT.parent / "demo"
 SHOWCASE_AGES = (None, 18)
 # The app asks for age once and keeps the floor of the answer, so these are the ages it sends.
 ASKED_AGES = (18, 16, 13, 7, 5)
@@ -107,8 +128,9 @@ RESULT_FIELDS = (
 ITEM_FIELDS = (
     "global_id", "content_type", "source", "source_id", "title", "description", "creators", "categories",
     "release_date", "popularity", "backdrop_url", "rating", "image_url", "domain", "maturity",
-    "audience_min_age", "risk_tier",
+    "audience_min_age", "risk_tier", "language", "original_title",
 )
+OPTIONAL_FIELDS = ("language", "original_title")   # left out where empty
 
 
 class SnapshotRecommender(QdrantRecommender):
@@ -117,7 +139,7 @@ class SnapshotRecommender(QdrantRecommender):
     def __post_init__(self) -> None:
         self._assert_artifacts_exist()
         self.catalog = pd.read_csv(self.catalog_path, low_memory=False)
-        self.embedding_index = pd.read_csv(self.embedding_index_path)
+        self.embedding_index = pd.read_csv(self.embedding_index_path, low_memory=False)
         self.client = None
         self.model = self._load_model()
         self.graph_store = self._load_graph_store()
@@ -153,19 +175,66 @@ def _asked(age: str) -> str:
     return age and str(next(floor for floor in ASKED_AGES if floor <= max(int(age), ASKED_AGES[-1])))
 
 
+def record_page(rec: QdrantRecommender, content_type: str, age: int, language: str | None = None) -> dict[str, Any]:
+    """One front page, ids only."""
+    audience = AudienceContext(age=age)
+    hero = browse.hero_items(rec, audience, content_type or None, language=language)
+    rows = browse.browse_rows(rec, audience, content_type or None, language=language)
+    return {
+        "hero": [str(item["global_id"]) for item in hero],
+        "rows": [{**row, "items": [str(item["global_id"]) for item in row["items"]]} for row in rows],
+    }
+
+
+def ids_of(pages: dict[str, Any]) -> set[str]:
+    return {gid for page in pages.values() for gid in [*page["hero"], *(gid for row in page["rows"] for gid in row["items"])]}
+
+
 def record_browse(rec: QdrantRecommender) -> dict[str, Any]:
-    """Every front page ("<type>|<age>", ids only)."""
-    pages = {}
-    for content_type in ("", *browse.TYPE_ROWS):
-        for age in BROWSE_AGES:
-            audience = AudienceContext(age=age)
-            hero = [str(item["global_id"]) for item in browse.hero_items(rec, audience, content_type or None)]
-            rows = browse.browse_rows(rec, audience, content_type or None)
-            pages[f"{content_type}|{age}"] = {
-                "hero": hero,
-                "rows": [{**row, "items": [str(item["global_id"]) for item in row["items"]]} for row in rows],
-            }
-    return pages
+    """Every front page ("<type>|<age>"), with {language: titles} for the row of languages."""
+    return {
+        f"{content_type}|{age}": record_page(rec, content_type, age) | {
+            "languages": {entry["code"]: entry["titles"] for entry in browse.languages(rec, AudienceContext(age=age), content_type or None)}}
+        for content_type in ("", *browse.TYPE_ROWS) for age in BROWSE_AGES
+    }
+
+
+def demo_items(rec: QdrantRecommender, wanted: set[str]) -> dict[str, Any]:
+    positions = rec._catalog_position()
+    items = {}
+    for global_id in sorted(wanted & positions.keys()):
+        row = rec.catalog.iloc[positions[global_id]]
+        item = {field: _clean(row.get(field)) for field in ITEM_FIELDS}
+        item = {k: v for k, v in item.items() if k not in OPTIONAL_FIELDS or isinstance(v, str) and v}
+        if isinstance(item.get("description"), str) and len(item["description"]) > DESCRIPTION_CHARS:
+            item["description"] = item["description"][: DESCRIPTION_CHARS - 1].rstrip() + "…"
+        items[global_id] = item
+    return items
+
+
+def record_languages(rec: QdrantRecommender) -> int:
+    """A file for every language: its pages, the answers to its examples and their items. Loaded when it is asked for."""
+    listed = browse.languages(rec, AudienceContext(age=BROWSE_AGES[0]))
+    written = set()
+    for entry in listed:
+        code, name = entry["code"], entry["name"].lower()
+        pages = {f"{content_type}|{age}": record_page(rec, content_type, age, code)
+                 for content_type in ("", *entry["types"]) for age in BROWSE_AGES}
+        searches = {}
+        for query in (example.format(name) for kind in entry["types"] for example in LANGUAGE_EXAMPLES[kind]):
+            results = rec.recommend(query, top_k=RECOMMEND_TOP_K, audience=AudienceContext(age=BROWSE_AGES[0]))
+            searches[query] = [_slim(result) for result in results]
+        shown = ids_of(pages) | {result["global_id"] for results in searches.values() for result in results}
+        LANGUAGE_FILES.mkdir(exist_ok=True)
+        path = LANGUAGE_FILES / f"language-{code}.json"
+        path.write_text(json.dumps({"pages": pages, "searches": searches, "items": demo_items(rec, shown)},
+                                   ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        written.add(path)
+    for path in LANGUAGE_FILES.glob("language-*.json"):
+        if path not in written:
+            path.unlink()
+    print(f"languages: {len(written)} files, {sum(path.stat().st_size for path in written) / 1e6:.1f} MB")
+    return len(written)
 
 
 def main() -> None:
@@ -216,8 +285,8 @@ def main() -> None:
             print(f"  searches {number}/{len(recommend_keys)}")
 
     pages = record_browse(rec)
-    shown.update(gid for page in pages.values() for gid in page["hero"])
-    shown.update(gid for page in pages.values() for row in page["rows"] for gid in row["items"])
+    record_languages(rec)
+    shown |= ids_of(pages)
     # What the home page shows gets the list for All only: the page has hundreds of titles.
     from_browse = {
         f"{gid}|{asked}"
@@ -252,25 +321,15 @@ def main() -> None:
         if number % 50 == 0:
             print(f"  more-like-this {number}/{len(keys)}")
 
-    positions = rec._catalog_position()
-    items = {}
-    for global_id in sorted(shown):
-        position = positions.get(global_id)
-        if position is None:
-            continue
-        row = rec.catalog.iloc[position]
-        item = {field: _clean(row.get(field)) for field in ITEM_FIELDS}
-        item = {k: (None if isinstance(v, float) and v != v else v) for k, v in item.items()}
-        if isinstance(item.get("description"), str) and len(item["description"]) > DESCRIPTION_CHARS:
-            item["description"] = item["description"][: DESCRIPTION_CHARS - 1].rstrip() + "…"
-        items[global_id] = item
-
+    items = demo_items(rec, shown)
     snapshot = {"recommend": recommend, "similar": similar, "items": items}
-    on_front = {gid for page in pages.values() for gid in [*page["hero"], *(gid for row in page["rows"] for gid in row["items"])]}
+    on_front = ids_of(pages)
     front = {
         "health": {"status": "ok"},
         "domains": domains().model_dump(),
         "browse": pages,
+        "language_names": {code: languages.language_name(code) for page in pages.values() for code in page["languages"]},
+        "language_words": languages.search_words(),
         "items": {gid: item for gid, item in items.items() if gid in on_front},
     }
     for path, content in ((SNAPSHOT, snapshot), (FRONT, front)):

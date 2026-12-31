@@ -21,6 +21,7 @@ InteractionType = Literal[
     "click",
     "like",
     "bookmark",
+    "watch_later",
     "rating",
     "skip",
     "complete",
@@ -100,6 +101,9 @@ class RecommendationItem(BaseModel):
     maturity: str = ""
     audience_min_age: int | str = ""
     risk_tier: int | str = ""
+    # ISO 639 code of the language it was made in, and its title there when that differs.
+    language: str = ""
+    original_title: str = ""
     score: float
     # How this row was retrieved, when it was not the vector search: "creator"
     # for a cast/director hit, "title" for an exact or contained title, and
@@ -178,6 +182,7 @@ class UserInteractionState(BaseModel):
     view: bool = False
     like: bool = False
     bookmark: bool = False
+    watch_later: bool = False
     skip: bool = False
     complete: bool = False
     # Last rating (1-5), or 0 if none
@@ -217,9 +222,35 @@ class BrowseRow(BaseModel):
     items: list[BrowseItem]
 
 
+class LanguageSummary(BaseModel):
+    """A language with a page of its own, and how many titles it has there."""
+
+    code: str
+    name: str
+    titles: int
+    # The kinds of title that fill a row there.
+    types: list[str]
+
+
 class BrowseResponse(BaseModel):
     hero: list[BrowseItem] = []
     rows: list[BrowseRow]
+    languages: list[LanguageSummary] = []
+
+
+class Shelf(BaseModel):
+    """Titles someone keeps for one reason, latest first."""
+
+    items: list[BrowseItem]
+    # How many more there are for someone who sets an age; 0 when one is set.
+    hidden: int = 0
+
+
+class LibraryResponse(BaseModel):
+    liked: Shelf
+    saved: Shelf
+    watch_later: Shelf
+    finished: Shelf
 
 
 class DomainSummary(BaseModel):

@@ -11,6 +11,10 @@ through a shared actor or director. Placeholder credits ("Various", "N/A") name 
 and are dropped. An item whose store field credits no one (a brand, as on every Health
 & Household item) keeps exactly its entities.
 
+On a music album the store string is the artist, with a role ("John Barry (Composer)") or
+without one ("Miles Davis   Format: Vinyl"). Items under "CDs & Vinyl" therefore also get a
+``PERFORMED_BY@person:<name>`` node per artist, the relation songs have in the deployed graph.
+
 The cross-domain benchmark uses the same credit parser, and ``genre_labels`` to link
 genres across domains.
 """
@@ -38,6 +42,10 @@ PLACEHOLDER_NAMES = frozenset({
 _STORE_TAIL = re.compile(r"(?:^|\s+)(?:Format|Rated)\s*:.*$", re.S)
 _MORE = re.compile(r"&\s*\d+\s*more", re.I)
 _CREDIT = re.compile(r"([^()]+?)\s*\(([A-Za-z ]+)\)")
+
+ALBUM = "cat:cds & vinyl"  # the category entity every music album has
+ALBUM_ROLES = frozenset({"artist", "performer", "composer", "conductor", "orchestra", "contributor"})
+_ALBUM_CREDIT = re.compile(r"([^()]+?)\s*\(([A-Za-z ,]+)\)")  # one credit may hold several roles
 _SPACES = re.compile(r"\s+")
 
 
@@ -66,6 +74,20 @@ def store_credits(store: str) -> list[tuple[str, str]]:
     return credits
 
 
+def album_artists(store: str) -> list[str]:
+    """Artist names from a music album's ``store`` string.
+
+    Names without any role ("Al Di Meola   Paco de Lucia   Format: Audio CD") are artists too;
+    once the string gives roles, only the musical ones in ``ALBUM_ROLES`` count.
+    """
+    text = _MORE.sub(" ", _STORE_TAIL.sub("", str(store or "")))
+    credited = _ALBUM_CREDIT.findall(text)
+    names = [name for name, roles in credited
+             if ALBUM_ROLES & {role.strip().lower() for role in roles.split(",")}] if credited else re.split(r"\s{2,}", text)
+    found = dict.fromkeys(_person_name(name) for name in names)
+    return [name for name in found if len(name) >= 2 and name not in PLACEHOLDER_NAMES]  # two letters are enough for U2
+
+
 def genre_labels(categories: str) -> set[str]:
     """Category labels, with "A & B" also split into A and B.
 
@@ -92,6 +114,8 @@ def with_people(entities: list[set[str]], stores: Iterable[str]) -> list[set[str
     the one ``entities`` already gives, and any difference elsewhere comes from people.
     """
     return [
-        found | {f"{relation}@person:{name}" for name, relation in store_credits(store)}
+        found
+        | {f"{relation}@person:{name}" for name, relation in store_credits(store)}
+        | ({f"PERFORMED_BY@person:{name}" for name in album_artists(store)} if ALBUM in found else set())
         for found, store in zip(entities, stores)
     ]

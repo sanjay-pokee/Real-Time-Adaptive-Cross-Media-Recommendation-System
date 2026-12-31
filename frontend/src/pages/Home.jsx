@@ -1,4 +1,4 @@
-import { ArrowUpRight, RefreshCw, ShieldAlert } from 'lucide-react';
+import { ArrowUpRight, Languages, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { checkHealth, getDomains } from '../api/client';
 import AdvisoryBanner from '../components/AdvisoryBanner';
@@ -6,18 +6,25 @@ import AgeDialog from '../components/AgeDialog';
 import ContentFilter from '../components/ContentFilter';
 import FiltersSheet from '../components/FiltersSheet';
 import Hero, { HeroSkeleton } from '../components/Hero';
+import LanguageRow from '../components/LanguageRow';
+import LanguagesPage from '../components/LanguagesPage';
+import LibraryPage from '../components/LibraryPage';
 import { PeopleRow } from '../components/People';
 import { LeadResult, ResultCard, ResultsSkeleton } from '../components/ResultCard';
 import Row, { RowSkeleton } from '../components/Row';
 import SearchBar from '../components/SearchBar';
+import SettingsPage from '../components/SettingsPage';
 import Sheet from '../components/Sheet';
 import StudioRow from '../components/StudioRow';
+import StudiosPage from '../components/StudiosPage';
 import TitlePage from '../components/TitlePage';
 import Toast from '../components/Toast';
 import TopNav, { BottomNav } from '../components/TopNav';
 import { contentTypeLabel } from '../utils/contentTypes';
 import { tinyArtUrl } from '../utils/images';
+import { languageName, languageTag, nativeName } from '../utils/languages';
 import { tintPage } from '../utils/palette';
+import { useSettings } from '../utils/settings';
 import { createToast } from '../utils/toast';
 import { useBrowse } from '../utils/useBrowse';
 import { usePlace } from '../utils/usePlace';
@@ -37,11 +44,20 @@ const EXAMPLES = [
   'movies like inception',
   'space adventure with aliens',
   'gangster in england with brothers who wears caps',
+  'tamil action movies',
+  'hindi songs by arijit singh',
   'how to invest my money',
   'Christopher Nolan',
 ];
 
+// A language's own, with its name in place of the star, for the kinds of title it has.
+// The demo records them: scripts/record_demo_snapshot.py.
+const LANGUAGE_EXAMPLES = {
+  movie: ['* action movies', 'romantic * movies'], show: ['* crime shows'], music: ['new * songs'], book: ['* books'],
+};
+
 const NO_TYPES = [];
+const PAGE_NAMES = { languages: 'Languages', studios: 'Studios', library: 'My library', settings: 'Settings' };
 
 export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) {
   const viewer = viewerKey(authenticatedUser);
@@ -58,7 +74,7 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
 
   const [userId, setUserId] = useState(authenticatedUser.id);
   const [domain, setDomain] = useState(null);
-  const [topK, setTopK] = useState(10);
+  const { topK } = useSettings();
   const [catalog, setCatalog] = useState({ domains: [], content_types: [] });
   const [status, setStatus] = useState('checking');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -101,11 +117,12 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
   useEffect(() => { connect(); }, [connect]);
 
   const browse = useBrowse({
-    type: page.kind === 'browse' ? page.type : null,
+    type: page.kind === 'search' ? null : page.type ?? null,
+    language: page.language || null,
     age: audience.age,
     safeMode: audience.safeMode,
     userId,
-    enabled: page.kind === 'browse',
+    enabled: page.kind === 'browse' || page.kind === 'languages',
   });
 
   const activeDomain = catalog.domains.find((entry) => entry.name === domain) || null;
@@ -128,7 +145,10 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
     openPage({ kind: 'search', query, type: null, ...options });
   }, [openPage, viewer]);
 
-  const navigate = useCallback((type) => openPage({ kind: 'browse', type }), [openPage]);
+  /** To a section by its type, or to a page such as { kind: 'library' }. */
+  const navigate = useCallback((to) => openPage(to?.kind ? to : { kind: 'browse', type: to }), [openPage]);
+  // From the page of films to the films of that language.
+  const openLanguage = useCallback((language) => openPage({ kind: 'browse', type: page.type ?? null, language }), [openPage, page.type]);
   const openSimilar = useCallback((item) => openTitle(item, { focus: 'similar' }), [openTitle]);
 
   // "/" and the menu's search button use the box on the page while it is in view.
@@ -149,7 +169,8 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
   }, [startSearch]);
 
   useEffect(() => {
-    const place = title?.title || (page.kind === 'search' ? page.query : page.type && contentTypeLabel(page.type));
+    const section = [languageName(page.language), page.type && contentTypeLabel(page.type)].filter(Boolean).join(' ');
+    const place = title?.title || PAGE_NAMES[page.kind] || (page.kind === 'search' ? page.query : section);
     document.title = place ? `${place} | Nexus` : 'Nexus';
   }, [title, page]);
 
@@ -177,7 +198,6 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
         onNavigate={navigate}
         onSearch={startSearch}
         onFilters={() => setFiltersOpen(true)}
-        onLogout={onLogout}
         onAccountDeleted={onAccountDeleted}
       />
       <BottomNav page={page} onNavigate={navigate} />
@@ -185,14 +205,44 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
       <main>
         {page.kind === 'browse' ? (
           <BrowsePage
-            key={String(page.type)}
+            key={`${page.type}|${page.language || ''}`}
             {...{ browse, page, searchBox, pageSearch, offline, covered, audience, followed }}
             onOpen={openTitle}
             onPerson={openPerson}
             onStudio={openStudio}
             onSimilar={openSimilar}
+            onLanguage={openLanguage}
+            onType={(type) => updatePage({ type })}
+            onAllLanguages={() => navigate({ kind: 'languages', type: page.type })}
+            onAllStudios={() => navigate({ kind: 'studios' })}
             onSetAge={() => setAskAgain(true)}
             onRetry={() => { connect(); browse.retry(); }}
+          />
+        ) : page.kind === 'languages' ? (
+          <LanguagesPage languages={browse.languages} status={browse.status} type={page.type ?? null} onType={(type) => updatePage({ type })} onLanguage={openLanguage}>
+            {offline || browse.status === 'error' ? <Offline onRetry={() => { connect(); browse.retry(); }} /> : null}
+          </LanguagesPage>
+        ) : page.kind === 'studios' ? (
+          <StudiosPage onStudio={openStudio} />
+        ) : page.kind === 'library' ? (
+          <LibraryPage
+            {...{ userId, audience, followed, offline }}
+            shelf={page.shelf}
+            owner={activeUser}
+            onShelf={(shelf) => updatePage({ shelf })}
+            onOpen={openTitle}
+            onPerson={openPerson}
+            onSetAge={() => setAskAgain(true)}
+            onBrowse={() => navigate(null)}
+          />
+        ) : page.kind === 'settings' ? (
+          <SettingsPage
+            {...{ audience, onAudience, users, userId, recent, status, onLogout, onAccountDeleted }}
+            user={authenticatedUser}
+            onUser={setUserId}
+            onForget={searchBox.onForget}
+            topResult={search.results[0] || null}
+            onRetry={connect}
           />
         ) : (
           <SearchPage
@@ -242,8 +292,6 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
         domains={catalog.domains}
         domain={domain}
         onDomain={setDomain}
-        topK={topK}
-        onTopK={setTopK}
         users={users}
         userId={userId}
         onUser={setUserId}
@@ -269,13 +317,18 @@ export default function Home({ authenticatedUser, onLogout, onAccountDeleted }) 
   );
 }
 
-function BrowsePage({ browse, page, searchBox, pageSearch, offline, covered, audience, followed, onOpen, onPerson, onStudio, onSimilar, onSetAge, onRetry }) {
-  const { hero, liked, status } = browse;
+function BrowsePage({
+  browse, page, searchBox, pageSearch, offline, covered, audience, followed,
+  onOpen, onPerson, onStudio, onSimilar, onLanguage, onType, onAllLanguages, onAllStudios, onSetAge, onRetry,
+}) {
+  const { hero, liked, languages, status } = browse;
+  const { language } = page;
+  const kinds = languages.find(({ code }) => code === language)?.types || NO_TYPES;
   // What someone likes comes right after the charts everyone sees.
-  const lead = page.type ? 1 : 2;
+  const lead = page.type || language ? 1 : 2;
   const rows = [...browse.rows.slice(0, lead), ...liked, ...browse.rows.slice(lead)];
   const empty = status === 'ready' && !rows.length;
-  const screen = page.type === null || page.type === 'movie' || page.type === 'show';
+  const screen = !language && (page.type === null || page.type === 'movie' || page.type === 'show');
 
   return (
     <>
@@ -286,12 +339,18 @@ function BrowsePage({ browse, page, searchBox, pageSearch, offline, covered, aud
       <div ref={pageSearch} className={`gutter relative z-20 mx-auto w-full max-w-[calc(56rem+2*var(--gutter))] ${hero.length || status === 'loading' ? '-mt-9' : ''}`}>
         <SearchBar {...searchBox} disabled={offline} />
       </div>
-      <Examples onSearch={searchBox.onSearch} />
+      {language ? (
+        <LanguageHeading code={language} type={page.type} types={kinds} onType={onType} onAll={onAllLanguages} />
+      ) : null}
+      <Examples
+        examples={language ? kinds.flatMap((kind) => LANGUAGE_EXAMPLES[kind] || []).map((example) => example.replace('*', languageName(language).toLowerCase())) : EXAMPLES}
+        onSearch={searchBox.onSearch}
+      />
 
       {offline || status === 'error' ? (
         <Offline onRetry={onRetry} />
       ) : empty ? (
-        <Message title={`${contentTypeLabel(page.type)} is for viewers aged 18 and over`}>
+        <Message title={language ? `Nothing in ${languageName(language)} for this age` : `${contentTypeLabel(page.type)} is for viewers aged 18 and over`}>
           <p>{audience.safeMode ? 'Family mode is on, which hides it.' : audience.age === null ? 'Tell us your age to see it.' : `Your age is set to ${audience.age}.`}</p>
           <button type="button" className="btn btn-primary mt-6" onClick={onSetAge}>Set age</button>
         </Message>
@@ -302,8 +361,9 @@ function BrowsePage({ browse, page, searchBox, pageSearch, offline, covered, aud
             : rows.map((row, index) => (
               <Fragment key={row.title}>
                 <Row row={row} onOpen={onOpen} deferred={index > 1} />
+                {index === lead - 1 && <LanguageRow languages={languages} current={language} onLanguage={onLanguage} onAll={onAllLanguages} />}
                 {index === lead - 1 && page.type === null && <Followed people={followed} audience={audience} onOpen={onOpen} onPerson={onPerson} />}
-                {index === lead && screen && <StudioRow onStudio={onStudio} />}
+                {index === lead && screen && <StudioRow onStudio={onStudio} onAll={onAllStudios} />}
               </Fragment>
             ))}
         </div>
@@ -328,10 +388,28 @@ function FollowedRow({ person, audience, onOpen }) {
   return items.length > 2 ? <Row row={{ title: `From ${person.name}`, items: items.slice(0, 18) }} onOpen={onOpen} deferred /> : null;
 }
 
-function Examples({ onSearch }) {
+/** The name of a language's page, and the kinds of title it has. */
+function LanguageHeading({ code, type, types, onType, onAll }) {
+  const name = languageName(code);
+  const own = nativeName(code);
   return (
-    <div className="gutter mx-auto mt-6 flex max-w-[calc(74rem+2*var(--gutter))] gap-x-2 gap-y-2.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap lg:justify-center" role="group" aria-label="Things to try">
-      {EXAMPLES.map((example) => (
+    <header className="gutter mt-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+      <h2 className="display text-[clamp(2.1rem,4.4vw,4rem)]">
+        {name}
+        {own && own !== name && <span lang={languageTag(code)} dir="auto" className="ml-4 text-[0.62em] text-ink-muted">{own}</span>}
+      </h2>
+      <div className="flex flex-wrap items-center gap-3">
+        <ContentFilter value={type} onChange={onType} contentTypes={types} label="Kind of title" />
+        <button type="button" className="btn btn-ghost" onClick={onAll}><Languages size={17} aria-hidden="true" /> All languages</button>
+      </div>
+    </header>
+  );
+}
+
+function Examples({ examples, onSearch }) {
+  return (
+    <div className="gutter mx-auto mt-6 flex max-w-[calc(74rem+2*var(--gutter))] gap-x-2 gap-y-2.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] lg:flex-wrap lg:justify-center" role="group" aria-label="Things to try">
+      {examples.map((example) => (
         <button key={example} type="button" className="pill flex-none" onClick={() => onSearch(example)}>{example}</button>
       ))}
     </div>
@@ -363,7 +441,7 @@ function SearchPage({
         value={contentType}
         onChange={onType}
         contentTypes={offeredTypes}
-        className="gutter mt-5 overflow-x-auto [scrollbar-width:none] lg:justify-center"
+        className="gutter mt-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] lg:justify-center"
       />
 
       <div className="gutter mt-10">

@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from backend.audience import AudienceContext
+from backend.languages import INDIAN, NAMES, language_name
 from backend.qdrant_recommender import QdrantRecommender, drop_duplicate_works
 
 ROW_ITEMS = 18
@@ -26,7 +27,12 @@ HERO_ITEMS = 6
 HERO_POOL = 60
 # Best-known items kept per (type, genre); an age limit then thins them out.
 POOL_ITEMS = 500
+# Two or three pictures in a full-width row read as something broken.
+FEWEST_IN_ROW = 5
 VISUAL_TYPES = ("movie", "show")
+# The types whose items are in a language.
+LANGUAGE_TYPES = ("movie", "show", "music", "book")
+FROM_ELSEWHERE = tuple(code for code in NAMES if code != "en")
 
 
 @dataclass(frozen=True)
@@ -38,6 +44,8 @@ class Row:
     newest: bool = False
     # Shown with large position numbers.
     ranked: bool = False
+    # Only items made in one of these. Empty takes every item.
+    languages: tuple[str, ...] = ()
 
 
 HOME_ROWS = (
@@ -46,8 +54,11 @@ HOME_ROWS = (
     Row("New films", "movie", newest=True),
     Row("Worlds beyond ours", "movie", "science fiction"),
     Row("Songs everyone knows", "music"),
+    Row("Indian cinema", "movie", languages=INDIAN),
     Row("Crime you can't switch off", "show", "crime"),
     Row("Books people keep talking about", "book"),
+    Row("Songs from India", "music", languages=INDIAN),
+    Row("Korean dramas", "show", "drama", languages=("ko",)),
     Row("Animated and wonderful", "movie", "animation"),
     Row("Laugh out loud", "movie", "comedy"),
     Row("Anime", "show", "anime"),
@@ -60,7 +71,9 @@ TYPE_ROWS = {
     "movie": (
         Row("Top 10 films", "movie", ranked=True),
         Row("New films", "movie", newest=True),
+        Row("Indian cinema", "movie", languages=INDIAN),
         Row("Edge of your seat", "movie", "action"),
+        Row("Far from Hollywood", "movie", languages=FROM_ELSEWHERE),
         Row("Worlds beyond ours", "movie", "science fiction"),
         Row("Laugh out loud", "movie", "comedy"),
         Row("Animated and wonderful", "movie", "animation"),
@@ -73,6 +86,8 @@ TYPE_ROWS = {
         Row("Top 10 shows", "show", ranked=True),
         Row("New shows", "show", newest=True),
         Row("Crime you can't switch off", "show", "crime"),
+        Row("Korean dramas", "show", "drama", languages=("ko",)),
+        Row("Indian shows", "show", languages=INDIAN),
         Row("Sci-fi and fantasy", "show", "sci-fi & fantasy"),
         Row("Comfort comedies", "show", "sitcom"),
         Row("Anime", "show", "anime"),
@@ -81,6 +96,7 @@ TYPE_ROWS = {
     ),
     "book": (
         Row("Books people keep talking about", "book", ranked=True),
+        Row("Written in another language", "book", languages=FROM_ELSEWHERE),
         Row("Fantasy", "book", "fantasy"),
         Row("Science fiction", "book", "science fiction"),
         Row("Mysteries", "book", "mystery"),
@@ -91,6 +107,9 @@ TYPE_ROWS = {
     ),
     "music": (
         Row("Songs everyone knows", "music", ranked=True),
+        Row("New songs", "music", newest=True),
+        Row("Songs from India", "music", languages=INDIAN),
+        Row("Far from the English charts", "music", languages=FROM_ELSEWHERE),
         Row("Pop", "music", "pop"),
         Row("Hip hop and rap", "music", "rap"),
         Row("Rock", "music", "rock"),
@@ -124,8 +143,31 @@ TYPE_ROWS = {
 }
 
 
+def language_rows(language: str, content_type: str | None = None) -> tuple[Row, ...]:
+    """The rows of one language's page, or of one type on it."""
+    name, only = language_name(language), (language,)
+    rows = (
+        Row(f"Top 10 {name} films", "movie", ranked=True, languages=only),
+        Row(f"{name} songs everyone knows", "music", languages=only),
+        Row(f"New {name} films", "movie", newest=True, languages=only),
+        Row(f"{name} shows", "show", languages=only),
+        Row(f"New {name} songs", "music", newest=True, languages=only),
+        Row(f"Written in {name}", "book", languages=only),
+        Row("Edge of your seat", "movie", "action", languages=only),
+        Row("Love stories", "movie", "romance", languages=only),
+        Row("Laugh out loud", "movie", "comedy", languages=only),
+        Row("Hard to guess", "movie", "thriller", languages=only),
+        Row("Lights on for these", "movie", "horror", languages=only),
+        Row(f"New {name} shows", "show", newest=True, languages=only),
+        Row("Comfort comedies", "show", "comedy", languages=only),
+        Row("Crime you can't switch off", "show", "crime", languages=only),
+        Row("Real life", "movie", "documentary", languages=only),
+    )
+    return tuple(row for row in rows if content_type in (None, row.content_type))
+
+
 class BrowseTables:
-    """Catalogue positions by type and genre, best known first."""
+    """Catalogue positions by type, genre and language, best known first."""
 
     def __init__(self, recommender: QdrantRecommender):
         catalog = recommender.catalog
@@ -136,6 +178,7 @@ class BrowseTables:
             return catalog[column].fillna("").astype(str).str.strip()
 
         self.types = text("content_type").str.lower().to_numpy()
+        self.languages = text("language").to_numpy()
         self.genres = ("," + text("categories").str.lower().str.replace(r"\s*,\s*", ",", regex=True) + ",").to_numpy()
         self.has_cover = text("image_url").ne("").to_numpy()
         self.has_photo = text("backdrop_url").ne("").to_numpy()
@@ -148,19 +191,21 @@ class BrowseTables:
         if cached is not None:
             return cached
         of_type = (self.types == row.content_type) & self.has_cover
+        if row.languages:
+            of_type &= np.isin(self.languages, row.languages)
         if row.newest:
             years = self.years[of_type]
             this_year = str(date.today().year)
             newest = max((year for year in np.unique(years) if year.isdigit() and year <= this_year), default="")
             of_type &= (self.years == newest) & (newest != "")
+        found = self.order[of_type[self.order]]
         if row.genre:
             wanted = f",{row.genre},"
-            of_type &= np.fromiter((wanted in genres for genres in self.genres), dtype=bool, count=len(self.genres))
+            found = found[[wanted in genres for genres in self.genres[found]]]
         if row.content_type == "finance":
             # Open Library files novels about debt under "finance"; a shelf of them helps nobody.
-            of_type &= np.fromiter(("fiction," not in genres.replace("nonfiction,", "") for genres in self.genres),
-                                   dtype=bool, count=len(self.genres))
-        self._pools[row] = self.order[of_type[self.order]][:POOL_ITEMS]
+            found = found[["fiction," not in genres.replace("nonfiction,", "") for genres in self.genres[found]]]
+        self._pools[row] = found[:POOL_ITEMS]
         return self._pools[row]
 
 
@@ -185,8 +230,31 @@ def _items(recommender: QdrantRecommender, positions: np.ndarray, audience: Audi
     return drop_duplicate_works(recommender._catalog_items(chosen, None, audience, limit * 2))[:limit]
 
 
+def languages(recommender: QdrantRecommender, audience: AudienceContext, content_type: str | None = None) -> list[dict[str, Any]]:
+    """The languages with enough here for a page of their own, most titles first.
+
+    ``types`` are the kinds of title that fill a row there, ``titles`` how many there are of
+    the kind asked for, or of all four.
+    """
+    tables = _tables(recommender)
+    held = recommender.eligible_mask(audience) & tables.has_cover & (tables.languages != "") & (tables.languages != "en")
+    counts: dict[str, dict[str, int]] = {}
+    for kind in LANGUAGE_TYPES:
+        for code, count in zip(*np.unique(tables.languages[held & (tables.types == kind)], return_counts=True)):
+            if language_name(str(code)):
+                counts.setdefault(str(code), {})[kind] = int(count)
+    listed = []
+    for code, by_type in counts.items():
+        types = [kind for kind, count in by_type.items() if count >= FEWEST_IN_ROW]
+        if content_type in types or content_type is None and types:
+            titles = by_type[content_type] if content_type else sum(by_type.values())
+            listed.append({"code": code, "name": language_name(code), "titles": titles, "types": types})
+    return sorted(listed, key=lambda entry: (-entry["titles"], entry["code"]))
+
+
 def hero_items(
-    recommender: QdrantRecommender, audience: AudienceContext, content_type: str | None = None, today: date | None = None
+    recommender: QdrantRecommender, audience: AudienceContext, content_type: str | None = None, today: date | None = None,
+    language: str | None = None,
 ) -> list[dict[str, Any]]:
     """Today's hero: well-known titles, with a wide photo when their type has one."""
     tables = _tables(recommender)
@@ -196,24 +264,31 @@ def hero_items(
         usable = np.isin(tables.types, wanted) & tables.has_photo
     else:
         usable = np.zeros(len(tables.types), dtype=bool)
-        usable[tables.pool(TYPE_ROWS[content_type][0])] = True
+        first = language_rows(language, content_type) if language else TYPE_ROWS[content_type]
+        usable[tables.pool(first[0])] = True
+    if language:
+        usable &= tables.languages == language
     best = tables.order[(usable & allowed)[tables.order]][:HERO_POOL]
     if not best.size:
         return []
-    picker = random.Random(f"{today or date.today()}|{content_type or ''}")
+    picker = random.Random(f"{today or date.today()}|{content_type or ''}{language or ''}")
     picked = np.array(picker.sample(best.tolist(), min(HERO_ITEMS * 2, best.size)))
     return _items(recommender, picked, audience, HERO_ITEMS)
 
 
 def browse_rows(
-    recommender: QdrantRecommender, audience: AudienceContext, content_type: str | None = None
+    recommender: QdrantRecommender, audience: AudienceContext, content_type: str | None = None, language: str | None = None
 ) -> list[dict[str, Any]]:
-    """The rows for the front page, or for one type. An item appears in one unranked row only."""
+    """The rows for the front page, for one type or for one language. An item appears in one unranked row only."""
     tables = _tables(recommender)
     allowed = recommender.eligible_mask(audience)
     shown: set[str] = set()
     rows = []
-    for row in TYPE_ROWS[content_type] if content_type else HOME_ROWS:
+    if language:
+        wanted = language_rows(language, content_type)
+    else:
+        wanted = TYPE_ROWS[content_type] if content_type else HOME_ROWS
+    for row in wanted:
         pool = tables.pool(row)
         pool = pool[allowed[pool]]
         limit = 10 if row.ranked else ROW_ITEMS
@@ -221,8 +296,7 @@ def browse_rows(
         if not row.ranked:
             items = [item for item in items if item["global_id"] not in shown]
         items = items[:limit]
-        # Two or three pictures in a full-width row read as something broken.
-        if len(items) < 5:
+        if len(items) < FEWEST_IN_ROW:
             continue
         shown.update(item["global_id"] for item in items)
         rows.append({"title": row.title, "content_type": row.content_type, "ranked": row.ranked, "items": items})

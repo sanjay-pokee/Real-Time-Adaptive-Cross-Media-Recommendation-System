@@ -6,52 +6,59 @@
 
 /* ============================================================
    TOKENS
-   A near-black room with white controls. The only colour on the
-   page comes from the artwork: --art is read from the picture on
-   show and set on :root, and everything tinted follows it.
+   Two grounds, a near-black room and a light one, from one set of
+   names. The page's `color-scheme` picks between them: index.html
+   sets it from the theme chosen in Settings, before the first paint.
+   The only colour on the page comes from the artwork: --art is read
+   from the picture on show, and everything tinted follows it.
    ============================================================ */
 :root {
-  color-scheme: dark;
+  --bg: light-dark(oklch(97.4% 0.004 262), oklch(12% 0.008 262));
+  --surface: light-dark(oklch(100% 0 0), oklch(17% 0.01 262));
+  --surface-2: light-dark(oklch(99.4% 0.002 262), oklch(20% 0.011 262));
+  --surface-3: light-dark(oklch(95.5% 0.005 262), oklch(24% 0.012 262));
+  --surface-hover: light-dark(oklch(92% 0.007 262), oklch(29% 0.013 262));
 
-  --bg: oklch(12% 0.008 262);
-  --bg-clear: oklch(12% 0.008 262 / 0);
-  --surface: oklch(17% 0.01 262);
-  --surface-2: oklch(20% 0.011 262);
-  --surface-3: oklch(24% 0.012 262);
-  --surface-hover: oklch(29% 0.013 262);
+  --ink: light-dark(oklch(21% 0.014 262), oklch(98% 0.002 262));
+  --ink-muted: light-dark(oklch(43% 0.016 262), oklch(79% 0.012 262));
+  --ink-faint: light-dark(oklch(52% 0.016 262), oklch(66% 0.014 262));
 
-  --ink: oklch(98% 0.002 262);
-  --ink-muted: oklch(79% 0.012 262);
-  --ink-faint: oklch(66% 0.014 262);
+  /* Mixed with transparent for every tinted layer and hairline. */
+  --over: light-dark(oklch(42% 0.022 262), oklch(100% 0 0));
+  /* What is chosen, and the main button: the ink of the page, turned into a surface. */
+  --solid: light-dark(oklch(24% 0.014 262), oklch(100% 0 0));
+  --solid-end: light-dark(oklch(18% 0.014 262), oklch(94% 0.012 262));
+  --on-solid: light-dark(oklch(99% 0.002 262), oklch(16% 0.01 262));
+  --drop: light-dark(oklch(32% 0.03 262 / 0.34), oklch(0% 0 0 / 0.85));
 
-  --line: oklch(100% 0 0 / 0.1);
-  --line-strong: oklch(100% 0 0 / 0.24);
+  --line: color-mix(in oklab, var(--over) 10%, transparent);
+  --line-strong: light-dark(oklch(42% 0.022 262 / 0.42), oklch(100% 0 0 / 0.24));
 
-  --art: oklch(82% 0.09 215);
+  --art: light-dark(oklch(50% 0.1 215), oklch(82% 0.09 215));
   --accent: var(--art);
   --accent-2: var(--art);
-  --accent-ink: oklch(16% 0.02 262);
+  --accent-ink: light-dark(oklch(99% 0.002 262), oklch(16% 0.02 262));
   --accent-soft: color-mix(in oklab, var(--art) 16%, transparent);
 
-  --ok: oklch(82% 0.15 155);
-  --warn: oklch(85% 0.14 88);
-  --bad: oklch(74% 0.16 22);
+  --ok: light-dark(oklch(50% 0.13 155), oklch(82% 0.15 155));
+  --warn: light-dark(oklch(54% 0.12 75), oklch(85% 0.14 88));
+  --bad: light-dark(oklch(52% 0.19 25), oklch(74% 0.16 22));
 
-  --sig-match: oklch(85% 0.12 95);
-  --sig-semantic: oklch(78% 0.12 235);
-  --sig-popularity: oklch(80% 0.13 65);
-  --sig-graph: oklch(80% 0.14 155);
-  --sig-ema: oklch(76% 0.13 300);
-  --sig-kg: oklch(82% 0.11 190);
-  --sig-profile: oklch(76% 0.15 350);
+  --sig-match: light-dark(oklch(60% 0.12 85), oklch(85% 0.12 95));
+  --sig-semantic: light-dark(oklch(53% 0.15 245), oklch(78% 0.12 235));
+  --sig-popularity: light-dark(oklch(59% 0.14 55), oklch(80% 0.13 65));
+  --sig-graph: light-dark(oklch(53% 0.13 155), oklch(80% 0.14 155));
+  --sig-ema: light-dark(oklch(52% 0.18 300), oklch(76% 0.13 300));
+  --sig-kg: light-dark(oklch(55% 0.1 195), oklch(82% 0.11 190));
+  --sig-profile: light-dark(oklch(54% 0.19 350), oklch(76% 0.15 350));
 
-  --type-movie: oklch(78% 0.12 235);
-  --type-show: oklch(77% 0.12 290);
-  --type-book: oklch(82% 0.12 85);
-  --type-music: oklch(77% 0.15 350);
-  --type-health: oklch(82% 0.11 180);
-  --type-industrial: oklch(81% 0.12 60);
-  --type-finance: oklch(82% 0.13 145);
+  --type-movie: light-dark(oklch(53% 0.15 245), oklch(78% 0.12 235));
+  --type-show: light-dark(oklch(52% 0.17 290), oklch(77% 0.12 290));
+  --type-book: light-dark(oklch(58% 0.12 75), oklch(82% 0.12 85));
+  --type-music: light-dark(oklch(54% 0.19 350), oklch(77% 0.15 350));
+  --type-health: light-dark(oklch(54% 0.1 185), oklch(82% 0.11 180));
+  --type-industrial: light-dark(oklch(57% 0.13 55), oklch(81% 0.12 60));
+  --type-finance: light-dark(oklch(53% 0.13 145), oklch(82% 0.13 145));
 
   --dom-entertainment: var(--type-movie);
   --dom-health: var(--type-health);
@@ -60,9 +67,9 @@
 
   --mat-all_ages: var(--ok);
   --mat-child: var(--ok);
-  --mat-teen: oklch(83% 0.11 215);
+  --mat-teen: light-dark(oklch(52% 0.12 225), oklch(83% 0.11 215));
   --mat-young_adult: var(--warn);
-  --mat-adult: oklch(78% 0.14 40);
+  --mat-adult: light-dark(oklch(55% 0.15 40), oklch(78% 0.14 40));
   --mat-restricted: var(--bad);
 
   --radius-sm: 10px;
@@ -94,7 +101,7 @@
   html {
     background: var(--bg);
     scroll-padding-top: calc(var(--nav-h) + 16px);
-    scrollbar-color: oklch(40% 0.012 262) transparent;
+    scrollbar-color: light-dark(oklch(66% 0.012 262), oklch(40% 0.012 262)) transparent;
   }
 
   body {
@@ -168,7 +175,7 @@
     padding: 0.55rem 1.25rem;
     border: 0;
     border-radius: 999px;
-    background: linear-gradient(180deg, oklch(100% 0 0 / 0.2), oklch(100% 0 0 / 0.08) 55%, oklch(100% 0 0 / 0.14));
+    background: linear-gradient(180deg, color-mix(in oklab, var(--over) 20%, transparent), color-mix(in oklab, var(--over) 8%, transparent) 55%, color-mix(in oklab, var(--over) 14%, transparent));
     box-shadow: var(--rim);
     color: var(--ink);
     font-size: 0.9375rem;
@@ -178,21 +185,22 @@
     cursor: pointer;
     --rim:
       inset 0 1px 0 oklch(100% 0 0 / 0.42),
-      inset 0 0 0 1px oklch(100% 0 0 / 0.1),
+      inset 0 0 0 1px color-mix(in oklab, var(--over) 10%, transparent),
       inset 0 -8px 14px -10px oklch(100% 0 0 / 0.3);
   }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
   .btn-primary {
-    background: linear-gradient(180deg, oklch(100% 0 0), oklch(95% 0.012 262) 55%, oklch(99% 0.004 262));
-    color: oklch(16% 0.01 262);
+    background: linear-gradient(180deg, var(--solid), var(--solid-end) 55%, var(--solid));
+    color: var(--on-solid);
     --rim:
-      inset 0 1px 0 oklch(100% 0 0),
+      inset 0 1px 0 light-dark(oklch(100% 0 0 / 0.28), oklch(100% 0 0)),
       inset 0 -9px 16px -9px color-mix(in oklab, var(--art) 70%, oklch(60% 0.02 262)),
       0 14px 34px -16px color-mix(in oklab, var(--art) 80%, transparent);
   }
   .btn-ghost { background: transparent; color: var(--ink-muted); --rim: none; }
   .btn-ghost:hover { color: var(--ink); }
+  .btn-ghost[aria-current='page'] { background: color-mix(in oklab, var(--over) 14%, transparent); }
   /* Over a photograph there is something to see through it. */
   .title-stage .btn:not(.btn-primary) { -webkit-backdrop-filter: blur(14px) saturate(1.7); backdrop-filter: blur(14px) saturate(1.7); }
 
@@ -212,24 +220,24 @@
   .btn-primary::before {
     background:
       radial-gradient(circle at var(--mx, 50%) var(--my, 50%), transparent calc(var(--wave) - 40%), color-mix(in oklab, var(--art) 85%, transparent) var(--wave), transparent calc(var(--wave) + 3%)),
-      radial-gradient(6rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in oklab, var(--art) 75%, white), transparent 72%);
+      radial-gradient(6rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in oklab, var(--art) 75%, var(--solid)), transparent 72%);
   }
   .btn:hover::before, .glass-btn:hover::before, .pill:hover::before, .service:hover::before,
   .btn:active::before, .glass-btn:active::before, .pill:active::before, .service:active::before { opacity: 1; }
   .btn:active::before, .glass-btn:active::before, .pill:active::before, .service:active::before { --wave: 0%; transition-duration: 0s; }
   .btn:disabled::before { opacity: 0; }
 
-  .btn, .glass-btn, .pill, .service, .studio-tile {
+  .btn, .glass-btn, .pill, .service, .studio-tile, .language-tile {
     transition: color var(--dur-fast), background-color var(--dur-fast), scale 620ms var(--spring), translate 620ms var(--spring);
   }
   .btn:active, .glass-btn:active, .pill:active { scale: 1.03 0.9; transition-duration: var(--dur-fast), var(--dur-fast), 90ms, 90ms; }
   @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .btn:not(:disabled):hover, .glass-btn:hover, .service:hover, .studio-tile:is(button):hover {
+    .btn:not(:disabled):hover, .glass-btn:hover, .service:hover, .studio-tile:is(button):hover, .language-tile:hover {
       scale: 1.045;
       translate: calc(var(--dx, 0) * 7px) calc(var(--dy, 0) * 6px);
     }
     .btn:not(:disabled):active, .glass-btn:active { scale: 1.03 0.9; }
-    .service:active, .studio-tile:is(button):active { scale: 0.97; }
+    .service:active, .studio-tile:is(button):active, .language-tile:active { scale: 0.97; }
   }
   @media (prefers-reduced-motion: reduce) {
     .btn:active, .glass-btn:active, .pill:active { scale: none; opacity: 0.8; }
@@ -251,7 +259,7 @@
     cursor: pointer;
   }
 
-  .btn-danger { background: var(--bad); color: oklch(16% 0.03 22); }
+  .btn-danger { background: var(--bad); color: var(--on-solid); }
   .btn-lg { min-height: 54px; padding-inline: 1.7rem; font-size: 1.0625rem; }
 
   .btn-icon {
@@ -273,8 +281,8 @@
     border-radius: 999px;
     position: relative;
     isolation: isolate;
-    background: linear-gradient(180deg, oklch(100% 0 0 / 0.13), oklch(100% 0 0 / 0.05) 60%, oklch(100% 0 0 / 0.09));
-    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.2), inset 0 0 0 1px oklch(100% 0 0 / 0.06);
+    background: linear-gradient(180deg, color-mix(in oklab, var(--over) 13%, transparent), color-mix(in oklab, var(--over) 5%, transparent) 60%, color-mix(in oklab, var(--over) 9%, transparent));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.2), inset 0 0 0 1px color-mix(in oklab, var(--over) 6%, transparent);
     color: var(--ink-muted);
     font-size: 0.9375rem;
     font-weight: 560;
@@ -287,13 +295,13 @@
     padding-right: 2.6rem;
     color: var(--ink);
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"),
-      linear-gradient(180deg, oklch(100% 0 0 / 0.13), oklch(100% 0 0 / 0.05) 60%, oklch(100% 0 0 / 0.09));
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237d828c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"),
+      linear-gradient(180deg, color-mix(in oklab, var(--over) 13%, transparent), color-mix(in oklab, var(--over) 5%, transparent) 60%, color-mix(in oklab, var(--over) 9%, transparent));
     background-repeat: no-repeat;
     background-position: right 1rem center, 0 0;
   }
   .sort-select option { background: var(--surface-2); color: var(--ink); }
-  .pill[aria-pressed='true'], .pill[aria-checked='true'] { background: var(--ink); color: oklch(16% 0.01 262); }
+  .pill[aria-pressed='true'], .pill[aria-checked='true'], .pill:has(input:checked) { background: var(--solid); color: var(--on-solid); }
 
   .chip {
     display: inline-flex;
@@ -312,13 +320,13 @@
     min-height: 48px;
     border: 1px solid var(--line-strong);
     border-radius: 14px;
-    background: oklch(100% 0 0 / 0.06);
+    background: color-mix(in oklab, var(--over) 6%, transparent);
     color: var(--ink);
     font-size: 1rem;
     transition: border-color var(--dur-fast), background-color var(--dur-fast);
   }
   .field::placeholder { color: var(--ink-faint); }
-  .field:hover { background: oklch(100% 0 0 / 0.09); }
+  .field:hover { background: color-mix(in oklab, var(--over) 9%, transparent); }
   .field:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 14px; }
 
   .panel {
@@ -326,7 +334,7 @@
     background: var(--surface);
     box-shadow: inset 0 0 0 1px var(--line);
   }
-  .panel-flat { border-radius: 14px; background: oklch(100% 0 0 / 0.055); }
+  .panel-flat { border-radius: 14px; background: color-mix(in oklab, var(--over) 5.5%, transparent); }
 
   /* ---------- range and switch: native controls, restyled ---------- */
   .slider {
@@ -339,9 +347,9 @@
   .slider::-webkit-slider-runnable-track {
     height: 6px;
     border-radius: 999px;
-    background: linear-gradient(90deg, var(--ink) var(--fill, 50%), oklch(100% 0 0 / 0.2) var(--fill, 50%));
+    background: linear-gradient(90deg, var(--ink) var(--fill, 50%), color-mix(in oklab, var(--over) 20%, transparent) var(--fill, 50%));
   }
-  .slider::-moz-range-track { height: 6px; border-radius: 999px; background: oklch(100% 0 0 / 0.2); }
+  .slider::-moz-range-track { height: 6px; border-radius: 999px; background: color-mix(in oklab, var(--over) 20%, transparent); }
   .slider::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--ink); }
   .slider::-webkit-slider-thumb {
     appearance: none;
@@ -350,7 +358,7 @@
     margin-top: -8px;
     border-radius: 999px;
     background: var(--ink);
-    box-shadow: 0 2px 10px oklch(0% 0 0 / 0.5);
+    box-shadow: 0 2px 10px var(--drop);
     transition: scale var(--dur-fast) var(--ease-out);
   }
   .slider::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 999px; background: var(--ink); }
@@ -364,7 +372,7 @@
     height: 30px;
     margin: 0;
     border-radius: 999px;
-    background: oklch(100% 0 0 / 0.2);
+    background: color-mix(in oklab, var(--over) 20%, transparent);
     cursor: pointer;
     transition: background-color var(--dur) var(--ease-out);
   }
@@ -381,7 +389,7 @@
   .switch:checked { background: var(--ink); }
   .switch:checked::after { translate: 20px 0; background: var(--bg); }
 
-  .track { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: oklch(100% 0 0 / 0.12); }
+  .track { display: flex; height: 8px; overflow: hidden; border-radius: 999px; background: color-mix(in oklab, var(--over) 12%, transparent); }
 
   /* ---------- liquid glass ----------
      The lens layer sits behind the content as a sibling, so a menu opened
@@ -393,33 +401,33 @@
     inset: 0;
     z-index: -2; /* under the light on a button and the pill in the menu, both at -1 */
     border-radius: inherit;
-    background: linear-gradient(180deg, oklch(100% 0 0 / 0.16), oklch(100% 0 0 / 0.05) 55%, oklch(100% 0 0 / 0.1)),
-      oklch(18% 0.012 262 / var(--glass-ink, 0.42));
+    background: linear-gradient(180deg, color-mix(in oklab, var(--over) 16%, transparent), color-mix(in oklab, var(--over) 5%, transparent) 55%, color-mix(in oklab, var(--over) 10%, transparent)),
+      light-dark(oklch(99% 0.003 262 / calc(var(--glass-ink, 0.42) + 0.4)), oklch(18% 0.012 262 / var(--glass-ink, 0.42)));
     -webkit-backdrop-filter: blur(20px) saturate(1.8);
     backdrop-filter: blur(20px) saturate(1.8);
     box-shadow:
       inset 0 1px 0 oklch(100% 0 0 / 0.4),
-      inset 0 0 0 1px oklch(100% 0 0 / 0.13),
+      inset 0 0 0 1px color-mix(in oklab, var(--over) 13%, transparent),
       inset 0 -10px 22px -14px oklch(100% 0 0 / 0.28),
-      0 18px 50px -18px oklch(0% 0 0 / 0.7);
+      0 18px 50px -18px var(--drop);
     pointer-events: none;
   }
 
   /* The light behind the current section. Where the browser can anchor it, one
      drop flows from section to section, its front edge arriving before its back. */
   .menu-link { border-radius: 999px; font-weight: 620; color: var(--ink); transition: color 220ms; }
-  .menu-link[aria-current='page'] { background: var(--ink); color: oklch(16% 0.01 262); }
+  .menu-link[aria-current='page'] { background: var(--solid); color: var(--on-solid); }
   .segments > button { border-radius: 999px; min-height: 42px; padding: 0 1.4rem; font-weight: 620; color: var(--ink-muted); transition: color 220ms; }
   .segments > button:hover { color: var(--ink); }
-  .segments > button[aria-pressed='true'] { background: var(--ink); color: oklch(16% 0.01 262); }
+  .segments > button[aria-pressed='true'] { background: var(--solid); color: var(--on-solid); }
   .segments {
     position: relative;
     isolation: isolate;
     display: inline-flex;
     padding: 6px;
     border-radius: 999px;
-    background: linear-gradient(180deg, oklch(100% 0 0 / 0.14), oklch(100% 0 0 / 0.06));
-    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.24), inset 0 0 0 1px oklch(100% 0 0 / 0.08);
+    background: linear-gradient(180deg, color-mix(in oklab, var(--over) 14%, transparent), color-mix(in oklab, var(--over) 6%, transparent));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.24), inset 0 0 0 1px color-mix(in oklab, var(--over) 8%, transparent);
   }
   @supports (anchor-scope: --spot) and (position-anchor: --spot) {
     .menu-bar, .segments { anchor-scope: --spot, --near; }
@@ -434,8 +442,8 @@
       left: anchor(left);
       right: anchor(right);
       border-radius: 999px;
-      background: linear-gradient(180deg, oklch(100% 0 0), oklch(94% 0.012 262));
-      box-shadow: inset 0 1px 0 oklch(100% 0 0), inset 0 -8px 14px -9px color-mix(in oklab, var(--art) 70%, oklch(60% 0.02 262));
+      background: linear-gradient(180deg, var(--solid), var(--solid-end));
+      box-shadow: inset 0 1px 0 light-dark(oklch(100% 0 0 / 0.28), oklch(100% 0 0)), inset 0 -8px 14px -9px color-mix(in oklab, var(--art) 70%, oklch(60% 0.02 262));
     }
     @media (forced-colors: active) { .menu-bar::after, .segments::after { background: Highlight; } }
     @media (prefers-reduced-motion: no-preference) {
@@ -450,13 +458,13 @@
         position-anchor: --near;
         inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
         border-radius: 999px;
-        background: oklch(100% 0 0 / 0.17);
+        background: color-mix(in oklab, var(--over) 17%, transparent);
         transition: left 300ms var(--ease-out), right 300ms var(--ease-out);
       }
     }
   }
   @supports not (anchor-scope: --spot) {
-    .menu-link:not([aria-current='page']):hover { background: oklch(100% 0 0 / 0.15); }
+    .menu-link:not([aria-current='page']):hover { background: color-mix(in oklab, var(--over) 15%, transparent); }
   }
   @media (prefers-reduced-motion: no-preference) {
     .menu-drop { animation: menu-drop 420ms var(--spring) backwards, fade-in 160ms ease-out backwards; }
@@ -466,11 +474,11 @@
   /* ---------- title, person and studio pages ---------- */
   .facts {
     border-radius: 24px;
-    background: linear-gradient(170deg, color-mix(in oklab, var(--art) 13%, oklch(100% 0 0 / 0.07)), oklch(100% 0 0 / 0.045));
-    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.16), inset 0 0 0 1px oklch(100% 0 0 / 0.07);
+    background: linear-gradient(170deg, color-mix(in oklab, var(--art) 13%, color-mix(in oklab, var(--over) 7%, transparent)), color-mix(in oklab, var(--over) 4.5%, transparent));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.16), inset 0 0 0 1px color-mix(in oklab, var(--over) 7%, transparent);
   }
   .facts-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1.5rem; padding: 0.95rem 1.4rem; }
-  .facts-row + .facts-row { border-top: 1px solid oklch(100% 0 0 / 0.08); }
+  .facts-row + .facts-row { border-top: 1px solid color-mix(in oklab, var(--over) 8%, transparent); }
 
   .service {
     position: relative;
@@ -481,8 +489,8 @@
     min-height: 62px;
     padding: 0.6rem 1.2rem 0.6rem 0.65rem;
     border-radius: 20px;
-    background: linear-gradient(180deg, oklch(100% 0 0 / 0.15), oklch(100% 0 0 / 0.06) 60%, oklch(100% 0 0 / 0.1));
-    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.28), inset 0 0 0 1px oklch(100% 0 0 / 0.08);
+    background: linear-gradient(180deg, color-mix(in oklab, var(--over) 15%, transparent), color-mix(in oklab, var(--over) 6%, transparent) 60%, color-mix(in oklab, var(--over) 10%, transparent));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.28), inset 0 0 0 1px color-mix(in oklab, var(--over) 8%, transparent);
     color: var(--ink);
     font-weight: 620;
     text-decoration: none;
@@ -495,10 +503,50 @@
     border: 0;
     border-radius: 16px;
     background: linear-gradient(180deg, oklch(99% 0.003 262), oklch(92% 0.008 262));
-    box-shadow: inset 0 1px 0 oklch(100% 0 0);
+    box-shadow: inset 0 1px 0 oklch(100% 0 0), inset 0 0 0 1px light-dark(oklch(42% 0.022 262 / 0.16), transparent);
     color: oklch(20% 0.01 262);
   }
   .studio-tile:is(button) { cursor: pointer; }
+
+  .language-tile {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.1rem;
+    width: clamp(168px, 15vw, 236px);
+    height: clamp(92px, 8.4vw, 128px);
+    padding: 0.85rem 1.1rem;
+    border: 0;
+    border-radius: 18px;
+    background: linear-gradient(150deg, oklch(46% 0.11 var(--hue)), oklch(25% 0.06 var(--hue)));
+    box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.22), inset 0 0 0 1px color-mix(in oklab, var(--over) 7%, transparent);
+    color: oklch(98% 0.002 262);
+    text-align: left;
+    cursor: pointer;
+  }
+  /* Muted ink on the light end of a tile is too faint to read. */
+  .language-tile > :last-child { color: oklch(100% 0 0 / 0.86); }
+  .language-tile[aria-current='page'] { box-shadow: inset 0 0 0 2px var(--ink); }
+
+  /* A bar wider than a phone runs out through the page's edges, and only sideways. */
+  .side-scroll { max-width: calc(100% + 2 * var(--gutter)); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); overflow: auto hidden; scrollbar-width: none; }
+
+  /* Tiles that fill the page, on the pages that show all languages or studios. */
+  .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(148px, 14vw, 220px)), 1fr)); gap: clamp(0.75rem, 1.1vw, 1.15rem); }
+  .tile-grid .language-tile { width: 100%; }
+
+  /* A theme in Settings, drawn small in its own colours. */
+  .theme-card { display: block; padding: 0.6rem 0.6rem 0.8rem; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: box-shadow var(--dur-fast), background-color var(--dur-fast); }
+  .theme-card:hover { background: color-mix(in oklab, var(--over) 6%, transparent); }
+  .theme-card:has(:checked) { box-shadow: inset 0 0 0 2px var(--ink); }
+  .theme-card:has(:focus-visible), .pill:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .theme-look { display: grid; align-content: end; gap: 5px; height: clamp(68px, 6vw, 92px); padding: 10px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); --page: oklch(12% 0.008 262); --text: oklch(98% 0.002 262); background: var(--page); }
+  .theme-card[data-look='light'] .theme-look { --page: oklch(97.4% 0.004 262); --text: oklch(21% 0.014 262); }
+  .theme-card[data-look='system'] .theme-look { --text: oklch(62% 0.016 262); background: linear-gradient(115deg, oklch(12% 0.008 262) 50%, oklch(97.4% 0.004 262) 50%); }
+  .theme-look > i { display: block; height: 6px; width: 55%; border-radius: 99px; background: var(--text); }
+  .theme-look > i:first-child { width: 30%; height: 14px; border-radius: 5px; background: var(--art); }
+  .theme-look > i:last-child { width: 80%; opacity: 0.5; }
 
   .avatar {
     display: flex;
@@ -531,7 +579,7 @@
     border-radius: var(--radius-lg);
     background: var(--surface);
     color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--line), 0 40px 120px -20px oklch(0% 0 0 / 0.9);
+    box-shadow: inset 0 0 0 1px var(--line), 0 40px 120px -20px var(--drop);
     overflow-y: auto;
   }
   .sheet-side {
@@ -591,7 +639,7 @@
   border-radius: inherit;
   /* Light falling where the pointer is. */
   background: radial-gradient(14rem circle at var(--mx, 50%) var(--my, 0%), oklch(100% 0 0 / 0.26), transparent 65%);
-  box-shadow: inset 0 0 0 1px oklch(100% 0 0 / 0.1);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--over) 10%, transparent);
   opacity: 0.35;
   transition: opacity var(--dur);
   pointer-events: none;
@@ -605,7 +653,7 @@
   .card-link:hover .card-art {
     scale: 1.045;
     translate: 0 -6px;
-    box-shadow: 0 26px 50px -18px oklch(0% 0 0 / 0.95);
+    box-shadow: 0 26px 50px -18px var(--drop);
   }
   .card-link:hover .card-art::after { opacity: 1; }
 }
@@ -619,7 +667,8 @@
   display: flex;
   align-items: flex-start;
   gap: clamp(0.75rem, 1.1vw, 1.15rem);
-  overflow-x: auto;
+  /* Sideways only. With "auto" for both, anything a pixel too tall made the row scroll up and down under the page. */
+  overflow: auto hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   scroll-padding-inline: var(--gutter);
@@ -653,6 +702,9 @@
   font-stretch: 100%;
   font-weight: 900;
   line-height: 0.74;
+  /* The line box is taller than the numeral. Cut to it, plus the stroke. */
+  overflow: clip;
+  overflow-clip-margin: 6px;
   letter-spacing: -0.09em;
   color: var(--bg);
   -webkit-text-stroke: 3px oklch(62% 0.012 262);
@@ -664,7 +716,7 @@
 
 /* Behind a floating bar: light over the hero, solid once text runs under it. */
 .nav-scrim {
-  background: linear-gradient(to bottom, var(--bg) 30%, oklch(12% 0.008 262 / 0.8) 62%, transparent);
+  background: linear-gradient(to bottom, var(--bg) 30%, color-mix(in oklab, var(--bg) 80%, transparent) 62%, transparent);
   pointer-events: none;
 }
 @supports (animation-timeline: scroll()) {
@@ -677,6 +729,9 @@ html:has(.title-page[open]) { overflow: hidden; }
 /* ============================================================
    HERO
    ============================================================ */
+/* A photograph with white lettering over it is dark in either theme, and so is a bar while it lies on one. */
+.hero, .title-stage, .on-dark, .page-bar[data-over-art], html[data-over-art] .top-bar { color-scheme: dark; color: var(--ink); }
+.hero, .title-stage, .on-dark { background: var(--bg); }
 .hero { position: relative; height: clamp(560px, 94svh, 1040px); overflow: clip; }
 /* Leaves the search box clear of the bottom menu. */
 @media (max-width: 1023px) { .hero { height: clamp(520px, 86svh, 940px); } }
@@ -686,17 +741,19 @@ html:has(.title-page[open]) { overflow: hidden; }
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to top, var(--bg) 1%, oklch(12% 0.008 262 / 0.72) 20%, transparent 52%),
-    linear-gradient(to right, oklch(12% 0.008 262 / 0.86), oklch(12% 0.008 262 / 0.34) 42%, transparent 66%),
-    linear-gradient(to bottom, oklch(12% 0.008 262 / 0.62), transparent 20%);
+    linear-gradient(to top, var(--bg) 1%, color-mix(in oklab, var(--bg) 72%, transparent) 20%, transparent 52%),
+    linear-gradient(to right, color-mix(in oklab, var(--bg) 86%, transparent), color-mix(in oklab, var(--bg) 34%, transparent) 42%, transparent 66%),
+    linear-gradient(to bottom, color-mix(in oklab, var(--bg) 62%, transparent), transparent 20%);
 }
 @media (max-width: 767px) {
   .hero { height: clamp(540px, 88svh, 820px); }
   .scrim-hero {
     background:
-      linear-gradient(to top, var(--bg) 6%, oklch(12% 0.008 262 / 0.8) 36%, transparent 72%),
-      linear-gradient(to bottom, oklch(12% 0.008 262 / 0.6), transparent 22%);
+      linear-gradient(to top, var(--bg) 6%, color-mix(in oklab, var(--bg) 80%, transparent) 36%, transparent 72%),
+      linear-gradient(to bottom, color-mix(in oklab, var(--bg) 60%, transparent), transparent 22%);
   }
+  /* Larger words reach higher up the photograph. */
+  [data-large-text] .scrim-hero { background: linear-gradient(to top, var(--bg) 6%, color-mix(in oklab, var(--bg) 80%, transparent) 48%, color-mix(in oklab, var(--bg) 50%, transparent) 84%, transparent); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -805,13 +862,13 @@ html:has(.title-page[open]) { overflow: hidden; }
 /* ============================================================
    LOADING, DISCLOSURE, POSTER WALL
    ============================================================ */
-.skeleton { position: relative; overflow: hidden; background: oklch(100% 0 0 / 0.06); border-radius: var(--radius); }
+.skeleton { position: relative; overflow: hidden; background: color-mix(in oklab, var(--over) 6%, transparent); border-radius: var(--radius); }
 @media (prefers-reduced-motion: no-preference) {
   .skeleton::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(100deg, transparent 20%, oklch(100% 0 0 / 0.08) 50%, transparent 80%);
+    background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--over) 8%, transparent) 50%, transparent 80%);
     animation: sweep 1.5s ease-in-out infinite;
   }
   @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }

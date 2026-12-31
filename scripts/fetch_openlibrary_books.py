@@ -235,9 +235,14 @@ def _first(value: object) -> str:
     return str(value or "").strip()
 
 
+def clean_title(title: object) -> str:
+    """Library cards end a title with the mark that leads to its next part: "I am Maru =", "Snorkel,"."""
+    return re.sub(r"(?:\s*[=/:;,]|\s+\.{1,2})+$", "", str(title or "").strip())
+
+
 def build_row(doc: dict, subject: str, subject_cap: int) -> dict | None:
     """One Solr hit to one output row, or None if it is unusable."""
-    title = str(doc.get("title") or "").strip()
+    title = clean_title(doc.get("title"))
     work_key = str(doc.get("key") or "").rsplit("/", 1)[-1]
     cover_id = doc.get("cover_i")
 

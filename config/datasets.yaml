@@ -8,6 +8,10 @@ datasets:
     #   python -m scripts.fetch_tmdb_credits
     # vote_count >= 100 keeps released, reviewed titles and drops the long tail
     # of shorts and unreleased entries, which would embed to noise.
+    #
+    # TMDb's voters are mostly in the West, so that left 304 Tamil films and 20
+    # in Kannada. Every language was then added to the same files:
+    #   python -m scripts.sync_new_titles --every-language --apply
     source: tmdb_api
     path: datasets/tmdb/tmdb_movies.csv
     credits_path: datasets/tmdb/tmdb_credits.csv
@@ -20,6 +24,8 @@ datasets:
     release_date_column: release_date
     popularity_column: popularity
     rating_column: vote_average
+    language_column: original_language
+    original_title_column: original_title
     metadata_columns:
       - title
       - genres
@@ -52,6 +58,8 @@ datasets:
     release_date_column: release_date
     popularity_column: popularity
     rating_column: vote_average
+    language_column: original_language
+    original_title_column: original_title
     metadata_columns:
       - title
       - genres
@@ -80,6 +88,10 @@ datasets:
     release_date_column: published_date
     popularity_column: ratings_count
     rating_column: average_rating
+    # What each book was written in, from Wikidata and its editions: scripts.fetch_world_books.
+    details_path: datasets/books/book_languages.csv
+    language_column: language
+    original_title_column: original_title
     metadata_columns:
       - title
       - subtitle
@@ -102,6 +114,11 @@ datasets:
     release_date_column: track_album_release_date
     popularity_column: track_popularity
     rating_column: null
+    # Neither list says what language a song is in or whether it is explicit.
+    # scripts.fetch_world_songs works it out from the artist and from Apple's store.
+    details_path: datasets/music/song_details.csv
+    language_column: language
+    explicit_column: explicit
     metadata_columns:
       - track_name
       - track_artist
@@ -137,6 +154,42 @@ datasets:
     release_date_column: track_album_release_date
     popularity_column: track_popularity
     rating_column: null
+    # Neither list says what language a song is in or whether it is explicit.
+    # scripts.fetch_world_songs works it out from the artist and from Apple's store.
+    details_path: datasets/music/song_details.csv
+    language_column: language
+    explicit_column: explicit
+    metadata_columns:
+      - track_name
+      - track_artist
+      - track_album_name
+      - playlist_genre
+      - playlist_subgenre
+
+  # Songs in every language, and this week's new ones: Apple's daily chart of
+  # each country, its charts of the genres that belong to one language, and the
+  # best-known songs of the artists in config/world_artists.yaml. The two lists
+  # above had nothing by A. R. Rahman, Fairuz, Tarkan or Jay Chou.
+  #   python -m scripts.fetch_world_songs
+  #   python -m scripts.sync_new_titles --apply
+  music_apple:
+    content_type: music
+    normalizer: music
+    source: apple_charts
+    path: datasets/music/apple/world_songs.csv
+    id_column: track_id
+    title_column: track_name
+    description_column: null
+    category_columns:
+      - playlist_genre
+      - playlist_subgenre
+    creator_columns:
+      - track_artist
+    release_date_column: track_album_release_date
+    popularity_column: track_popularity
+    rating_column: null
+    language_column: language
+    explicit_column: explicit
     metadata_columns:
       - track_name
       - track_artist
@@ -240,6 +293,10 @@ datasets:
     release_date_column: published_date
     popularity_column: ratings_count
     rating_column: average_rating
+    # What each book was written in, from Wikidata and its editions: scripts.fetch_world_books.
+    details_path: datasets/books/book_languages.csv
+    language_column: language
+    original_title_column: original_title
     metadata_columns:
       - title
       - subtitle

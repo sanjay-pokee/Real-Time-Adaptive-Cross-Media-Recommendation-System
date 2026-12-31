@@ -22,10 +22,10 @@ const STUDIOS = [
   { ref: 'company:1632', name: 'Lionsgate', logo: '/cisLn1YAUuptXVBa0xjq7ST9cH0.png', country: 'US' },
 ].map(({ logo, ...studio }) => ({ ...studio, logo_url: `${LOGOS}${logo}` }));
 
-export default function StudioRow({ onStudio }) {
+export default function StudioRow({ onStudio, onAll }) {
   return (
     <section aria-label="Studios" className="defer">
-      <Track title="Studios" count={STUDIOS.length}>
+      <Track title="Studios" count={STUDIOS.length} onAll={onAll}>
         {STUDIOS.map((studio) => <StudioTile key={studio.ref} studio={studio} onStudio={onStudio} className="h-[clamp(84px,8vw,124px)] w-[clamp(150px,15vw,236px)] px-6" />)}
       </Track>
     </section>

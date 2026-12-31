@@ -180,6 +180,8 @@ def embed_items(
 
 
 def item_entities(meta: pd.DataFrame) -> list[set[str]]:
+    """Graph nodes of every item. A dataset that knows its links itself lists them in an
+    ``entities`` column, as ``PERFORMED_BY@person:12|PART_OF@album:7``."""
     entities = []
     for row in meta.itertuples(index=False):
         found = {
@@ -191,6 +193,7 @@ def item_entities(meta: pd.DataFrame) -> list[set[str]]:
             found.add("store:" + row.store.strip().lower())
         if row.main_category.strip():
             found.add("main:" + row.main_category.strip().lower())
+        found.update(e for e in getattr(row, "entities", "").split("|") if e)
         entities.append(found)
     return entities
 

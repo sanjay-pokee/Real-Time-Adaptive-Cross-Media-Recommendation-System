@@ -105,7 +105,7 @@ def test_a_query_with_a_real_word_still_reaches_the_vector_search(recommender):
             return np.ones((len(texts), 4), dtype=np.float32)
 
     recommender.model = Model()
-    recommender._search_vector = lambda vector, top_k, content_type, audience=None: calls.append(top_k) or []
+    recommender._search_vector = lambda vector, top_k, content_type, audience=None, only=None: calls.append(top_k) or []
 
     # "nolan" is in two rows. One would not do: listings carry typos too, so
     # a word seen once is not yet taken as real.

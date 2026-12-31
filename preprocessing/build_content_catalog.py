@@ -111,10 +111,49 @@ def build_content_catalog(config_path: Path = DEFAULT_CONFIG_PATH) -> pd.DataFra
     # on the combined catalog so every dataset is tagged by the same rules.
     catalog = annotate_audience(catalog)
 
-    # Wide artwork for the detail view, after the audience pass so the column
-    # order matches CATALOG_COLUMNS.
-    catalog = apply_backdrops(catalog)
+    # Wide artwork for the detail view and the languages, after the audience pass
+    # so the column order matches CATALOG_COLUMNS.
+    catalog = apply_languages(apply_backdrops(catalog))
     return catalog[CATALOG_COLUMNS].reset_index(drop=True)
+
+
+def _optional_column(dataset: dict, name: str) -> dict[str, str]:
+    """{id: value} of a column only some datasets have, {} for the others.
+
+    ``name`` is its key in config/datasets.yaml ("language_column"). The values are in the
+    dataset's own file, or in the one named as ``details_path`` where that ships without them.
+    """
+    path = resolve_project_path(dataset.get("details_path") or dataset["path"])
+    if not dataset.get(name) or not path.exists():
+        return {}
+    wanted = {dataset["id_column"], dataset[name]}
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, usecols=lambda column: column in wanted)
+    if len(frame.columns) < len(wanted):
+        return {}  # written before the column existed
+    return dict(zip(frame[dataset["id_column"]].str.strip(), frame[dataset[name]].str.strip()))
+
+
+def apply_languages(catalog: pd.DataFrame) -> pd.DataFrame:
+    """Add ``language`` and ``original_title``: what a title was made in, and what it is called there.
+
+    TMDb and Apple's charts say so themselves. For books and the two older song lists it is
+    worked out by the script that writes their ``details_path``. Products have neither.
+    """
+    catalog = catalog.copy()
+    catalog["language"] = catalog["original_title"] = ""
+    ids = catalog["source_id"].astype(str).str.strip()
+    for dataset in load_dataset_config().values():
+        languages = _optional_column(dataset, "language_column")
+        rows = catalog["source"].eq(dataset["source"])
+        if not languages or not rows.any():
+            continue
+        # "xx" is TMDb's "no language": a film without words.
+        catalog.loc[rows, "language"] = ids[rows].map(languages).fillna("").replace("xx", "")
+        originals = ids[rows].map(_optional_column(dataset, "original_title_column")).fillna("")
+        catalog.loc[rows, "original_title"] = originals.where(originals.ne(catalog.loc[rows, "title"]), "")
+        print(f"  Languages: {int(catalog.loc[rows, 'language'].ne('').sum()):,} of {int(rows.sum()):,} "
+              f"from {dataset['source']} have one")
+    return catalog
 
 
 def apply_backdrops(catalog: pd.DataFrame) -> pd.DataFrame:
@@ -208,16 +247,24 @@ def apply_certification_ratings(catalog: pd.DataFrame) -> pd.DataFrame:
     return catalog
 
 
+def explicit_songs() -> set[str]:
+    """The ids of the songs that their store marks as explicit."""
+    return {song for dataset in load_dataset_config().values()
+            for song, mark in _optional_column(dataset, "explicit_column").items() if mark}
+
+
 def apply_age_ratings(catalog: pd.DataFrame) -> pd.DataFrame:
     """Set ``maturity`` of films and shows the US rating left open, from the other boards'.
 
     Without this every show sat at the `teen` default, Game of Thrones and Spartacus
     included, and so did each film released unrated in the US. A title whose own tags are
-    pornographic keeps the level those give it.
+    pornographic keeps the level those give it. A song its store marks as explicit is adult.
     """
     catalog = catalog.copy()
     if "maturity" not in catalog.columns:
         catalog["maturity"] = ""
+    songs = catalog["content_type"].eq("music") & catalog["maturity"].fillna("").eq("")
+    catalog.loc[songs & catalog["source_id"].astype(str).str.strip().isin(explicit_songs()), "maturity"] = "adult"
     if not AGE_RATINGS_PATH.exists():
         print(f"  [WARNING] No {AGE_RATINGS_PATH.name}; shows and US-unrated films fall back "
               "to category keywords. Run: python -m scripts.fetch_tmdb_age_ratings")
@@ -499,7 +546,9 @@ def normalize_music(raw_df: pd.DataFrame, dataset_config: dict) -> pd.DataFrame:
     )
 
     df["title"] = raw_df[dataset_config["title_column"]].apply(clean_text)
-    df["description"] = ""
+    # The film a song is from is the one thing known about what it belongs to.
+    films = raw_df.get("film", pd.Series("", index=raw_df.index)).apply(clean_text)
+    df["description"] = [f'From the soundtrack of "{film}".' if film else "" for film in films]
 
     playlist_genre = raw_df["playlist_genre"].apply(clean_text)
     playlist_subgenre = raw_df["playlist_subgenre"].apply(clean_text)
@@ -522,14 +571,14 @@ def normalize_music(raw_df: pd.DataFrame, dataset_config: dict) -> pd.DataFrame:
         )
     ]
 
-    # embedding_text — title + artist + genre + subgenre
+    # embedding_text — title + artist + genre + subgenre + film
     df["embedding_text"] = [
         join_non_empty(vals)
-        for vals in zip(df["title"], df["creators"], playlist_genre, playlist_subgenre)
+        for vals in zip(df["title"], df["creators"], playlist_genre, playlist_subgenre, df["description"])
     ]
 
-    # The Spotify songs export carries no artwork column.
-    df["image_url"] = ""
+    # The Spotify export and Last.fm carry no artwork; Apple's charts do.
+    df["image_url"] = raw_df.get("image_url", pd.Series("", index=raw_df.index)).fillna("").astype(str)
     df["text_hash"] = df["embedding_text"].apply(make_text_hash)
 
     df = _filter_rows(df, content_type, source)

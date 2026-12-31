@@ -148,3 +148,26 @@ def test_lastfm_without_a_paid_key_stops_at_once():
             return answer
     with pytest.raises(SystemExit, match="Pro Required"):
         covers._lastfm_artwork(Refused(), "A&W", "Lana Del Rey", "key")
+
+
+def test_a_lookup_adds_to_what_another_program_wrote_meanwhile(tmp_path, monkeypatch):
+    monkeypatch.setattr(covers, "CACHE_PATH", tmp_path / "cache.csv")
+    monkeypatch.setattr(covers, "CATALOG_PATH", tmp_path / "catalog.csv")
+    pd.DataFrame({"global_id": ["music:a:1", "music:a:2"], "content_type": "music", "title": ["One", "Two"], "creators": "Bee",
+                  "popularity": [2, 1], "image_url": ["", "https://x/own.jpg"]}).to_csv(tmp_path / "catalog.csv", index=False)
+    covers.save_cache({"music:a:1": ""})
+
+    def lookup(session, title, artist):
+        covers.save_cache(covers.load_cache() | {"music:a:9": "https://x/9.jpg"})
+        return "https://x/1.jpg"
+
+    monkeypatch.setattr(covers, "_musicbrainz_artwork", lookup)
+    covers.backfill("music", 10, 6000, "musicbrainz", again=True)
+    assert covers.load_cache() == {"music:a:1": "https://x/1.jpg", "music:a:9": "https://x/9.jpg"}   # and 2 has its own
+
+
+def test_nothing_found_does_not_replace_a_cover_another_search_found(tmp_path, monkeypatch):
+    monkeypatch.setattr(covers, "CACHE_PATH", tmp_path / "cache.csv")
+    covers.save_cache({"music:a:1": "https://x/1.jpg", "music:a:2": ""})
+    covers.add_answers({"music:a:1": "", "music:a:2": "https://x/2.jpg", "music:a:3": ""})
+    assert covers.load_cache() == {"music:a:1": "https://x/1.jpg", "music:a:2": "https://x/2.jpg", "music:a:3": ""}

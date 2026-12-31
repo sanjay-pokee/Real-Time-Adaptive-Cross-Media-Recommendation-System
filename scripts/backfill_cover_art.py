@@ -484,6 +484,12 @@ def save_cache(cache: dict[str, str]) -> None:
     frame.to_csv(CACHE_PATH, index=False)
 
 
+def add_answers(answers: dict[str, str]) -> None:
+    """Into the cache as it is by now; "nothing found" never replaces a cover another search has found."""
+    cache = load_cache()
+    save_cache(cache | {gid: url for gid, url in answers.items() if url or not cache.get(gid)})
+
+
 def purge_unanswered() -> int:
     """Drop cached blanks, so previously throttled rows get retried.
 
@@ -507,7 +513,7 @@ def without_cover_in_demo() -> set[str]:
 
 
 def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes",
-             demo: bool = False, country: str = "US", by: str = "both") -> None:
+             demo: bool = False, country: str = "US", by: str = "both", again: bool = False) -> None:
     if not CATALOG_PATH.exists():
         raise SystemExit(
             f"No catalogue at {CATALOG_PATH}." + NEWLINE
@@ -522,10 +528,11 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes",
     # Skip anything already answered, hit or genuine miss. Throttled lookups are
     # never written, so they come round again on the next run.
     ids = rows["global_id"].astype(str)
-    todo = rows[~ids.isin(cache)]
+    todo = rows[~ids.isin({gid for gid, url in cache.items() if url} if again else cache)]
     if demo:
         # A song on show is worth asking about again, in another country's store too.
         todo = rows[ids.isin(without_cover_in_demo()) & ~ids.isin({gid for gid, url in cache.items() if url})]
+    todo = todo[todo["image_url"].fillna("").isin(["", "nan"])]  # many sources bring their own
     todo = todo.sort_values("popularity", ascending=False, na_position="last")
     todo = todo.head(limit)
 
@@ -563,6 +570,7 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes",
     found = 0
     answered = 0
     throttled_streak = 0
+    answers: dict[str, str] = {}  # added to what is on disk by then: fetch_world_songs writes there too
 
     try:
         for index, record in enumerate(records):
@@ -595,14 +603,14 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes",
                 continue
 
             throttled_streak = 0
-            cache[str(record.global_id)] = result
+            answers[str(record.global_id)] = result
             answered += 1
             if result:
                 found += 1
 
             if answered % 20 == 0:
                 # Written as we go, so an interrupted run is not wasted.
-                save_cache(cache)
+                add_answers(answers)
                 print(f"  {index + 1:,}/{len(records):,} processed, {found:,} found", flush=True)
 
             elapsed = time.monotonic() - started
@@ -611,7 +619,7 @@ def backfill(content_type: str, limit: int, rate: int, provider: str = "itunes",
     except KeyboardInterrupt:
         print("interrupted")
 
-    save_cache(cache)
+    add_answers(answers)
     print()
     print(f"wrote {CACHE_PATH}")
     print(f"  answered {answered:,}, found {found:,} "
@@ -640,6 +648,8 @@ def main() -> None:
     parser.add_argument("--demo", action="store_true",
                         help="Only what the public demo shows without a picture, asked about again "
                              "even if an earlier run found nothing.")
+    parser.add_argument("--again", action="store_true",
+                        help="Also ask about what an earlier run found nothing for, e.g. at another provider.")
     parser.add_argument("--country", default="US", help="Which iTunes store to search (default US)")
     parser.add_argument("--by", choices=["both", "artist", "title"], default="both",
                         help="Search iTunes for the artist and title together (default), or for one of them")
@@ -662,7 +672,7 @@ def main() -> None:
     if args.provider == "lastfm" and args.rate == parser.get_default("rate"):
         args.rate = 240
 
-    backfill(args.content_type, args.limit, args.rate, args.provider, args.demo, args.country, args.by)
+    backfill(args.content_type, args.limit, args.rate, args.provider, args.demo, args.country, args.by, args.again)
 
 
 if __name__ == "__main__":

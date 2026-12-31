@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -358,7 +359,7 @@ class MySQLStore:
     ) -> dict[str, Any]:
         """Return the latest interaction state for a user/entity pair.
 
-        For toggle interactions (view, like, bookmark, skip, complete) we treat
+        For toggle interactions (view, like, bookmark, watch_later, skip, complete) we treat
         them as *active* when the total count is **odd** (first click on,
         second click off, etc.).  For rating we return the most recent value.
         """
@@ -370,7 +371,7 @@ class MySQLStore:
                     SELECT event_type, event_value, COUNT(*) AS cnt
                     FROM user_interactions
                     WHERE user_id = %s AND entity_id = %s
-                      AND event_type IN ('view','like','bookmark','skip','complete','rating')
+                      AND event_type IN ('view','like','bookmark','watch_later','skip','complete','rating')
                     GROUP BY event_type, event_value
                     ORDER BY event_type, cnt DESC
                     """,
@@ -419,10 +420,36 @@ class MySQLStore:
             "view": (toggle_counts.get("view", 0) % 2) == 1,
             "like": (toggle_counts.get("like", 0) % 2) == 1,
             "bookmark": (toggle_counts.get("bookmark", 0) % 2) == 1,
+            "watch_later": (toggle_counts.get("watch_later", 0) % 2) == 1,
             "skip": (toggle_counts.get("skip", 0) % 2) == 1,
             "complete": (toggle_counts.get("complete", 0) % 2) == 1,
             "rating": latest_rating,
         }
+
+    def get_kept_ids(self, user_id: str, event_types: Iterable[str]) -> dict[str, list[str]]:
+        """Per toggle event, the items it is switched on for, the latest first."""
+        wanted = sorted(set(event_types))
+        conn = self._connect_database()
+        try:
+            with conn.cursor(dictionary=True) as cursor:
+                cursor.execute(
+                    f"""
+                    SELECT event_type, entity_id
+                    FROM user_interactions
+                    WHERE user_id = %s AND event_type IN ({", ".join(["%s"] * len(wanted))})
+                    GROUP BY event_type, entity_id
+                    HAVING COUNT(*) & 1  -- pressed an odd number of times: on
+                    ORDER BY MAX(timestamp) DESC, MAX(id) DESC
+                    """,
+                    (user_id, *wanted),
+                )
+                rows = cursor.fetchall()
+        finally:
+            conn.close()
+        kept: dict[str, list[str]] = {event: [] for event in wanted}
+        for row in rows:
+            kept[row["event_type"]].append(row["entity_id"])
+        return kept
 
     def upsert_user_profiles(self, profiles: list[dict[str, Any]]) -> int:
         if not profiles:
@@ -892,7 +919,7 @@ def _shared_pool(connector: Any, params: dict[str, Any]) -> Any | None:
 
 # The UI's interaction buttons are toggles: a second click logs the same event
 # again to switch it off, and get_user_interaction_state reads the state by parity.
-TOGGLE_EVENTS = frozenset({"view", "like", "bookmark", "skip", "complete"})
+TOGGLE_EVENTS = frozenset({"view", "like", "bookmark", "watch_later", "skip", "complete"})
 
 
 def active_interactions(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

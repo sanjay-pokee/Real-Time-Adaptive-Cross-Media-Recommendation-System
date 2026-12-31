@@ -1,6 +1,6 @@
 import axios from 'axios';
 import {
-  demoBrowse, demoCredits, demoDomains, demoHealth, demoInteractionState, demoPerson, demoPostInteraction,
+  demoBrowse, demoCredits, demoDomains, demoHealth, demoInteractionState, demoLibrary, demoPerson, demoPostInteraction,
   demoRecommend, demoSimilar, demoStudio, demoSuggest, demoWatch,
 } from './demo';
 
@@ -144,10 +144,13 @@ export async function getSimilarItems({
   return res.data;
 }
 
-/** The front page (type null) or one type's page: { hero, rows }. */
-export async function getBrowse({ type, age, safeMode }) {
-  if (DEMO) return demoBrowse({ type, age, safeMode });
-  const res = await api.get('/browse', { params: { content_type: type, age, safe_mode: safeMode } });
+/**
+ * The front page, or the page of one type, one language or both.
+ * Returns: { hero, rows, languages: [{ code, name, titles, types }] }
+ */
+export async function getBrowse({ type, language, age, safeMode }) {
+  if (DEMO) return demoBrowse({ type, language, age, safeMode });
+  const res = await api.get('/browse', { params: { content_type: type, language, age, safe_mode: safeMode } });
   return res.data;
 }
 
@@ -191,15 +194,26 @@ export async function getStudio(ref, { age, safeMode }) {
   return res.data;
 }
 
-export async function postInteraction({ user_id, entity_id, event_type, event_value = 1, context = {} }) {
-  if (DEMO) return demoPostInteraction({ user_id, entity_id, event_type, event_value });
+/**
+ * What this person liked, saved, put off for later and finished, latest first:
+ * { liked: { items, hidden }, saved, watch_later, finished }.
+ */
+export async function getLibrary({ userId, age, safeMode }) {
+  if (DEMO) return demoLibrary({ userId, age, safeMode });
+  const res = await api.get(`/library/${encodeURIComponent(userId)}`, { params: { age, safe_mode: safeMode } });
+  return res.data;
+}
+
+/** `item` is for the demo, which keeps the library in the browser. */
+export async function postInteraction({ user_id, entity_id, event_type, event_value = 1, context = {}, item = null }) {
+  if (DEMO) return demoPostInteraction({ user_id, entity_id, event_type, event_value, item });
   const res = await api.post('/interactions', { user_id, entity_id, event_type, event_value, context });
   return res.data;
 }
 
 /**
  * Fetch the persisted interaction state for a user+entity pair.
- * Returns: { view, like, bookmark, skip, complete, rating }
+ * Returns: { view, like, bookmark, watch_later, skip, complete, rating }
  */
 export async function getUserInteractionState(userId, entityId) {
   if (DEMO) return demoInteractionState(userId, entityId);

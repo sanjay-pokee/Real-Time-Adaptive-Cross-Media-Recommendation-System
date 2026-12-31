@@ -49,7 +49,8 @@ def split_interactions(frame: pd.DataFrame, how: str = "last-out") -> Split:
     raise ValueError(f"unknown split {how!r}; expected one of {SPLITS}")
 
 
-def split_by_date(frame: pd.DataFrame, val_quantile: float = VAL_QUANTILE, test_quantile: float = TEST_QUANTILE) -> Split:
+def _cut_days(frame: pd.DataFrame, val_quantile: float, test_quantile: float) -> tuple[pd.DataFrame, int, int]:
+    """The interactions in order, each user's first of every item, and the two days that cut them."""
     frame = frame.sort_values(["user_id", "timestamp", "entity_id"], kind="stable")
     # The first purchase counts: keeping a later repeat would move it past a cut.
     frame = frame.drop_duplicates(subset=["user_id", "entity_id"], keep="first").reset_index(drop=True)
@@ -57,7 +58,22 @@ def split_by_date(frame: pd.DataFrame, val_quantile: float = VAL_QUANTILE, test_
     val_from, test_from = (int(times[int(q * len(times))]) // DAY * DAY for q in (val_quantile, test_quantile))
     if not times[0] < val_from < test_from:
         raise ValueError("the interactions span too few days for a split by date")
+    return frame, val_from, test_from
 
+
+def _day(timestamp: int) -> str:
+    return pd.Timestamp(timestamp, unit="s").date().isoformat()
+
+
+def _last_items(frame: pd.DataFrame, wanted: pd.Series) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Each user's last interaction among the wanted ones, and all they had before it."""
+    targets = frame[wanted].groupby("user_id", sort=False).tail(1)
+    position = frame["user_id"].map(pd.Series(targets.index, index=targets["user_id"]))  # NaN: no target
+    return frame[frame.index < position].reset_index(drop=True), targets.reset_index(drop=True)
+
+
+def split_by_date(frame: pd.DataFrame, val_quantile: float = VAL_QUANTILE, test_quantile: float = TEST_QUANTILE) -> Split:
+    frame, val_from, test_from = _cut_days(frame, val_quantile, test_quantile)
     train = frame[frame["timestamp"] < val_from]
     counts = train.groupby("user_id").size()
     warm = frame["user_id"].isin(counts.index[counts >= MIN_TRAIN])
@@ -66,31 +82,51 @@ def split_by_date(frame: pd.DataFrame, val_quantile: float = VAL_QUANTILE, test_
     in_val = (frame["timestamp"] >= val_from) & (frame["timestamp"] < test_from)
     in_test = frame["timestamp"] >= test_from
 
-    def last_item(period: pd.Series) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Each user's last known item of the period, and all they bought before it."""
-        targets = frame[period & warm & known].groupby("user_id", sort=False).tail(1)
-        position = frame["user_id"].map(pd.Series(targets.index, index=targets["user_id"]))  # NaN: no target
-        return frame[frame.index < position].reset_index(drop=True), targets.reset_index(drop=True)
-
-    val_history, val = last_item(in_val)
-    test_history, test = last_item(in_test)
+    val_history, val = _last_items(frame, in_val & warm & known)
+    test_history, test = _last_items(frame, in_test & warm & known)
 
     def share(rows: pd.Series, of: pd.Series) -> float:
         return float((rows & of).sum() / max(1, of.sum()))
 
-    def day(timestamp: int) -> str:
-        return pd.Timestamp(timestamp, unit="s").date().isoformat()
-
     return Split(train.reset_index(drop=True), val_history, val, test_history, test, {
-        "split": f"calendar date; train before {day(val_from)}, validation before {day(test_from)}, test after; "
+        "split": f"calendar date; train before {_day(val_from)}, validation before {_day(test_from)}, test after; "
                  "target is a user's last item of the period, history everything before it",
-        "val_from": day(val_from), "test_from": day(test_from), "last_day": day(times[-1]),
+        "val_from": _day(val_from), "test_from": _day(test_from), "last_day": _day(frame["timestamp"].max()),
         "train_interactions": len(train), "val_interactions": int(in_val.sum()), "test_interactions": int(in_test.sum()),
         # Left out for every system alike: nothing was known about them on the first day.
         "test_interactions_of_new_users": share(~warm, in_test),
         "test_interactions_with_new_items": share(~known, in_test & warm),
         "last_out_future_share": future_share(frame),
     })
+
+
+def split_new_items(
+    frame: pd.DataFrame, val_quantile: float = VAL_QUANTILE, test_quantile: float = TEST_QUANTILE
+) -> tuple[Split, list[str], list[str]]:
+    """The other half of ``split_by_date``: only items nobody had touched before the first day.
+
+    Same days, same training data, same users. The target is a user's last such item of the
+    period, and the items to choose from are all of them: those that had appeared by the end
+    of the validation period for validation, and every one for the test. Returns the split and
+    the two lists.
+    """
+    frame, val_from, test_from = _cut_days(frame, val_quantile, test_quantile)
+    train = frame[frame["timestamp"] < val_from]
+    counts = train.groupby("user_id").size()
+    warm = frame["user_id"].isin(counts.index[counts >= MIN_TRAIN])
+    new = ~frame["entity_id"].isin(train["entity_id"].unique())
+    in_val = (frame["timestamp"] >= val_from) & (frame["timestamp"] < test_from)
+    in_test = frame["timestamp"] >= test_from
+    val_history, val = _last_items(frame, in_val & warm & new)
+    test_history, test = _last_items(frame, in_test & warm & new)
+    for_val, for_test = (sorted(frame.loc[rows, "entity_id"].astype(str).unique()) for rows in (new & in_val, new))
+    return Split(train.reset_index(drop=True), val_history, val, test_history, test, {
+        "split": f"calendar date, new items; train before {_day(val_from)}, validation before {_day(test_from)}, test after; "
+                 "target is a user's last item of the period that no training interaction has, history everything before it",
+        "val_from": _day(val_from), "test_from": _day(test_from), "train_interactions": len(train),
+        "new_items_validation": len(for_val), "new_items_test": len(for_test),
+        "test_interactions_with_new_items": float((new & in_test & warm).sum() / max(1, (in_test & warm).sum())),
+    }), for_val, for_test
 
 
 def future_share(frame: pd.DataFrame) -> float:

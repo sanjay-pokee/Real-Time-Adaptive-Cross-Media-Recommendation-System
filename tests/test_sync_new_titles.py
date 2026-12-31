@@ -148,6 +148,53 @@ def test_the_store_gets_only_what_it_lacks(files, monkeypatch):
     assert (best["title"], best["source_id"], best["audience_min_age"]) == ("Film 3", "3", 18)
 
 
+def test_a_stopped_download_of_details_goes_on_from_there(files, monkeypatch):
+    titles = pd.concat([_title(str(n), f"Film {n}") for n in range(1, 6)], ignore_index=True)
+    asked = []
+
+    def details_of(session, key, kind, tmdb_id):
+        asked.append(tmdb_id)
+        return None if tmdb_id == "4" and len(asked) <= 5 else FILM
+
+    monkeypatch.setattr(sync, "details_of", details_of)
+    assert sync.fetch_details(None, "", "movie", titles, at_a_time=2)["id"].tolist() == ["1", "2", "3", "5"]
+    assert sync.fetch_details(None, "", "movie", titles, at_a_time=2)["id"].tolist() == ["1", "2", "3", "4", "5"]
+    assert sorted(asked) == ["1", "2", "3", "4", "4", "5"]
+    assert len(pd.read_csv(builder.AGE_RATINGS_PATH)) == 5
+
+
+def test_a_new_column_is_empty_in_the_rows_that_were_there(tmp_path):
+    path = tmp_path / "titles.csv"
+    pd.DataFrame({"id": ["1", "2"], "title": ["Old", "Older"]}).to_csv(path, index=False)
+    sync.append_rows(path, [{"id": "2", "title": "Renamed", "original_language": "ta"}, {"id": "3", "title": "New", "original_language": "ko"}])
+    assert pd.read_csv(path, dtype=str, keep_default_na=False).values.tolist() == [
+        ["1", "Old", ""], ["2", "Renamed", "ta"], ["3", "New", "ko"]]
+
+
+def test_a_book_that_got_its_english_title_keeps_its_place(monkeypatch):
+    source = sync.load_dataset_config()[sync.DATASETS["book"]]["source"]
+    columns = sync.CATALOG_COLUMNS
+    blank = dict.fromkeys(columns, "") | {"content_type": "book", "source": source}
+    rows = [blank | {"global_id": f"book:{n}", "source_id": n, "title": title, "text_hash": title} for n, title in (("1", "Sein und Zeit"), ("2", "Emma"))]
+    catalog = pd.DataFrame([blank | {"global_id": "song", "content_type": "music", "source": "x"}, *rows], columns=columns)
+    named = pd.DataFrame([rows[1], rows[0] | {"title": "Being and Time", "text_hash": "new"}], columns=columns)
+    monkeypatch.setattr(sync, "titles_on_file", lambda kind: pd.DataFrame({"book_id": ["1", "2"]}) if kind == "book" else pd.DataFrame())
+    monkeypatch.setattr(sync, "catalog_rows", lambda kind, books: named)
+    out, changed = sync.with_new_names(catalog)
+    assert out["title"].tolist() == ["", "Being and Time", "Emma"] and changed == [1]
+    assert catalog["title"].tolist()[1] == "Sein und Zeit"
+
+
+def test_a_song_found_to_be_explicit_is_for_adults(monkeypatch):
+    blank = dict.fromkeys(sync.CATALOG_COLUMNS, "") | {"content_type": "music", "categories": "pop", "maturity": "teen", "audience_min_age": "13"}
+    catalog = pd.DataFrame([blank | {"source_id": n, "title": f"Song {n}"} for n in ("1", "2", "3")], columns=sync.CATALOG_COLUMNS)
+    catalog.loc[2, ["maturity", "audience_min_age"]] = ["adult", "18"]
+    monkeypatch.setattr(builder, "explicit_songs", lambda: {"2", "3"})
+    out, changed = sync.with_explicit_songs(catalog)
+    assert changed == [1] and out["audience_min_age"].tolist() == ["13", "18", "18"] and out["title"].tolist() == ["Song 1", "Song 2", "Song 3"]
+    assert (out.dtypes == object).all() and sync.with_explicit_songs(out)[1] == []
+
+
 def test_an_unreachable_tmdb_ends_the_run_without_showing_the_key(files, monkeypatch, capsys):
     import requests
 

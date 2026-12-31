@@ -15,7 +15,7 @@ export default function StudioPage({ entry, audience, heading, onOpen, onSetAge 
       <div className="ambience !absolute !z-0" aria-hidden="true" />
       <div className="gutter relative pb-28 pt-[calc(var(--nav-h)+2.25rem)]">
         <header className="flex flex-wrap items-center gap-x-8 gap-y-6">
-          <span data-stage-art className="inline-flex rounded-[24px] shadow-[0_30px_70px_-24px_rgb(0_0_0/0.9)]">
+          <span data-stage-art className="inline-flex rounded-[24px] shadow-[0_30px_70px_-24px_var(--drop)]">
             <StudioTile studio={{ name: entry.title, logo_url: entry.logo_url || (ready && studio.logo_url) }} className="h-[clamp(84px,9vw,132px)] min-w-[clamp(120px,13vw,190px)] max-w-[260px] !rounded-[24px] px-6" />
           </span>
           <div className="rise min-w-0">

@@ -21,7 +21,7 @@ function SuggestionPicture({ suggestion }) {
   const type = String(suggestion.hint || '').split(/\W/)[0].toLowerCase();
   const Icon = suggestion.kind === 'person' ? User : (TYPE_STYLE[type] || FALLBACK_TYPE_STYLE).icon;
   return (
-    <span className="flex h-[60px] w-[42px] flex-none items-center justify-center overflow-hidden rounded-lg bg-white/10 text-ink-muted">
+    <span className="flex h-[60px] w-[42px] flex-none items-center justify-center overflow-hidden rounded-lg bg-over/10 text-ink-muted">
       {src
         ? <img src={src} alt="" width="42" height="60" className="h-full w-full object-cover" onError={() => setBroken(true)} />
         : <Icon size={18} aria-hidden="true" />}
@@ -198,7 +198,7 @@ export default function SearchBar({
         // Keeps focus in the box, so a click inside is not a blur that closes the list first.
         <div
           ref={list}
-          className="absolute inset-x-0 top-[calc(100%+10px)] z-50 overflow-hidden rounded-[26px] bg-surface-2 p-2 shadow-[0_30px_80px_-10px_rgb(0_0_0/0.85),inset_0_0_0_1px_var(--line)]"
+          className="absolute inset-x-0 top-[calc(100%+10px)] z-50 overflow-hidden rounded-[26px] bg-surface-2 p-2 shadow-[0_30px_80px_-10px_var(--drop),inset_0_0_0_1px_var(--line)]"
           onMouseDown={(event) => event.preventDefault()}
         >
           {showRecent && (
@@ -217,7 +217,7 @@ export default function SearchBar({
                 onClick={() => submit(option.query)}
                 // Only a mouse that moved: the list can open under a resting one, and Enter must not pick from there.
                 onMouseMove={(event) => { if (event.movementX || event.movementY) setActiveIdx(idx); }}
-                className={`flex cursor-pointer items-center gap-4 rounded-[18px] px-3 py-1.5 ${idx === activeIdx ? 'bg-white/10' : ''}`}
+                className={`flex cursor-pointer items-center gap-4 rounded-[18px] px-3 py-1.5 ${idx === activeIdx ? 'bg-over/10' : ''}`}
               >
                 {option.kind === 'recent' ? (
                   <>

@@ -9,7 +9,7 @@ export function useInteractionState(userId, globalId) {
   const ctx = useContext(InteractionContext);
   if (!ctx) throw new Error('useInteractionState must be used inside <InteractionProvider>');
 
-  const { ensureLoaded, toggleActive, setRating, getState } = ctx;
+  const { ensureLoaded, toggleActive, setRating, getState, noteChange } = ctx;
 
   // Hydrate after commit, never during render — calling ensureLoaded inline
   // sets state on the provider while this component is still rendering, which
@@ -41,5 +41,6 @@ export function useInteractionState(userId, globalId) {
     isLoaded: state.loaded,
     toggleActive: handleToggle,
     setRating: handleSetRating,
+    noteChange,
   };
 }

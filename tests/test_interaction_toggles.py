@@ -124,7 +124,7 @@ class _ToggleStore:
         def on(event_type):
             return self.events.count((user_id, entity_id, event_type)) % 2 == 1
 
-        return {name: on(name) for name in ("view", "like", "bookmark", "skip", "complete")} | {"rating": 0}
+        return {name: on(name) for name in ("view", "like", "bookmark", "watch_later", "skip", "complete")} | {"rating": 0}
 
     def get_user_ema_vector(self, user_id):
         return []

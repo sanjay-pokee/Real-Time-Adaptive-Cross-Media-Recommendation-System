@@ -24,6 +24,8 @@ import argparse
 import csv
 import json
 import re
+import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import requests
@@ -44,6 +46,40 @@ OUTPUT_COLUMNS = [
     "rating_number",
     "main_category",
 ]
+
+
+# As it stands in the raw line, so an item nobody asked for is skipped without parsing it.
+_ASIN = re.compile(rb'"parent_asin": "([^"]*)"')
+
+
+def stream_lines(url: str, retries: int = 20) -> Iterator[bytes]:
+    """The lines of a remote file. A dropped connection continues where it stopped: the
+    Books file is 14.7 GB, and one lost connection must not cost the whole download."""
+    done, pending, failures = 0, b"", 0
+    while True:
+        try:
+            headers = {"Range": f"bytes={done}-"} if done else {}
+            with requests.get(url, stream=True, timeout=120, headers=headers) as response:
+                if done and response.status_code == 416:  # nothing left after the last byte
+                    break
+                response.raise_for_status()
+                if done and response.status_code != 206:
+                    raise RuntimeError("the server cannot continue an interrupted download")
+                for chunk in response.iter_content(chunk_size=1 << 20):
+                    done += len(chunk)
+                    failures = 0
+                    *lines, pending = (pending + chunk).split(b"\n")
+                    yield from lines
+            break
+        except requests.RequestException as error:
+            status = getattr(error.response, "status_code", None)
+            failures += 1
+            if failures > retries or (status and status < 500 and status != 429):
+                raise
+            print(f"  connection lost after {done / 1e6:,.0f} MB, continuing ({type(error).__name__})", flush=True)
+            time.sleep(min(60, 2 ** failures))
+    if pending:
+        yield pending
 
 
 def _flatten(value: object) -> str:
@@ -126,16 +162,19 @@ def fetch_metadata(
 
     kept = 0
     seen = 0
-    response = requests.get(url, stream=True, timeout=120)
-    response.raise_for_status()
+    lines = stream_lines(url)
     try:
         with out_path.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=OUTPUT_COLUMNS)
             writer.writeheader()
-            for line in response.iter_lines(decode_unicode=True):
-                if not line:
+            for line in lines:
+                if not line.strip():
                     continue
                 seen += 1
+                if wanted is not None:
+                    asin = _ASIN.search(line)
+                    if asin and asin[1].decode("utf-8") not in wanted:
+                        continue
                 try:
                     record = json.loads(line)
                 except json.JSONDecodeError:
@@ -180,7 +219,7 @@ def fetch_metadata(
                 elif kept >= limit:
                     break
     finally:
-        response.close()
+        lines.close()
 
     size_mb = out_path.stat().st_size / 1e6
     print("")

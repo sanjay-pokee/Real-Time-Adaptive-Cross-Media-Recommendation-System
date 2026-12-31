@@ -56,7 +56,7 @@ def _recommender(rows, vectors, query_vector, monkeypatch=None, plot=None):
     rec.model = Model(query_vector)
     rec._plot_index_cache = plot  # never the locally built synopsis index
 
-    def search(vector, top_k, content_type, audience=None):
+    def search(vector, top_k, content_type, audience=None, only=None):
         scored = []
         for row in rows:
             if content_type and row["content_type"] != content_type:
@@ -139,12 +139,46 @@ def test_only_an_exact_title_is_navigational():
     assert results[0]["title"] == "Looper"
 
 
+def _heroes(*more):
+    """Six well-known films about superheroes, and ``more``."""
+    rows = [_row(f"movie:t:{n}", f"Hero {n}", popularity=900.0 + n, categories="Action, superhero") for n in range(6)]
+    rows += [_row(f"movie:f:{n}", f"Filler {n}", popularity=2.0 + n, categories="Drama") for n in range(20)]
+    rows += more
+    return _recommender(rows, {row["global_id"]: [1, 0.1] if "superhero" in row["categories"] else [0, 1] for row in rows},
+                        query_vector=[1, 0.1])
+
+
+def test_a_subject_comes_before_a_little_known_title_of_its_name():
+    rec = _heroes(_row("movie:t:9", "Superhero", popularity=0.1, categories="Documentary"))
+    titles = [item["title"] for item in QdrantRecommender.recommend(rec, "superhero", top_k=8, audience=AudienceContext(age=30))]
+    assert all(title.startswith("Hero") for title in titles[:4])
+    assert titles[4] == "Superhero"                    # still on the page for whoever wants it
+    assert titles.count("Superhero") == 1
+
+
+def test_a_well_known_title_still_comes_before_its_subject():
+    rec = _heroes(_row("movie:t:9", "Superhero", popularity=5000.0, categories="Documentary"))
+    assert QdrantRecommender.recommend(rec, "superhero", top_k=5, audience=AudienceContext(age=30))[0]["title"] == "Superhero"
+
+
+def test_a_little_known_title_that_is_no_subject_comes_first():
+    rec = _heroes(_row("movie:t:9", "Zorbatron", popularity=0.1, categories="Documentary"))
+    assert QdrantRecommender.recommend(rec, "zorbatron", top_k=5, audience=AudienceContext(age=30))[0]["title"] == "Zorbatron"
+
+
+@pytest.mark.parametrize("popularity, first", [(0.1, "Hero"), (5000.0, "My Song")])
+def test_an_artist_named_like_a_subject_has_to_be_well_known(monkeypatch, popularity, first):
+    monkeypatch.setattr("backend.qdrant_recommender.ARTIST_SUBJECT_ITEMS", 6)
+    rec = _heroes(_row("music:t:9", "My Song", ctype="music", creators="Superhero", categories="Pop", popularity=popularity))
+    assert QdrantRecommender.recommend(rec, "superhero", top_k=5, audience=AudienceContext(age=30))[0]["title"].startswith(first)
+
+
 def test_movies_like_a_title_answers_with_similar_items(monkeypatch):
     rows = [_row("movie:t:1", "Inception", popularity=900.0), _row("music:t:2", "Inception", ctype="music")]
     rec = _recommender(rows, {"movie:t:1": [1, 0], "music:t:2": [0, 1]}, query_vector=[1, 0])
     calls = []
 
-    def fake_similar(self, global_id, top_k=10, content_type=None, user_id=None, audience=None, years=None):
+    def fake_similar(self, global_id, top_k=10, content_type=None, user_id=None, audience=None, only=None):
         calls.append((global_id, content_type))
         return [{"global_id": "movie:x", "title": "Tenet", "score": 1.0}]
 
@@ -414,6 +448,38 @@ def test_one_word_prefers_the_established_partial_name_over_an_obscure_whole_nam
     results = QdrantRecommender._search_person_matches(rec, "nolan", top_k=5, content_type=None)
     assert [item["title"] for item in results] == ["Inception", "Conclusion"]
     assert results[1]["match_tier"] == 0                 # still recorded as a whole-name match
+
+
+def test_initials_and_the_person_a_shared_name_most_likely_means():
+    rows = [_row(f"music:r:{n}", f"Song {n}", ctype="music", creators="A.R. Rahman, Chitra", popularity=60.0) for n in range(6)]
+    rows += [_row("music:r:8", "Other", ctype="music", creators="Minar Rahman", popularity=61.0)]
+    rec = QdrantRecommender.__new__(QdrantRecommender)
+    rec.catalog = pd.DataFrame(rows)
+
+    def found(query):
+        return [item["title"] for item in QdrantRecommender._search_person_matches(rec, query, top_k=20, content_type=None)]
+
+    assert found("rahman")[-1] == "Other" and len(found("rahman")) == 7
+    for spelling in ("ar rahman", "a r rahman", "A.R. Rahman"):
+        assert len(found(spelling)) == 6
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("anirudh songs", ("anirudh", True)),
+    ("latest songs by anirudh", ("anirudh", True)),
+    ("movies directed by mani ratnam", ("mani ratnam", True)),
+    ("sad songs by anirudh ravichander", ("anirudh ravichander", False)),
+    ("rain songs", ("", False)),                # Rain is a singer, but the word is mostly weather
+    ("books by the sea", ("", False)),
+    ("songs", ("", False)),
+])
+def test_a_name_next_to_the_kind_of_work(query, expected):
+    rows = [_row("music:a:1", "One Name", ctype="music", creators="Anirudh Ravichander"), _row("movie:a:2", "Guru", creators="Mani Ratnam"),
+            _row("music:a:3", "Gang", ctype="music", creators="Rain"), _row("book:a:4", "Tides", ctype="book", creators="Kay Sea")]
+    rows += [_row(f"movie:w:{n}", f"Rain by the sea {n}") for n in range(3)]
+    rec = QdrantRecommender.__new__(QdrantRecommender)
+    rec.catalog = pd.DataFrame(rows)
+    assert rec._name_beside_type(query) == expected
 
 
 # ------------------------------------------------------------- duplicates

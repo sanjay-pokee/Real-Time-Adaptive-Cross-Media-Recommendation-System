@@ -32,12 +32,12 @@ export default function PersonPage({ entry, audience, following, heading, onFoll
         {photo && (
           <div className="absolute inset-x-0 top-0 h-[70svh] overflow-hidden" aria-hidden="true">
             <img src={photoArt(photo).src} alt="" className="h-full w-full scale-150 object-cover opacity-30 blur-[90px] saturate-150" />
-            <div className="absolute inset-0 bg-gradient-to-b from-transparent to-bg" />
+            <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklab,var(--bg)_58%,transparent)_45%,color-mix(in_oklab,var(--bg)_91%,transparent)_76%,var(--bg))]" />
           </div>
         )}
         <div className="gutter relative flex flex-col gap-x-[clamp(2rem,4vw,4rem)] gap-y-8 pb-14 pt-[calc(var(--nav-h)+2.5rem)] md:flex-row md:items-start">
           {/* The photo they were opened from first, so the picture does not change as it lands. */}
-          <Avatar person={{ ...known, photo_url: photo, ref: '' }} data-stage-art sizes="280px" className="w-[clamp(150px,19vw,280px)] shadow-[0_40px_90px_-24px_rgb(0_0_0/0.9)]" />
+          <Avatar person={{ ...known, photo_url: photo, ref: '' }} data-stage-art sizes="280px" className="w-[clamp(150px,19vw,280px)] shadow-[0_40px_90px_-24px_var(--drop)]" />
           <div className="rise min-w-0 max-w-[62rem] flex-1 md:pt-3">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
               <h1 ref={heading} className="display text-[clamp(2.3rem,5vw,4.6rem)]">{about.name}</h1>

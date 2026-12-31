@@ -2,12 +2,13 @@ import { LogOut } from 'lucide-react';
 import AISignalsPanel from './AISignalsPanel';
 import AudienceControls from './AudienceControls';
 import BackendStatus from './BackendStatus';
+import ResultCount from './ResultCount';
 import Sheet from './Sheet';
 import UserSelector from './UserSelector';
 
 /** Everything that changes what is recommended, off the page until it is wanted. */
 export default function FiltersSheet({
-  open, onClose, audience, onAudience, domains, domain, onDomain, topK, onTopK,
+  open, onClose, audience, onAudience, domains, domain, onDomain,
   users, userId, onUser, topResult, status, onRetry, onLogout,
 }) {
   return (
@@ -29,22 +30,7 @@ export default function FiltersSheet({
           </div>
         </section>
 
-        <section>
-          <div className="flex items-baseline justify-between">
-            <label htmlFor="result-count" className="font-semibold">Results per search</label>
-            <span className="num text-lg font-bold">{topK}</span>
-          </div>
-          <input
-            id="result-count"
-            type="range"
-            className="slider mt-1"
-            min={3}
-            max={20}
-            value={topK}
-            style={{ '--fill': `${((topK - 3) / 17) * 100}%` }}
-            onChange={(event) => onTopK(Number(event.target.value))}
-          />
-        </section>
+        <ResultCount />
 
         <section>
           <h3 className="font-semibold">Recommend as</h3>

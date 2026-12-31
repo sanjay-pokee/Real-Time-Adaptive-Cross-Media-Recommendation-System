@@ -10,9 +10,11 @@ import math
 import re
 import sys
 import unicodedata
+from collections import Counter
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -30,10 +32,12 @@ from backend.ema_recommender import EMAEmbeddingStore
 from backend.graph_recommender import GraphEmbeddingStore
 from backend.kg_graph import COVERAGE_IGNORE
 from backend.knowledge_graph import CatalogKnowledgeGraph, load_franchises
+from backend.languages import LanguageRequest, language_words, parse_language
 from backend.mysql_store import MySQLStore
 from backend.plot_index import PlotIndex
 from backend.prominence import compute_prominence
 from backend.query_vocabulary import QueryVocabulary
+from backend.row_text import RowText
 from backend.settings import Settings, get_settings, query_instruction
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -64,6 +68,9 @@ RESULT_COLUMNS = [
     "maturity",
     "audience_min_age",
     "risk_tier",
+    # What it was made in ("ta"), and its title there: "La casa de papel" for Money Heist.
+    "language",
+    "original_title",
 ]
 
 
@@ -91,6 +98,13 @@ STARTER_BLEND_RATING = {"movie", "show"}
 ENTITY_CANDIDATES = 150
 # A genre of at least this many items is a topic, even if a title is called the same.
 TOPIC_GENRE_ITEMS = 100
+# A subject or series of this many comes before a little-known title of the same name.
+SUBJECT_ITEMS = 5
+# The best known title of that name still stands here at the latest, for whoever wants it.
+NAMESAKE_PLACE = 5
+# An artist named like a larger subject has to be better known than a title has.
+ARTIST_SUBJECT_ITEMS = 20
+ARTIST_KNOWN = 0.7
 
 # Where the rest of a named story stands: under the exact title, above what
 # is only like it. A film's own series is worth a little more than its wider world.
@@ -115,6 +129,11 @@ COMMON_WORD_ROWS = 500
 # For a one-word creator query, what matching a whole name ("NOLAN") is worth over
 # matching one word of a name ("Christopher Nolan"), in prominence units.
 WHOLE_NAME_BONUS = 0.15
+# The one person a word of a name most likely means, "rahman" A.R. Rahman, is worth as much
+# when they have at least this many times the work of the next one.
+CLEAR_LEAD = 2.0
+# Words that lead to a name: "songs by anirudh", "movies starring tom hanks".
+NAME_LINKS = {"by", "of", "with", "starring", "featuring", "feat", "ft", "directed", "written", "composed", "sung"}
 
 # What "more like this" may return when no content type is asked for. Films and
 # shows answer each other and books are often their source; music and products
@@ -141,7 +160,10 @@ TYPE_WORDS = {
 LIKE_FILLERS = {"something", "anything", "more", "stuff", "things", "other", "some", "any", "good", "great", "best"}
 # Words that ask for quality or recency, not a topic: "best 90s movies" is a browse.
 BROWSE_WORDS = {"the", "top", "popular", "famous", "classic", "classics", "a", "an",
-                "old", "new", "released", "made", "hit", "hits"}
+                "old", "new", "newest", "latest", "recent", "released", "made", "hit", "hits"}
+# "new movies" and "latest tamil songs" mean this year's and last year's.
+NEW_WORDS = {"new", "newest", "latest", "recent"}
+_INITIALS_APART = re.compile(r"(?<=\b[a-z]) (?=[a-z]\b)")
 _LIKE_PATTERN = re.compile(r"^(?:(?P<before>.*?)\s+)?(?:like|similar to)\s+(?P<target>.+)$")
 
 
@@ -181,7 +203,9 @@ _YEAR = r"(?P<year>19\d{2}|20[0-2]\d)"
 _YEAR_AFTER = re.compile(rf"\b(?P<op>since|after)\s+{_YEAR}\b")
 _YEAR_BEFORE = re.compile(rf"\bbefore\s+{_YEAR}\b")
 _YEAR_IN = re.compile(rf"\b(?:from|in|of|released in|made in)\s+{_YEAR}\b")
-_YEAR_TYPED = re.compile(rf"\b{_YEAR}\s+(?=(?:{'|'.join(sorted(TYPE_WORDS, key=len, reverse=True))})\b)")
+_TYPED = "|".join(sorted(TYPE_WORDS, key=len, reverse=True))
+_YEAR_TYPED = re.compile(rf"\b{_YEAR}\s+(?=(?:{_TYPED})\b)")
+_TYPED_YEAR = re.compile(rf"\b(?P<type>{_TYPED}|dramas?)\s+{_YEAR}\s*$")
 LATEST_YEAR = 2100
 
 
@@ -192,6 +216,7 @@ def parse_year_range(query: str) -> tuple[tuple[int, int] | None, str, bool]:
     "90s movies"               -> ((1990, 1999), "movies", False)
     "sci-fi from the 1980s"    -> ((1980, 1989), "sci-fi", False)
     "songs from 2010"          -> ((2010, 2010), "songs", False)
+    "tamil movies 2024"        -> ((2024, 2024), "tamil movies", False)
     "1984 book"                -> ((1984, 1984), "book", True)  - may be Orwell's 1984
     "2012"                     -> (None, "2012", False)         - a bare year is a title
     """
@@ -225,6 +250,12 @@ def parse_year_range(query: str) -> tuple[tuple[int, int] | None, str, bool]:
     if match:
         year = int(match.group("year"))
         return (year, year), cut(match), True
+    match = _TYPED_YEAR.search(lowered)
+    if match:
+        # "movie 2012" may be the film of that name; "movies 2012" is that year's.
+        year = int(match.group("year"))
+        singular = match.group("type") in TYPE_WORDS and match.group("type") + "s" in TYPE_WORDS
+        return (year, year), " ".join(lowered[: match.start("year")].split()), singular
     return None, text, False
 
 
@@ -274,9 +305,22 @@ def _is_product_brand(item: dict) -> bool:
     return str(item.get("source", "")).startswith("amazon")
 
 
-def _released_in(item: Any, years: tuple[int, int]) -> bool:
+class Only(NamedTuple):
+    """What a query's wording limits its results to besides their type: "90s movies", "tamil songs"."""
+
+    years: tuple[int, int] | None = None
+    languages: tuple[str, ...] | None = None
+
+
+def _meets(item: Any, only: Only | None) -> bool:
+    if only is None:
+        return True
+    if only.languages is not None and str(item.get("language", "") or "") not in only.languages:
+        return False
+    if only.years is None:
+        return True
     match = re.match(r"\s*(\d{4})", str(item.get("release_date", "") or ""))
-    return bool(match) and years[0] <= int(match.group(1)) <= years[1]
+    return bool(match) and only.years[0] <= int(match.group(1)) <= only.years[1]
 
 
 def _same_work_key(item: Any) -> tuple[str, str, str, str]:
@@ -328,7 +372,7 @@ class QdrantRecommender:
         # back as float64 and every "2010" becomes 2010.0. That reached the Qdrant
         # payload and 500'd every finance query on response validation.
         self.catalog = pd.read_csv(self.catalog_path, low_memory=False)
-        self.embedding_index = pd.read_csv(self.embedding_index_path)
+        self.embedding_index = pd.read_csv(self.embedding_index_path, low_memory=False)
         self.client = self._load_qdrant_client()
         self.model = self._load_model()
         self.graph_store = self._load_graph_store()
@@ -367,7 +411,16 @@ class QdrantRecommender:
                 query, content_type, years = str(years[0]), content_type or year_type, None
             else:
                 query = without_years
+        # "tamil movies", "sad hindi songs": the language filters in the same way.
+        asked = self._language_asked(query, content_type)
+        if asked is not None:
+            query, content_type = asked.rest, content_type or asked.kind
         intent_type, like_target = parse_query_intent(query)
+        if years is None and not self._content_words(query):
+            words = set(_tokenize_lookup_text(query).split())
+            if words & NEW_WORDS and (asked is not None or intent_type):
+                years = (date.today().year - 1, LATEST_YEAR)
+        only = None if years is None and asked is None else Only(years, asked.languages if asked else None)
 
         # "movies like Inception" asks for what resembles Inception, not for
         # titles containing the word. Searched as text it returned Inception
@@ -383,7 +436,7 @@ class QdrantRecommender:
                     content_type=content_type or intent_type,
                     user_id=user_id,
                     audience=audience,
-                    years=years,
+                    only=only,
                 )
                 for item in results:
                     item["similar_to"] = seed["title"]
@@ -392,7 +445,7 @@ class QdrantRecommender:
             # is wanted. Search that, in the type asked for; searching the whole
             # sentence served any popular film for "movies like asdfqwer".
             query = like_target
-        else:
+        elif asked is None:
             # The query names a title this viewer may not see ("The Godfather"
             # is 18+; a profile with no age stops at 13+). Searched as text, a
             # bare title carries no topic, so the page filled with popular
@@ -417,20 +470,28 @@ class QdrantRecommender:
                     content_type=content_type,
                     user_id=user_id,
                     audience=audience,
-                    years=years,
+                    only=only,
                 )
                 for item in results:
                     item["similar_to"] = str(hidden[0]["title"])
                 return results
 
-        if years is not None and not self._content_words(query):
-            # "90s movies" names no topic: the decade's most established titles.
-            results = self._browse(content_type or intent_type, audience, years, max(top_k * 3, top_k))
+        if only is not None and not self._content_words(query):
+            # "90s movies" and "tamil songs" name no topic: the best known of them.
+            results = self._browse(content_type or intent_type, audience, only, max(top_k * 3, top_k))
+            if not results and asked is not None and set(_tokenize_lookup_text(query).split()) & NEW_WORDS:
+                # A language with nothing from this year or last: its best known.
+                results = self._browse(content_type or intent_type, audience, only._replace(years=None), max(top_k * 3, top_k))
             results = self._personalize_results(results, len(results), user_id)
             results = self._graph_rerank(results, user_id)
             results = self._ema_rerank(results, user_id)
             results = self._knowledge_graph_rerank(query, results, user_id)
             return drop_duplicate_works(results)[:top_k]
+
+        name, alone = self._name_beside_type(query) if intent_type else ("", False)
+        if name:
+            content_type = content_type or intent_type
+            query = name if alone else query
 
         # Retrieval is hybrid. Names and titles are found directly - a pure
         # vector search cannot find a title: "F1" embeds to a vector with
@@ -438,9 +499,10 @@ class QdrantRecommender:
         # song and an aromatherapy necklace while the film sat in the catalogue.
         # A query that is a name or a title is navigational, so those hits sit
         # above everything else; topical matches compete on relevance below.
+        named_most = top_k if alone else min(5, top_k)
         person_results = self._search_person_matches(
-            query,
-            top_k=min(5, top_k),
+            name or query,
+            top_k=named_most if only is None else len(self.catalog),  # what is asked for may be far down
             content_type=content_type,
             audience=audience,
         )
@@ -452,7 +514,7 @@ class QdrantRecommender:
         )
         # A creator hit and a title hit can be the same row; the creator match is
         # the more specific claim, so it wins.
-        person_ids = {item["global_id"] for item in person_results}
+        person_ids = {item["global_id"] for item in person_results if _meets(item, only)}
         lexical_results = [
             item for item in lexical_results if item["global_id"] not in person_ids
         ]
@@ -473,22 +535,26 @@ class QdrantRecommender:
             # "Love and Rockets" and "Love Harder" matched it as creators and
             # took the page; "nolan" is in 14 and still finds Christopher Nolan.
             person_results = [item for item in person_results if int(item.get("match_tier", 0)) == 0]
+        if not name and person_results and self._names_a_subject(query, ARTIST_SUBJECT_ITEMS):
+            # "queen" is the band. "cricket" is the game, not a rapper few know by that name.
+            known = self._prominence_by_id()
+            if max(known.get(str(item["global_id"]), 0.0) for item in person_results) < ARTIST_KNOWN:
+                person_results = [item for item in person_results if _is_product_brand(item)]
         if content_type is None and intent_type and not names_a_title:
             # "books about artificial intelligence" wants books. A query that is
             # itself a title ("Scary Movie", "The Book Thief") keeps every type.
             content_type = intent_type
             person_results = [item for item in person_results if item.get("content_type") == intent_type]
             lexical_results = [item for item in lexical_results if item.get("content_type") == intent_type]
-        if years is not None:
-            person_results = [item for item in person_results if _released_in(item, years)]
-            lexical_results = [item for item in lexical_results if _released_in(item, years)]
+        person_results = [item for item in person_results if _meets(item, only)][:named_most]
+        lexical_results = [item for item in lexical_results if _meets(item, only)]
 
         weights = self._weights()
         prominence = self._prominence_by_id()
         # The other parts of the story the query names. By text alone "A Knight of
         # the Seven Kingdoms" reached Kingdom of Heaven and The Lord of the Rings
         # first, and Game of Thrones, the story it belongs to, came 14th.
-        story = self._same_story_items(query, content_type, audience, top_k, years)
+        story = self._same_story_items(query, content_type, audience, top_k, only)
         story_ids = {str(item["global_id"]) for item in story}
         # Only an exact title is navigational. A title that merely starts with or
         # contains the query competes on relevance: "time travel" put the Cars
@@ -521,11 +587,8 @@ class QdrantRecommender:
             # cosine for "mind bending sci-fi thriller", behind titles whose
             # names echo the words. Only a pool this deep lets the reranker see it.
             pool_size = max(weights["pool"], search_k)
-            if years is None:
-                pool = self._search_vector(query_vector, pool_size, content_type, audience)
-            else:
-                pool = self._search_vector_in_years(query_vector, pool_size, content_type, audience, years)
-            pool = [item for item in pool if str(item["global_id"]) not in nav_ids]
+            pool = self._search_vector(query_vector, pool_size, content_type, audience, only)
+            pool = [item for item in pool if str(item["global_id"]) not in nav_ids and _meets(item, only)]
         # else: not one word of the query appears anywhere in the catalogue, so
         # its nearest vectors are arbitrary and would be served as if they
         # answered it - see backend/query_vocabulary.py. Creator and title
@@ -540,7 +603,7 @@ class QdrantRecommender:
             extra += [
                 item
                 for item in self._entity_candidate_items(
-                    query, content_type, audience, weights["entity_pool"], years=years
+                    query, content_type, audience, weights["entity_pool"], only=only
                 )
                 if str(item["global_id"]) not in seen
             ]
@@ -549,7 +612,7 @@ class QdrantRecommender:
             # ("man relives the same day over and over" -> Groundhog Day).
             extra += [
                 item
-                for item in self._plot_candidate_items(query_vector, content_type, audience, weights["plot_pool"], years)
+                for item in self._plot_candidate_items(query_vector, content_type, audience, weights["plot_pool"], only)
                 if str(item["global_id"]) not in seen
             ]
             cosines = self._cosines(query_vector, [str(item["global_id"]) for item in extra])
@@ -601,7 +664,36 @@ class QdrantRecommender:
             for item in late:
                 results.remove(item)
                 results.insert(first, item)
-        return drop_duplicate_works(results)[:top_k]
+        return self._with_namesake(query, drop_duplicate_works(results), content_type, audience, only)[:top_k]
+
+    def _with_namesake(
+        self,
+        query: str,
+        results: list[dict[str, Any]],
+        content_type: str | None,
+        audience: AudienceContext | None,
+        only: Only | None,
+    ) -> list[dict[str, Any]]:
+        """The results with a title called exactly ``query`` on the first page, where a subject came before it."""
+        tokens = _tokenize_lookup_text(query)
+        if not tokens or "title" not in self.catalog.columns:
+            return results
+        called = self._titles_called(tokens)
+        if not called.any() or self._title_matches(tokens).any():
+            return results
+        rows = np.flatnonzero(called)
+        rows = rows[np.argsort(-self._prominence_array()[rows], kind="stable")]
+        ids = self.catalog["global_id"].iloc[rows].astype(str).tolist()
+        found = [item for item in self._catalog_items(ids, content_type, audience, len(ids)) if _meets(item, only)]
+        if not found:
+            return results
+        place = next((n for n, item in enumerate(results) if item["global_id"] == found[0]["global_id"]), len(results))
+        if place < NAMESAKE_PLACE:
+            return results
+        above = results[: NAMESAKE_PLACE - 1]
+        namesake = results[place] if place < len(results) else found[0] | {"semantic_score": None}
+        namesake |= {"score": above[-1]["score"] if above else TITLE_SCORE, "match_kind": "title", "match_tier": 0}
+        return above + [namesake] + [item for item in results[NAMESAKE_PLACE - 1:] if item is not namesake]
 
     def _same_story_items(
         self,
@@ -609,7 +701,7 @@ class QdrantRecommender:
         content_type: str | None,
         audience: AudienceContext | None,
         top_k: int,
-        years: tuple[int, int] | None = None,
+        only: Only | None = None,
     ) -> list[dict[str, Any]]:
         """Items of the franchise a query names, by its own name ("marvel") or by one of its titles.
 
@@ -647,9 +739,7 @@ class QdrantRecommender:
         }
         popularity = self._weights()["popularity"]
         ordered = sorted(points, key=lambda gid: -(points[gid] + popularity * prominence.get(gid, 0.0)))
-        items = self._catalog_items(ordered, content_type, audience, len(ordered))
-        if years is not None:
-            items = [item for item in items if _released_in(item, years)]
+        items = [item for item in self._catalog_items(ordered, content_type, audience, len(ordered)) if _meets(item, only)]
         items = drop_duplicate_works(items, seed=self.catalog.iloc[self._catalog_position()[seed_id]] if seed_id else None)
         items = items[: top_k if named and not title else math.ceil(top_k * STORY_SHARE)]
         # The title itself was asked for, so however famous the rest is, it stays just below.
@@ -679,7 +769,7 @@ class QdrantRecommender:
         content_type: str | None = None,
         user_id: str | None = None,
         audience: AudienceContext | None = None,
-        years: tuple[int, int] | None = None,
+        only: Only | None = None,
         close_only: bool = False,
     ) -> list[dict[str, Any]]:
         """Items most like ``global_id``.
@@ -708,7 +798,7 @@ class QdrantRecommender:
         # title: "Titanic" returned the Titanic miniseries, Titanic II and
         # Titanic 666. Knowledge-graph neighbours share the director, cast,
         # franchise and keywords, which is what "more like this" means.
-        pool = self._search_vector(vector, max(weights["pool"], search_k), content_type, audience)
+        pool = self._search_vector(vector, max(weights["pool"], search_k), content_type, audience, only)
         pool = [item for item in pool if item["global_id"] != global_id]
         seen = {global_id} | {str(item["global_id"]) for item in pool}
         neighbours = [
@@ -727,8 +817,7 @@ class QdrantRecommender:
             family = MEDIUM_FAMILY.get(str(seed.get("content_type", "")))
             if family:
                 pool = [item for item in pool if str(item.get("content_type", "")) in family]
-        if years is not None:
-            pool = [item for item in pool if _released_in(item, years)]
+        pool = [item for item in pool if _meets(item, only)]
         # Another copy of the seed (a song's single and album release) is not "more like" it.
         pool = drop_duplicate_works(pool, seed=seed)
 
@@ -970,11 +1059,11 @@ class QdrantRecommender:
         content_type: str | None,
         audience: AudienceContext | None,
         limit: int,
-        years: tuple[int, int] | None = None,
+        only: Only | None = None,
     ) -> list[dict[str, Any]]:
         graph = self._knowledge_graph().graph
         bonus = self._prominence_array() * self._weights()["popularity"]
-        allowed = self._year_mask(years) if years is not None else None
+        allowed = self._only_mask(only) if only is not None else None
         if allowed is not None and len(allowed) != len(graph.item_ids):
             allowed = None
         pairs = graph.entity_candidates(query, limit * 4, bonus=bonus, allowed=allowed)
@@ -1002,14 +1091,14 @@ class QdrantRecommender:
         content_type: str | None,
         audience: AudienceContext | None,
         limit: int,
-        years: tuple[int, int] | None = None,
+        only: Only | None = None,
     ) -> list[dict[str, Any]]:
         plot = self._plot_index()
         if plot is None or limit <= 0:
             return []
         allowed = None
-        if years is not None or normalize_content_type(content_type) is not None:
-            allowed = self._row_filter(self._catalog_rows_of("plot", plot.global_ids), content_type, years)
+        if only is not None or normalize_content_type(content_type) is not None:
+            allowed = self._row_filter(self._catalog_rows_of("plot", plot.global_ids), content_type, only)
         pairs = plot.search(query_vector, limit * 2, allowed=allowed)
         return self._catalog_items([gid for gid, _ in pairs], content_type, audience, limit)
 
@@ -1024,9 +1113,44 @@ class QdrantRecommender:
         self._release_years_cache = cached
         return cached
 
-    def _year_mask(self, years: tuple[int, int]) -> np.ndarray:
-        released = self._release_years()
-        return (released >= years[0]) & (released <= years[1])
+    def _languages(self) -> pd.Series:
+        """Language code per catalogue row, "" when unknown, built once."""
+        cached = getattr(self, "_languages_cache", None)
+        if cached is None or len(cached) != len(self.catalog):
+            codes = self.catalog.get("language", pd.Series("", index=self.catalog.index)).fillna("").astype(str)
+            cached = self._languages_cache = codes.astype("category")
+        return cached
+
+    def _only_mask(self, only: Only) -> np.ndarray:
+        """Per catalogue row, whether it meets what the query limits its results to."""
+        mask = np.ones(len(self.catalog), dtype=bool)
+        if only.years is not None:
+            released = self._release_years()
+            mask &= (released >= only.years[0]) & (released <= only.years[1])
+        if only.languages is not None:
+            mask &= self._languages().isin(only.languages).to_numpy()
+        return mask
+
+    def _language_asked(self, query: str, content_type: str | None) -> LanguageRequest | None:
+        """The language a query filters by, or None when it names none the catalogue has or is a title.
+
+        "indian" is a film of 1996 that few know and "spanish movie" a parody: only a
+        well-known title of that name is taken for one.
+        """
+        graph = self._knowledge_graph().graph
+        words = _tokenize_lookup_text(query).split()
+        asked = parse_language(words, TYPE_WORDS, graph.topic_size)
+        if asked is None:
+            return None
+        title = self._find_title(query)
+        if title is not None and title["match_tier"] == 0:
+            if self._prominence_by_id().get(title["global_id"], 0.0) >= STORY_KNOWN:
+                return None
+        rows = self._only_mask(Only(languages=asked.languages))
+        kind = normalize_content_type(content_type or asked.kind)
+        if kind is not None:
+            rows &= self.catalog["content_type"].eq(kind).to_numpy()
+        return asked if rows.any() else None
 
     def _catalog_rows_of(self, name: str, global_ids: np.ndarray) -> np.ndarray:
         """Catalogue row of each id in another index (-1 when absent), cached per index."""
@@ -1043,13 +1167,13 @@ class QdrantRecommender:
         self,
         catalog_rows: np.ndarray,
         content_type: str | None,
-        years: tuple[int, int] | None,
+        only: Only | None,
     ) -> np.ndarray:
-        """Per entry of another index: in the catalogue, of ``content_type`` and released in ``years``."""
+        """Per entry of another index: in the catalogue, of ``content_type``, and what ``only`` asks for."""
         known = catalog_rows >= 0
         allowed = known.copy()
-        if years is not None:
-            allowed[known] &= self._year_mask(years)[catalog_rows[known]]
+        if only is not None:
+            allowed[known] &= self._only_mask(only)[catalog_rows[known]]
         normalized_type = normalize_content_type(content_type)
         if normalized_type is not None:
             types = self.catalog["content_type"].astype(str).to_numpy()
@@ -1057,22 +1181,48 @@ class QdrantRecommender:
         return allowed
 
     def _title_matches(self, tokens: str) -> pd.Series:
-        """Per catalogue row, whether ``tokens`` is its title, with or without a leading article.
+        """Per catalogue row, whether a search for ``tokens`` asks for this title.
+
+        A little-known title does not answer for a subject or a series of the same name:
+        "marvel" is Iron Man before it is a film of 1969 called Marvel.
+        """
+        called = self._titles_called(tokens)
+        if called.any() and self._names_a_subject(tokens):
+            called = called & (self._prominence_array() >= STORY_KNOWN)
+        return pd.Series(called, index=self.catalog.index)
+
+    def _names_a_subject(self, text: str, items: int = SUBJECT_ITEMS) -> bool:
+        """Whether at least ``items`` titles belong to a genre, plot keyword or series of this name."""
+        return self._knowledge_graph().graph.topic_size(text, ("genre", "keyword", "franchise")) >= items
+
+    def _titles_called(self, tokens: str) -> np.ndarray:
+        """Per catalogue row, whether ``tokens`` is its title, with or without a leading article,
+        or its title in the language it was made in ("la casa de papel" is Money Heist).
 
         "odyssey" means The Odyssey: compared letter by letter it only matched two
         songs, which took the top of the page. A word that is also a subject ("heist",
         "wedding") reaches just the well-known titles this way, not every film called
         The Wedding.
         """
-        titles = self._title_haystack()
-        exact = titles.eq(f" {tokens} ")
-        bare = getattr(self, "_bare_title_cache", None)
-        if bare is None or len(bare) != len(titles):
-            bare = self._bare_title_cache = titles.str.replace(r"^ (?:the|a|an) (?=\S)", " ", regex=True)
-        named = bare.eq(f" {tokens} ") & ~exact
+        titles = self._row_text("title")
+        exact = titles.holding(f" {tokens} ").alone
+        named = self._row_text("original").holding(f" {tokens} ").alone
+        for article in ("the", "a", "an"):
+            named |= titles.holding(f" {article} {tokens} ").alone
+        named &= ~exact
         if named.any() and self._is_subject(tokens):
             named &= self._prominence_array() >= STORY_KNOWN
         return exact | named
+
+    def _row_text(self, name: str) -> RowText:
+        """One of the lookup haystacks as a single text to search, built once."""
+        caches = self.__dict__.setdefault("_row_text_cache", {})
+        cached = caches.get(name)
+        if cached is None or len(cached) != len(self.catalog):
+            rows = {"title": self._title_haystack, "original": self._original_titles, "creator": self._creator_haystack,
+                    "keyword": self._keyword_haystack, "fulltext": self._fulltext_haystack}[name]
+            cached = caches[name] = RowText(rows())
+        return cached
 
     def _is_subject(self, text: str) -> bool:
         """Whether a query is an everyday word or a topic, so that a title of the same name proves little."""
@@ -1094,73 +1244,45 @@ class QdrantRecommender:
     @staticmethod
     def _content_words(query: str) -> list[str]:
         """The words of a query that say what it is about, not what kind or how good."""
+        words = re.sub(r"\b(top|best) \d{1,3}\b", r"\1", _tokenize_lookup_text(query)).split()
         return [
-            word
-            for word in _tokenize_lookup_text(query).split()
-            if word not in TYPE_WORDS and word not in LIKE_FILLERS and word not in BROWSE_WORDS
+            word for word in words if word not in TYPE_WORDS and word not in LIKE_FILLERS and word not in BROWSE_WORDS
         ]
 
     def _browse(
         self,
         content_type: str | None,
         audience: AudienceContext | None,
-        years: tuple[int, int],
+        only: Only,
         limit: int,
     ) -> list[dict[str, Any]]:
-        """The most established items released in ``years``, of one type when given."""
-        mask = self._year_mask(years)
+        """The most established items that meet ``only``, of one type when given."""
+        mask = self._only_mask(only)
         normalized_type = normalize_content_type(content_type)
         if normalized_type is not None:
             mask &= self.catalog["content_type"].astype(str).to_numpy() == normalized_type
+        if audience is not None:
+            mask &= self.eligible_mask(audience)
         rows = np.flatnonzero(mask)
         if not rows.size:
             return []
-        prominence = self._prominence_array()
-        rows = rows[np.argsort(-prominence[rows], kind="stable")][: limit * 4]
-        ids = self.catalog["global_id"].astype(str).to_numpy()[rows].tolist()
+        prominence = self._prominence_array()[rows]
+        if normalized_type is None and only.languages is not None:
+            # "tamil" alone: some of everything. A song's popularity and a film's votes are
+            # different scales, so each type is measured against its own best.
+            types = self.catalog["content_type"].astype(str).iloc[rows].to_numpy()
+            best = pd.Series(prominence).groupby(types).transform("max").to_numpy()
+            prominence = prominence / np.maximum(best, 1e-9)
+        order = np.argsort(-prominence, kind="stable")[: limit * 4]
+        ids = self.catalog["global_id"].astype(str).to_numpy()[rows[order]].tolist()
         items = self._catalog_items(ids, content_type, audience, limit)
         weight = self._weights()["popularity"]
-        by_id = self._prominence_by_id()
+        standing = dict(zip(ids, prominence[order].tolist()))
         for item in items:
-            popularity = by_id.get(str(item["global_id"]), 0.0)
+            popularity = standing[str(item["global_id"])]
             item["semantic_score"] = None
             item["popularity_score"] = round(popularity, 6)
             item["score"] = weight * popularity
-        return items
-
-    def _search_vector_in_years(
-        self,
-        vector: np.ndarray,
-        limit: int,
-        content_type: str | None,
-        audience: AudienceContext | None,
-        years: tuple[int, int],
-    ) -> list[dict[str, Any]]:
-        """Nearest items released in ``years``.
-
-        The Qdrant payload has no numeric year, and filtering its top 300
-        afterwards leaves a handful for "sci-fi from the 80s". The stored item
-        vectors are in memory, so the decade's rows are searched exactly.
-        """
-        store = getattr(self, "ema_store", None)
-        embeddings = getattr(store, "embeddings", None)
-        index = getattr(store, "index", None)
-        if embeddings is None or index is None:
-            pool = self._search_vector(vector, limit * 10, content_type, audience)
-            return [item for item in pool if _released_in(item, years)][:limit]
-        store_ids = index["global_id"].astype(str).to_numpy()
-        store_rows = index["embedding_row"].to_numpy(dtype=np.int64)
-        allowed = self._row_filter(self._catalog_rows_of("store", store_ids), content_type, years)
-        picked = np.flatnonzero(allowed)
-        if not picked.size:
-            return []
-        scores = embeddings[store_rows[picked]] @ np.asarray(vector, dtype=np.float32)
-        order = np.argsort(-scores)[: limit * 2]
-        ids = [str(store_ids[picked[i]]) for i in order]
-        cosine = {str(store_ids[picked[i]]): float(scores[i]) for i in order}
-        items = self._catalog_items(ids, content_type, audience, limit)
-        for item in items:
-            item["score"] = cosine.get(str(item["global_id"]), 0.0)
         return items
 
     def _similar_candidate_items(
@@ -1209,11 +1331,10 @@ class QdrantRecommender:
         tokens = _tokenize_lookup_text(text)
         if not tokens:
             return None
-        titles = self._title_haystack()
         candidates = self.catalog[self._title_matches(tokens)]
         tier = 0
         if candidates.empty:
-            candidates = self.catalog[titles.str.startswith(f" {tokens} ", na=False)]
+            candidates = self.catalog[self._row_text("title").holding(f" {tokens} ").at_start]
             tier = 1
         if candidates.empty:
             return None
@@ -1251,10 +1372,7 @@ class QdrantRecommender:
         replaced = [word for word, fixed in zip(words, corrected) if word != fixed]
         if any(vocabulary.rows.get(word, 0) for word in replaced):
             phrase = f" {' '.join(words)} "
-            if (
-                self._title_haystack().str.contains(phrase, regex=False).any()
-                or self._creator_haystack().str.contains(phrase, regex=False).any()
-            ):
+            if phrase in self._row_text("title") or phrase in self._row_text("creator"):
                 return None
         return " ".join(corrected)
 
@@ -1320,7 +1438,11 @@ class QdrantRecommender:
         self._prominence_by_id()
         self._catalog_position()
         self._release_years()
+        self._languages()
         self._title_haystack()
+        self._original_titles()
+        for name in ("title", "original", "creator", "keyword", "fulltext"):
+            self._row_text(name)
         self.eligible_mask(AudienceContext())  # per-row ages for autocomplete
         plot = self._plot_index()
         if plot is not None:
@@ -1342,6 +1464,7 @@ class QdrantRecommender:
             self._fulltext_haystack(),
             self._title_haystack(),
             self._creator_haystack(),
+            known=language_words(),
         )
         self._query_vocabulary_cache = vocabulary
         return vocabulary
@@ -1352,11 +1475,16 @@ class QdrantRecommender:
         top_k: int,
         content_type: str | None,
         audience: AudienceContext | None = None,
+        only: Only | None = None,
     ) -> list[dict[str, Any]]:
         normalized_content_type = normalize_content_type(content_type)
-        in_memory = self._search_memory(vector, top_k, normalized_content_type, audience)
+        in_memory = self._search_memory(vector, top_k, normalized_content_type, audience, only)
         if in_memory is not None:
             return in_memory
+        if only is not None:
+            # Its payload has no numeric year, so what the query limits to is picked out afterwards.
+            nearest = self._search_vector(vector, top_k * 10, content_type, audience)
+            return [item for item in nearest if _meets(item, only)][:top_k]
         query_filter = self._build_qdrant_filter(normalized_content_type, audience)
 
         try:
@@ -1396,19 +1524,23 @@ class QdrantRecommender:
         top_k: int,
         content_type: str | None,
         audience: AudienceContext | None,
+        only: Only | None = None,
     ) -> list[dict[str, Any]] | None:
         """The same exact search over the embeddings already in memory, or None to ask Qdrant.
 
         Qdrant's local mode has no payload index: it tests the age and type rules
         in Python on every point, 1.9 s of a 2.2 s search at 120,000 items. Here
         the rules are the ready-made ``eligible_mask``. They still apply before
-        anything is ranked. A Qdrant server indexes its payload, so it is asked.
+        anything is ranked. A Qdrant server indexes its payload, so it is asked,
+        except for what ``only`` limits: that is searched here, so a decade or a
+        language gets a full page however rare it is.
         """
         store = getattr(self, "ema_store", None)
-        if store is None or not getattr(self.settings, "qdrant_path", None) or not len(self.catalog):
+        in_process = bool(getattr(getattr(self, "settings", None), "qdrant_path", None)) or only is not None
+        if store is None or not in_process or not len(self.catalog):
             return None
         rows = self._catalog_rows_of("store", store.index["global_id"].astype(str).to_numpy())
-        allowed = self._row_filter(rows, content_type, None)
+        allowed = self._row_filter(rows, content_type, only)
         if audience is not None:
             allowed &= self.eligible_mask(audience)[rows]
         count = min(top_k, int(allowed.sum()))
@@ -1441,12 +1573,10 @@ class QdrantRecommender:
         if len(q_norm) < 2 or "creators" not in self.catalog.columns:
             return []
 
-        haystack = self._creator_haystack()
         catalog = self.catalog
+        of_type = np.ones(len(catalog), dtype=bool)
         if normalized_content_type is not None:
-            type_mask = catalog["content_type"] == normalized_content_type
-            catalog = catalog[type_mask]
-            haystack = haystack[type_mask]
+            of_type = catalog["content_type"].eq(normalized_content_type).to_numpy()
 
         # Vectorised, because this runs on every /recommend call before the
         # vector search does. Row-by-row iteration over the catalogue cost 15-49 s
@@ -1461,28 +1591,26 @@ class QdrantRecommender:
         # whole word: the full name, a name beginning with the query, or the
         # query appearing as a complete word within a name ("nolan" in
         # "christopher nolan", but not "inception" inside "skinception").
-        q_tokens = _tokenize_lookup_text(q_norm)
+        q_tokens = _name_tokens(q_norm)
         if not q_tokens:
             return []
-        exact = haystack.str.contains(f"\n {q_tokens} \n", regex=False, na=False)
-        prefix = haystack.str.contains(f"\n {q_tokens} ", regex=False, na=False)
-        substring = haystack.str.contains(f" {q_tokens} ", regex=False, na=False)
+        found = self._row_text("creator").holding(f" {q_tokens} ")
 
         # Two tiers: the whole name, or a word of it. A name that starts with the
         # query is no stronger a match than one that ends with it: "nolan" means
         # Christopher Nolan at least as often as Nolan North, and prominence
         # orders the partial matches below.
-        ranks = pd.Series(3, index=catalog.index)
-        ranks = ranks.mask(substring | prefix, 1)
-        ranks = ranks.mask(exact, 0)
+        ranks = np.full(len(catalog), 3)
+        ranks[found.anywhere & of_type] = 1
+        ranks[found.alone & of_type] = 0
         # An Amazon "creator" is a brand. Brands reuse ordinary words - "LOVE
         # GOOD FATS", "Safe Space" - so only the brand's full name may match;
         # otherwise searching "love" listed cookies and orthotics as creator hits.
+        matched = np.flatnonzero(ranks < 3)
         if "source" in catalog.columns:
-            brand = catalog["source"].astype(str).str.startswith("amazon")
-            ranks = ranks.mask(brand & (ranks > 0), 3)
-        matched = ranks < 3
-        if not matched.any():
+            brand = catalog["source"].iloc[matched].astype(str).str.startswith("amazon").to_numpy()
+            matched = matched[~(brand & (ranks[matched] > 0))]
+        if not len(matched):
             return []
 
         # Within a tier, the most established work first. TMDb's "popularity" is
@@ -1494,9 +1622,11 @@ class QdrantRecommender:
         # Christopher Nolan film; between one-word matches the whole name only
         # earns a bonus, and how established the work is decides.
         one_word = len(q_tokens.split()) == 1
+        haystack = self._creator_haystack().iloc[matched]
+        lead = self._likeliest_name(q_tokens, haystack) if one_word else ""
         rows: list[tuple[int, float, str, dict[str, Any]]] = []
-        for row, match_rank in zip(
-            catalog[matched].to_dict("records"), ranks[matched]
+        for row, match_rank, names in zip(
+            catalog.iloc[matched].to_dict("records"), ranks[matched].tolist(), haystack
         ):
             item = {column: _clean_value(row.get(column, "")) for column in RESULT_COLUMNS}
             # This path reads the catalog directly instead of going through
@@ -1511,7 +1641,7 @@ class QdrantRecommender:
             item["match_tier"] = int(match_rank)
             established = prominence.get(str(item.get("global_id", "")), 0.0) + rating / 1000.0
             if one_word:
-                established += WHOLE_NAME_BONUS * (match_rank == 0)
+                established += WHOLE_NAME_BONUS * (match_rank == 0 or bool(lead) and lead in names)
             rows.append((
                 0 if one_word else int(match_rank),
                 -established,
@@ -1521,6 +1651,37 @@ class QdrantRecommender:
 
         rows.sort(key=lambda row: (row[0], row[1], row[2]))
         return [item for _, _, _, item in rows[:top_k]]
+
+    def _likeliest_name(self, word: str, haystack: pd.Series) -> str:
+        """Whom one word of a name means: who has by far the most established work of all who bear it, or ""."""
+        prominence = self._prominence_by_id()
+        works: Counter = Counter()
+        for gid, names in zip(self.catalog.loc[haystack.index, "global_id"].astype(str), haystack):
+            for name in {name for name in names.split("\n") if f" {word} " in name}:
+                works[name] += prominence.get(gid, 0.0)
+        first, second = (works.most_common(2) + [("", 0.0), ("", 0.0)])[:2]
+        return f"\n{first[0]}\n" if first[1] >= CLEAR_LEAD * second[1] and first[0] else ""
+
+    def _name_beside_type(self, query: str) -> tuple[str, bool]:
+        """Whose work a query asks for, and whether it asks for nothing else.
+
+        "songs by anirudh" and "anirudh songs" give ("anirudh", True), "sad songs by arijit singh"
+        ("arijit singh", False) and "rain songs" ("", False): the words must be part of a creator's
+        name more often than they are anything else, unless they are a whole name after "by".
+        """
+        words = _tokenize_lookup_text(query).split()
+        link = max((place for place, word in enumerate(words) if word in NAME_LINKS), default=-1)
+        before, after = words[: link + 1], words[link + 1:]
+        told = [word for word in after if word not in TYPE_WORDS and word not in BROWSE_WORDS]
+        name = _name_tokens(" ".join(told))
+        if len(name) < 3 or self._has_exact_title(query):
+            return "", False
+        bearers = int(self._row_text("creator").holding(f" {name} ").anywhere.sum())
+        uses = min(self._query_vocabulary().rows.get(word, 0) for word in name.split())
+        if not bearers or bearers < uses / 2 and not (len(told) > 1 and words[link] in ("by", "starring") and link >= 0):
+            return "", False
+        rest = [word for word in before if word not in TYPE_WORDS and word not in BROWSE_WORDS and word not in NAME_LINKS]
+        return name, not rest
 
     def _creator_haystack(self) -> pd.Series:
         """Normalized creator names per row, newline-delimited, built once.
@@ -1542,7 +1703,7 @@ class QdrantRecommender:
             lambda value: (
                 "\n"
                 + "\n".join(
-                    f" {_tokenize_lookup_text(name)} " for name in _split_creators(value)
+                    f" {_name_tokens(name)} " for name in _split_creators(value)
                 )
                 + "\n"
             )
@@ -1567,6 +1728,14 @@ class QdrantRecommender:
         )
         self._title_haystack_cache = haystack
         return haystack
+
+    def _original_titles(self) -> pd.Series:
+        """Original title per row, written like :meth:`_title_haystack`, "" where there is none."""
+        cached = getattr(self, "_original_titles_cache", None)
+        if cached is None or len(cached) != len(self.catalog):
+            titles = self.catalog.get("original_title", pd.Series("", index=self.catalog.index)).fillna("").astype(str)
+            cached = self._original_titles_cache = titles.map(lambda title: f" {_tokenize_lookup_text(title)} " if title else "")
+        return cached
 
     def _keyword_haystack(self) -> pd.Series:
         """Title plus categories, for token matching on a descriptive query.
@@ -1696,19 +1865,11 @@ class QdrantRecommender:
         if len(q_norm) < 1:
             return []
 
-        titles = self._title_haystack()
-        keywords = self._keyword_haystack()
-        fulltext = self._fulltext_haystack()
         popularity_rank = self._popularity_rank()
         catalog = self.catalog
-
+        of_type = np.ones(len(catalog), dtype=bool)
         if normalized_content_type is not None:
-            type_mask = catalog["content_type"] == normalized_content_type
-            catalog = catalog[type_mask]
-            titles = titles[type_mask]
-            keywords = keywords[type_mask]
-            fulltext = fulltext[type_mask]
-            popularity_rank = popularity_rank[type_mask]
+            of_type = catalog["content_type"].eq(normalized_content_type).to_numpy()
 
         # Whole words throughout, via the space-padded tokenized haystack. A bare
         # substring test is far too loose on a short query: "F1" matched
@@ -1718,9 +1879,8 @@ class QdrantRecommender:
         q_tokens = _tokenize_lookup_text(q_norm)
         if not q_tokens:
             return []
-        exact = self._title_matches(q_tokens).loc[titles.index]
-        prefix = titles.str.startswith(f" {q_tokens} ", na=False)
-        contains = titles.str.contains(f" {q_tokens} ", regex=False, na=False)
+        exact = self._title_matches(q_tokens).to_numpy()
+        in_title = self._row_text("title").holding(f" {q_tokens} ")
 
         # Tier 3: every meaningful token present. Tokens of one character are
         # dropped - they match almost everything and carry no intent - but the
@@ -1730,9 +1890,7 @@ class QdrantRecommender:
         if tokens:
             # Space-padded, so a token matches a whole word rather than any
             # occurrence of the characters inside a longer one.
-            in_keywords = pd.Series(True, index=catalog.index)
-            for token in tokens:
-                in_keywords &= keywords.str.contains(f" {token} ", regex=False, na=False)
+            in_keywords = self._row_text("keyword").holding_all([f" {token} " for token in tokens], among=of_type)
 
             # Prose needs the whole phrase, not the tokens scattered through it.
             # Requiring each token independently anywhere in 1,000 characters of
@@ -1740,30 +1898,24 @@ class QdrantRecommender:
             # listing happens to contain both "travel" and "time". A title or a
             # genre is a handful of words, so independent tokens are safe there;
             # a synopsis is not.
-            in_fulltext = fulltext.str.contains(
-                f" {q_tokens} ", regex=False, na=False
-            )
+            in_fulltext = self._row_text("fulltext").holding(f" {q_tokens} ").anywhere
         else:
-            in_keywords = pd.Series(False, index=catalog.index)
-            in_fulltext = pd.Series(False, index=catalog.index)
+            in_keywords = in_fulltext = np.zeros(len(catalog), dtype=bool)
 
-        ranks = pd.Series(9, index=catalog.index)
+        ranks = np.full(len(catalog), 9)
         # Tier 4 before tier 3, so the stronger signal overwrites it: a word in
         # the title or the genre says more about an item than the same word
         # buried in its synopsis.
-        ranks = ranks.mask(in_fulltext, 4)
-        ranks = ranks.mask(in_keywords, 3)
-        ranks = ranks.mask(contains, 2)
-        ranks = ranks.mask(prefix, 1)
-        ranks = ranks.mask(exact, 0)
-        matched = ranks < 9
+        for rank, rows in ((4, in_fulltext), (3, in_keywords), (2, in_title.anywhere), (1, in_title.at_start), (0, exact)):
+            ranks[rows] = rank
+        matched = (ranks < 9) & of_type
         if not matched.any():
             return []
 
         # Cap the scan: a common token can match tens of thousands of rows, and
         # only the strongest handful ever reach the caller.
         candidates = catalog[matched]
-        candidate_ranks = ranks[matched]
+        candidate_ranks = pd.Series(ranks[matched], index=candidates.index)
         candidate_pop = popularity_rank[matched]
 
         # Tiers 2-4 order together, by popularity, rather than strictly by tier.
@@ -1798,7 +1950,7 @@ class QdrantRecommender:
             # title wins, but tiered so a weaker lexical match does not outrank
             # a strong one.
             item["score"] = TITLE_SCORE - (match_rank * 0.06)
-            if match_rank == 0 and titles.loc[index] != f" {q_tokens} ":
+            if match_rank == 0 and self._title_haystack().loc[index] != f" {q_tokens} ":
                 item["score"] -= 0.05  # "game of thrones" is the show before "A Game of Thrones"
             item["semantic_score"] = None
             item["match_kind"] = "title" if match_rank <= 2 else "keyword"
@@ -2101,6 +2253,11 @@ def _tokenize_lookup_text(text: Any) -> str:
     return " ".join(
         "".join(char if char.isalnum() else " " for char in normalized).split()
     )
+
+
+def _name_tokens(text: Any) -> str:
+    """As above, with initials together: "A.R. Rahman", "A R Rahman" and "AR Rahman" are one name."""
+    return _INITIALS_APART.sub("", _tokenize_lookup_text(text))
 
 
 def _normalize_lookup_text(text: Any) -> str:

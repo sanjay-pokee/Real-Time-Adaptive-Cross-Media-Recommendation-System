@@ -15,6 +15,7 @@ POSITIVE_EVENT_WEIGHTS = {
     "view": 0.4,
     "click": 0.6,
     "bookmark": 1.0,
+    "watch_later": 1.0,
     "like": 1.0,
     "complete": 1.2,
     "rating": 1.0,

@@ -268,9 +268,9 @@ class TypedKnowledgeGraph:
         genre = ENTITY_TYPES.index("genre")
         return max((int(self.degree[e]) for e in self.name_index.get(_norm(query), []) if self.entity_types[e] == genre), default=0)
 
-    def topic_size(self, query: str) -> int:
+    def topic_size(self, query: str, kinds: tuple[str, ...] = ("genre", "keyword")) -> int:
         """Like ``genre_size``, counting TMDb's plot keywords too."""
-        kinds = {ENTITY_TYPES.index("genre"), ENTITY_TYPES.index("keyword")}
+        kinds = {ENTITY_TYPES.index(kind) for kind in kinds}
         return max((int(self.degree[e]) for e in self.name_index.get(_norm(query), []) if self.entity_types[e] in kinds), default=0)
 
     def query_coverage(self, query: str) -> float:

@@ -6,8 +6,10 @@ Usage:
 
 from __future__ import annotations
 
+import gc
 import shutil
 import sys
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -35,7 +37,15 @@ def _purge_local_collection(storage_path: Path, collection: str) -> None:
     target = storage_path / "collection" / collection
     if not target.exists():
         return
-    shutil.rmtree(target)
+    gc.collect()  # delete_collection drops the open store without closing it
+    for tries_left in range(20, -1, -1):
+        try:
+            shutil.rmtree(target)
+            break
+        except PermissionError:  # Windows lets go of a large file a moment late
+            if not tries_left:
+                raise
+            time.sleep(0.5)
     print(f"  Purged stale local collection data: {target}")
 
 
@@ -61,6 +71,8 @@ def point_of(row: Any, vector: np.ndarray) -> Any:
         # The wide 16:9 still behind a detail view. Movies only; every other
         # source ships no landscape artwork, and those fall back to the cover.
         "backdrop_url": _clean(row.get("backdrop_url", "")),
+        "language": _clean(row.get("language", "")),
+        "original_title": _clean(row.get("original_title", "")),
     }
     # Audience metadata is queried as a Qdrant filter, not just displayed, so
     # these must be real numbers: a Range condition skips any point where the

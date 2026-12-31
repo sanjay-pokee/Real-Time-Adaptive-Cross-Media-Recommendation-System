@@ -1,0 +1,752 @@
+# Well-known artists of each language, read by scripts/fetch_world_songs.py.
+#
+# The song charts only show what is new this week. These names bring in the songs
+# people of each language grew up with. `store` is the country whose Apple store
+# is asked (us by default, it has English spellings of most names), `songs` how
+# many of an artist's best-known songs are taken (20 by default).
+#
+# Languages are ISO 639-1 codes where one exists, ISO 639-3 otherwise, except
+# that TMDb writes Cantonese as cn, and the catalogue follows it.
+# An artist who sings in several languages may stand under more than one: each
+# song's own genre decides ("Tamil", "Telugu", "Bollywood"), then its film.
+
+ta:
+  store: in
+  songs: 45
+  artists: >-
+    A. R. Rahman; Ilaiyaraaja; Anirudh Ravichander; Yuvan Shankar Raja; Harris Jayaraj; Sid Sriram; G. V. Prakash Kumar;
+    Santhosh Narayanan; D. Imman; Vijay Antony; S. P. Balasubrahmanyam; K. S. Chithra; S. Janaki; Hariharan; Chinmayi;
+    Hiphop Tamizha; Sean Roldan; Sai Abhyankkar; Deva; Vidyasagar; T. M. Soundararajan; M. S. Viswanathan; Dhanush; Arivu;
+    Pradeep Kumar; Karthik; Unnikrishnan; Paal Dabba; Leon James; Sam C.S.; Ghibran; Shakthisree Gopalan; Andrea Jeremiah;
+    Vijay Yesudas; P. Susheela; Malaysia Vasudevan; Nithyasree Mahadevan; Bombay Jayashri; Sudha Ragunathan; Asal Kolaar;
+    Jonita Gandhi; Haricharan; Vijay Prakash; Naresh Iyer; Dhee; Thaman S; Govind Vasantha; Justin Prabhakaran
+te:
+  store: in
+  songs: 45
+  artists: >-
+    Devi Sri Prasad; Thaman S; M. M. Keeravani; Mani Sharma; Mickey J. Meyer; Ram Miriyala; Anurag Kulkarni; Koti; Chakri;
+    Ghantasala; Sunitha; Geetha Madhuri; Mangli; Bheems Ceciroleo; Vishal Chandrashekhar; Rahul Sipligunj; Ramana Gogula;
+    R. P. Patnaik; Vivek Sagar; Radhan; Sid Sriram; S. P. Balasubrahmanyam; P. Susheela; Anup Rubens; Mallikarjun;
+    Hemachandra; Ramya Behara; Kaala Bhairava; Sweekar Agasthi; Kalyani Malik; Chaitan Bharadwaj; Raj-Koti; Karunya;
+    Mohana Bhogaraju; Roll Rida; S. V. Krishna Reddy
+hi:
+  store: in
+  songs: 45
+  artists: >-
+    Arijit Singh; Shreya Ghoshal; Pritam; Vishal-Shekhar; Sonu Nigam; Lata Mangeshkar; Kishore Kumar; Mohammed Rafi;
+    Asha Bhosle; Kumar Sanu; Udit Narayan; Alka Yagnik; Jubin Nautiyal; Badshah; Yo Yo Honey Singh; Neha Kakkar;
+    Sunidhi Chauhan; KK; Mohit Chauhan; Amit Trivedi; Shankar-Ehsaan-Loy; Sachin-Jigar; Mithoon; Darshan Raval;
+    Armaan Malik; Anuv Jain; Prateek Kuhad; Raftaar; DIVINE; Emiway Bantai; Seedhe Maut; The Local Train; Lucky Ali;
+    Jagjit Singh; Himesh Reshammiya; Nadeem-Shravan; R. D. Burman; Vishal Mishra; B Praak; Stebin Ben; Javed Ali;
+    Rekha Bhardwaj; Papon; Kailash Kher; Shaan; Abhijeet; Mukesh; Geeta Dutt; Manna Dey; Aditya Rikhari; Tanishk Bagchi;
+    Shilpa Rao; Monali Thakur; Palak Muchhal; Tulsi Kumar; Benny Dayal; Ankit Tiwari; Anu Malik; Hemant Kumar;
+    Ajay-Atul; Vishal Dadlani; Euphoria; Indian Ocean; Silk Route; Agnee; Ritviz; King; MC STAN; Faheem Abdullah; A. R. Rahman
+ml:
+  store: in
+  songs: 40
+  artists: >-
+    K. J. Yesudas; Vineeth Sreenivasan; Sushin Shyam; Gopi Sundar; Shaan Rahman; Vidyasagar; M. Jayachandran; Johnson;
+    Raveendran; M. G. Sreekumar; Bijibal; Rex Vijayan; Jakes Bejoy; Sithara Krishnakumar; Hesham Abdul Wahab; Job Kurian;
+    Thaikkudam Bridge; Avial; Dabzee; K. S. Harisankar; Vijay Yesudas; Najim Arshad; Ouseppachan; Alphons Joseph;
+    Rahul Raj; ThirumaLi; Vedan; P. Jayachandran; Sujatha Mohan; Afsal; Madhu Balakrishnan; Rimi Tomy; Jassie Gift;
+    K. S. Chithra; Mohan Sithara; S. P. Venkatesh; Deepak Dev; Prashant Pillai; Vishnu Vijay; Justin Varghese
+kn:
+  store: in
+  songs: 40
+  artists: >-
+    Arjun Janya; V. Harikrishna; B. Ajaneesh Loknath; Ravi Basrur; Vijay Prakash; Rajesh Krishnan; Hamsalekha; Mano Murthy;
+    Charan Raj; Raghu Dixit; Sanjith Hegde; Dr. Rajkumar; Puneeth Rajkumar; Judah Sandhy; Poornachandra Tejaswi; Gurukiran;
+    Chandan Shetty; All Ok; Vasuki Vaibhav; Anuradha Bhat; C. Ashwath; Rajan-Nagendra; Sonu Nigam; Sadhu Kokila; Shashank Sheshagiri;
+    Manjula Gururaj; S. P. Balasubrahmanyam; Mysore Ananthaswamy; Dharma Vish; Midhun Mukundan
+pa:
+  store: in
+  songs: 35
+  artists: >-
+    Diljit Dosanjh; AP Dhillon; Sidhu Moose Wala; Karan Aujla; Shubh; Guru Randhawa; Harrdy Sandhu; Ammy Virk; Jasmine Sandlas;
+    Amrit Maan; Gurdas Maan; Jazzy B; Satinder Sartaaj; Babbu Maan; Amrinder Gill; Imran Khan; Garry Sandhu; Jordan Sandhu;
+    Parmish Verma; Arjan Dhillon; Prabh Gill; Surjit Bindrakhia; Amar Singh Chamkila; Daler Mehndi; Sukhbir; Mankirt Aulakh;
+    Cheema Y; Gurinder Gill; Talwiinder; Navaan Sandhu; Tegi Pannu; Nimrat Khaira; Sunanda Sharma; Gippy Grewal; Harbhajan Mann;
+    Kulwinder Billa; Kaka; Ninja; Akhil; Bohemia; Surinder Kaur; Malkit Singh; Hans Raj Hans; Jassi Gill
+bn:
+  store: in
+  songs: 30
+  artists: >-
+    Anupam Roy; Fossils; Chandrabindoo; Nachiketa; Anjan Dutt; Rupam Islam; Ayub Bachchu; LRB; Habib Wahid; Tahsan; Hemanta Mukherjee;
+    Sandhya Mukherjee; Lopamudra Mitra; Srikanto Acharya; Iman Chakraborty; Arnob; Shironamhin; Artcell; Warfaze; Mahtim Shakib;
+    Imran Mahmudul; Minar Rahman; Jeet Gannguli; Raghab Chatterjee; Indraadip Dasgupta; Debabrata Biswas; Kabir Suman;
+    Rezwana Choudhury Bannya; Coke Studio Bangla; Bhoomi; Dohar; Lakkhichhara; Cactus; Somlata; Arindom; Hasan S. Iqbal; Shreya Ghoshal
+mr:
+  store: in
+  songs: 30
+  artists: >-
+    Ajay-Atul; Ajay Gogavale; Suresh Wadkar; Avadhoot Gupte; Swapnil Bandodkar; Vaishali Samant; Sudhir Phadke; Adarsh Shinde;
+    Anand Shinde; Mahesh Kale; Saleel Kulkarni; Bela Shende; Arun Date; Avinash-Vishwajeet; Hrishikesh Ranade; Arya Ambekar;
+    Prahlad Shinde; Shridhar Phadke; Rohan Pradhan; Sanju Rathod; Shreyas Jadhav; Bhimsen Joshi
+gu:
+  store: in
+  songs: 30
+  artists: >-
+    Sachin-Jigar; Kirtidan Gadhvi; Geeta Rabari; Kinjal Dave; Jignesh Barot; Aishwarya Majmudar; Aditya Gadhvi; Osman Mir;
+    Falguni Pathak; Hemant Chauhan; Purushottam Upadhyay; Parthiv Gohil; Umesh Barot; Rakesh Barot; Vikram Thakor; Gaman Santhal;
+    Ashit Desai; Bhoomi Trivedi; Siddharth Amit Bhavsar; Jigardan Gadhavi; Kairavi Buch; Priya Saraiya
+bho:
+  store: in
+  songs: 25
+  artists: >-
+    Pawan Singh; Khesari Lal Yadav; Arvind Akela Kallu; Shilpi Raj; Ritesh Pandey; Manoj Tiwari; Dinesh Lal Yadav; Neelkamal Singh;
+    Samar Singh; Pramod Premi Yadav; Kalpana; Antra Singh Priyanka; Sharda Sinha; Ankush Raja; Gunjan Singh; Rakesh Mishra
+or:
+  store: in
+  songs: 25
+  artists: >-
+    Humane Sagar; Aseema Panda; Kuldeep Pattnaik; Ira Mohanty; Mantu Chhuria; Sohini Mishra; Krishna Beura; Diptirekha Padhi;
+    Akshaya Mohanty; Prem Anand; Bibhuti Kishore; Ananya Nanda; Satyajeet Pradhan; Mohammed Aziz; Sona Mohapatra
+as:
+  store: in
+  songs: 25
+  artists: >-
+    Zubeen Garg; Papon; Bhupen Hazarika; Neel Akash; Kussum Kailash; Joi Barua; Dikshu Sarma; Zublee Baruah; Achurjya Borpatra;
+    Gitali Kakati; Simanta Shekhar; Deeplina Deka; Jayanta Hazarika; Khagen Mahanta; Shankuraj Konwar; Priyanka Bharali
+bgc:
+  store: in
+  songs: 25
+  artists: >-
+    Sapna Choudhary; Renuka Panwar; Raju Punjabi; Masoom Sharma; Gulzaar Chhaniwala; Diler Kharkiya; Ajay Hooda; KD Desi Rock;
+    Raj Mawar; Sumit Goswami; Amit Saini Rohtakiya; Dhanda Nyoliwala; MC Square; Khasa Aala Chahar; Ruchika Jangid; Surender Romio
+raj:
+  store: in
+  songs: 20
+  artists: >-
+    Mame Khan; Swaroop Khan; Kapil Jangir; Anupriya Lakhawat; Rapperiya Baalam; Seema Mishra; Aakanksha Sharma; Ila Arun; Bhanwari Devi
+ur:
+  store: in
+  songs: 35
+  artists: >-
+    Atif Aslam; Nusrat Fateh Ali Khan; Rahat Fateh Ali Khan; Ali Zafar; Junoon; Strings; Abida Parveen; Mehdi Hassan; Ghulam Ali;
+    Noor Jehan; Hasan Raheem; Young Stunners; Talha Anjum; Abdul Hannan; Kaifi Khalil; Ali Sethi; Shae Gill; Bayaan; Noori;
+    Vital Signs; Asim Azhar; Momina Mustehsan; Sajjad Ali; Jal; Mustafa Zahid; Uzair Jaswal; Maanu; Afusic; Iqbal Bano;
+    Farida Khanum; Begum Akhtar; Fuzön; Entity Paradigm; Annural Khalid; Coke Studio Pakistan
+ne:
+  store: in
+  artists: >-
+    Sajjan Raj Vaidya; Sushant KC; Bartika Eam Rai; Nabin K Bhattarai; The Edge Band; 1974 AD; Narayan Gopal; Nepathya;
+    Samir Shrestha; Sugam Pokharel; Arun Thapa; Swoopna Suman; Albatross; Cobweb; Deepak Bajracharya; Anju Panta; Oasis Thapa;
+    Yabesh Thapa; Ekdev Limbu; John Chamling Rai; Yama Buddha; VTEN; Kutumba; Aruna Lama
+si:
+  store: in
+  artists: >-
+    Bathiya and Santhush; Iraj; Yohani; W. D. Amaradeva; Clarence Wijewardena; Kasun Kalhara; Sanuka Wickramasinghe;
+    Victor Ratnayake; Sunil Edirisinghe; Nanda Malini; Umaria Sinhawansa; Umara Sinhawansa; Dinesh Gamage; Mihindu Ariyaratne;
+    Wayo; Infinity; Marians; Chamara Weerasinghe; Ravi Jay; Yuki Navaratne; Edward Jayakody; Gunadasa Kapuge
+ps:
+  artists: >-
+    Gul Panra; Naghma; Karan Khan; Rahim Shah; Zeek Afridi; Nashenas; Shafiq Mureed; Latif Nangarhari; Sitara Younas;
+    Hamayoon Khan; Haroon Bacha; Zarsanga; Khyal Muhammad; Sardar Ali Takkar; Laila Khan; Farhad Darya
+sd:
+  artists: >-
+    Saif Samejo; The Sketches; Shaman Ali Mirali; Mumtaz Molai; Jalal Chandio; Allan Fakir; Ahmed Mughal; Sarmad Sindhi; Barkat Ali
+ko:
+  songs: 25
+  artists: >-
+    BTS; BLACKPINK; TWICE; EXO; BIGBANG; IU; NewJeans; Stray Kids; SEVENTEEN; Red Velvet; aespa; LE SSERAFIM; IVE; ITZY; i-dle;
+    TOMORROW X TOGETHER; ENHYPEN; NCT 127; NCT DREAM; SHINee; SUPER JUNIOR; Girls' Generation; MAMAMOO; DAY6; BIBI; ZICO; Jay Park;
+    AKMU; TAEYEON; PSY; ATEEZ; KISS OF LIFE; ILLIT; BABYMONSTER; RIIZE; ZEROBASEONE; BOYNEXTDOOR; PLAVE; Yerin Baek; Crush;
+    DEAN; HEIZE; Epik High; 10CM; Busker Busker; Lim Young Woong; QWER; WOODZ; ROSÉ; JENNIE; Jung Kook; Jimin; V; RM; Agust D;
+    G-DRAGON; Wonder Girls; 2NE1; Lee Moon Sae; Kim Kwang Seok; Cho Yong Pil; Shin Joong Hyun; Sung Si Kyung; Paul Kim; Davichi
+ja:
+  songs: 25
+  artists: >-
+    YOASOBI; Kenshi Yonezu; OFFICIAL HIGE DANDISM; King Gnu; Ado; LiSA; Aimyon; RADWIMPS; ONE OK ROCK; Mrs. GREEN APPLE;
+    Fujii Kaze; back number; Vaundy; Eve; Hikaru Utada; Ayumi Hamasaki; X JAPAN; B'z; Mr.Children; Spitz; Perfume; BABYMETAL;
+    Creepy Nuts; Yorushika; ZUTOMAYO; Tatsuro Yamashita; Mariya Takeuchi; Miki Matsubara; Kyary Pamyu Pamyu; AKB48;
+    Nogizaka46; ARASHI; Snow Man; Aimer; milet; L'Arc-en-Ciel; ASIAN KUNG-FU GENERATION; Porno Graffitti; SEKAI NO OWARI;
+    Gen Hoshino; imase; tuki.; Omoinotake; Hibari Misora; Kyu Sakamoto; Momoe Yamaguchi; Seiko Matsuda; Anri; Taeko Onuki;
+    Sheena Ringo; Tokyo Jihen; BUMP OF CHICKEN; Yuzu; Ikimonogakari; HY; BEGIN; Supercell; ClariS; FLOW; Kalafina
+zh:
+  songs: 25
+  artists: >-
+    Jay Chou; Teresa Teng; JJ Lin; G.E.M.; Mayday; aMEI; Stefanie Sun; Jolin Tsai; Leehom Wang; David Tao; Joker Xue; Zhou Shen;
+    Faye Wong; Ronghao Li; Eric Chou; Hebe Tien; WeiBird; Accusefive; Fish Leong; Lala Hsu; S.H.E; F.I.R.; sodagreen; Crowd Lu;
+    Cui Jian; Na Ying; Tia Ray; LAY; Hua Chenyu; Zhang Bichen; Mao Buyi; Silence Wang; TFBOYS; Jam Hsiao; Yoga Lin; Khalil Fong;
+    Power Station; Wu Bai & China Blue; Emil Wakin Chau; Dao Lang; Phoenix Legend; Tsai Chin; Fei Yu-Ching; Lo Ta-yu; Tanya Chua;
+    Penny Tai; A-Lin; Shin; Waa Wei; Cheer Chen
+cn:
+  store: hk
+  artists: >-
+    Beyond; Leslie Cheung; Anita Mui; Jacky Cheung; Andy Lau; Aaron Kwok; Leon Lai; Joey Yung; Miriam Yeung; Sammi Cheng;
+    Eason Chan; MIRROR; Keung To; Anson Lo; Terence Lam; Hins Cheung; Kay Tse; Twins; Sam Hui; Danny Chan; Paula Tsui; Alan Tam;
+    Dear Jane; RubberBand; Supper Moment; my little airport; AGA; Gin Lee; Ian Chan; Panther Chan; Serrini; Tyson Yoshi; Fiona Sit
+nan:
+  store: tw
+  artists: 江蕙; 茄子蛋; 黃乙玲; 陳雷; 滅火器樂團; 洪榮宏; 張秀卿; 翁立友; 拍謝少年; 謝金燕; 蔡秋鳳; 葉啟田; 美秀集團; 蕭煌奇; 詹雅雯; 曹雅雯
+mn:
+  artists: >-
+    The Hu; The Lemons; Hurd; Haranga; Altan Urag; Big Gee; Thunderz; Vandebo; Magnolian; Nisvanis; Rokitbay; Ginjin; Mrs M;
+    Davaidasha; Kiwi; Camerton; Bold; Ariunaa; Sarantuya; Javkhlan
+bo:
+  artists: Yungchen Lhamo; Phurbu T. Namgyal; Loten Namling; Techung; Sherten; Kunga; Tenzin Choegyal; Kelsang Chukie Tethong; Yadong
+th:
+  store: th
+  artists: >-
+    Carabao; Bodyslam; Palmy; Tattoo Colour; Scrubb; Potato; Cocktail; Jeff Satur; BNK48; INK WARUNTORN; Polycat; Bowkylion;
+    NONT TANONT; Three Man Down; Getsunova; STAMP; Da Endorphine; Bird Thongchai; Lomosonic; 4EVE; PiXXiE; MILLI; Tilly Birds;
+    THE TOYS; Slot Machine; Big Ass; Loso; KLEAR; YOUNGOHM; BILLKIN; PP Krit; BUS; Asanee-Wasan; Pumpuang Duangjan; Bie Sukrit
+vi:
+  store: vn
+  artists: >-
+    Sơn Tùng M-TP; Mỹ Tâm; Đen; Hoàng Thùy Linh; Bích Phương; Hồ Ngọc Hà; Noo Phước Thịnh; Đông Nhi; ERIK; Đức Phúc; MIN; tlinh;
+    HIEUTHUHAI; MONO; Vũ.; Chillies; Ngọt; JustaTee; Binz; SOOBIN; Jack - J97; Trúc Nhân; AMEE; Phan Mạnh Quỳnh; Hòa Minzy; Karik;
+    Hà Anh Tuấn; Khánh Ly; Quang Lê; Lệ Quyên; Đàm Vĩnh Hưng; Phương Mỹ Chi; Da LAB; Suboi; Obito; Wren Evans; Vũ Cát Tường
+id:
+  store: id
+  artists: >-
+    Tulus; Raisa; Isyana Sarasvati; Sheila On 7; Dewa 19; NOAH; Peterpan; Iwan Fals; Chrisye; Rossa; Afgan; Agnez Mo; Mahalini;
+    Lyodra; Tiara Andini; Rizky Febian; Hindia; .Feast; Nadin Amizah; Kunto Aji; Fourtwnty; Payung Teduh; Slank; Ungu; Armada;
+    Judika; Bunga Citra Lestari; Ebiet G. Ade; Padi; ST12; GIGI; Juicy Luicy; Fiersa Besari; Sal Priadi; Bernadya; Rhoma Irama;
+    Yura Yunita; Budi Doremi; Virgoun; Ziva Magnolya; Kahitna; Glenn Fredly; Krisdayanti
+jv:
+  store: id
+  artists: >-
+    Didi Kempot; Denny Caknan; Happy Asmara; Ndarboy Genk; Guyon Waton; NDX A.K.A.; Yeni Inka; Waljinah; Gilga Sahid; Esa Risty;
+    Niken Salindry; Aftershine; Masdddho
+su:
+  store: id
+  artists: Doel Sumbang; Darso; Bungsu Bandung; Detty Kurnia; Nining Meida; Yayan Jatnika; Rita Tila; Upit Sarimanah
+ms:
+  store: my
+  artists: >-
+    Siti Nurhaliza; M. Nasir; Search; Wings; P. Ramlee; Faizal Tahir; Aina Abdul; Hael Husaini; Dayang Nurfaizah; Ziana Zain;
+    Exists; Spider; Bunkface; Hujan; Misha Omar; Khai Bahar; Ernie Zakri; Naim Daniel; Haqiem Rusli; Insomniacks; Sufian Suhaimi;
+    Sudirman; Ella; Joe Flizzow; Altimet; K-Clique; Masdo; Andi Bernadee; Ismail Izzani; Saloma
+tl:
+  store: ph
+  artists: >-
+    Eraserheads; Ben&Ben; SB19; BINI; Moira Dela Torre; December Avenue; Parokya Ni Edgar; Rivermaya; Bamboo; Gloc-9;
+    Sarah Geronimo; Freddie Aguilar; Asin; Up Dharma Down; IV of Spades; Zack Tabudlo; Arthur Nery; Adie; Sugarfree; Hale;
+    Cup of Joe; Dionela; juan karlos; Flow G; Skusta Clee; Al James; Silent Sanctuary; Itchyworms; Kamikazee; Callalily;
+    Unique Salonga; Aegis; Apo Hiking Society; Sharon Cuneta; Basil Valdez; SunKissed Lola; Orange & Lemons; Maki; Earl Agustin;
+    TJ Monterde; Yeng Constantino; Regine Velasquez
+km:
+  store: kh
+  artists: >-
+    Preap Sovath; VannDa; Sinn Sisamouth; Ros Serey Sothea; Laura Mam; G-Devith; Meas Soksophea; Khemarak Sereymun; Aok Sokunkanha;
+    Chhay Virakyuth; Pan Ron; Yos Olarang; Tena; Suly Pheng; Small World Smallband
+my:
+  store: mm
+  artists: >-
+    Sai Sai Kham Leng; Lay Phyu; Iron Cross; Phyu Phyu Kyaw Thein; Ni Ni Khin Zaw; R Zar Ni; Bunny Phyoe; Wyne Su Khine Thein;
+    Htoo Eain Thin; Big Bag; Sai Htee Saing; May Sweet; Zaw Win Htut; Myo Gyi; Raymond; Hlwan Paing; Wai La; Bobby Soxer; Kyar Pauk
+lo:
+  store: la
+  artists: Alexandra Bounxouei; Tot Lina; Annita; Cells; Black Eyes; Sophana
+ar:
+  songs: 25
+  artists: >-
+    Fairouz; Oum Kalthoum; Amr Diab; Nancy Ajram; Tamer Hosny; Elissa; Sherine; Abdel Halim Hafez; Mohamed Mounir; Kadim Al Sahir;
+    Majida El Roumi; Wael Kfoury; Haifa Wehbe; Ragheb Alama; Hussain Al Jassmi; Balqees; Ahlam; Rashed Al Majid; Mohammed Abdu;
+    Abdul Majeed Abdullah; Cairokee; Wegz; Marwan Pablo; Marwan Moussa; Saad Lamjarred; Khaled; Cheb Mami; Rachid Taha; Souad Massi;
+    Hamza Namira; Mashrou' Leila; Myriam Fares; Najwa Karam; George Wassouf; Warda; Farid El Atrache; Sabah; Elyanna;
+    Issam Alnajjar; Adonis; Massar Egbari; Autostrad; JadaL; El Morabba3; Nass El Ghiwane; Douzi; Hatim Ammor; Asma Lmnawar;
+    Zouhair Bahaoui; ElGrandeToto; Balti; Latifa; Saber Rebai; Ahmed Saad; Mohamed Ramadan; Assala Nasri; Al Shami; Siilawy;
+    TUL8TE; Sharmoofers; Angham; Ruby; Maher Zain; Idir; Dahmane El Harrachi; Cheikha Rimitti
+fa:
+  songs: 25
+  artists: >-
+    Googoosh; Dariush; Ebi; Mohammad-Reza Shajarian; Homayoun Shajarian; Mohsen Yeganeh; Mohsen Chavoshi; Andy; Moein; Hayedeh;
+    Mahasti; Arash; Sirvan Khosravi; Xaniar; Benyamin Bahadori; Reza Sadeghi; Shadmehr Aghili; Siavash Ghomayshi; Sattar;
+    Leila Forouhar; Mansour; Kamran & Hooman; Macan Band; Shervin Hajipour; Hichkas; Yas; Reza Pishro; Ahmad Zahir; Aryana Sayeed;
+    Morteza Pashaei; Mohsen Namjoo; Faramarz Aslani; Farhad; Viguen; Alireza Ghorbani; Chaartaar; Garsha Rezaei; Hamid Hiraad; Ragheb
+ku:
+  artists: >-
+    Şivan Perwer; Ciwan Haco; Aynur; Rojda; Mem Ararat; Nizamettin Ariç; Zakaria Abdulla; Chopy; Hassan Zirak; Nasser Razazi;
+    The Kamkars; Navid Zardi; Adnan Karim; Delil Dilanar; Dilnia Razazi; Karapetê Xaço; Hozan Aydin; Rojin
+tr:
+  songs: 25
+  artists: >-
+    Tarkan; Sezen Aksu; Barış Manço; Cem Karaca; Müslüm Gürses; Ajda Pekkan; Sıla; Hadise; Mabel Matiz; Duman; Mor ve Ötesi; maNga;
+    Şebnem Ferah; Athena; Teoman; Kenan Doğulu; Murat Boz; Simge; Edis; Zeynep Bastık; Ezhel; Ceza; Sagopa Kajmer; Semicenk; BLOK3;
+    UZI; Lvbel C5; Yüzyüzeyken Konuşuruz; Adamlar; Dolu Kadehi Ters Tut; Madrigal; Pinhani; Candan Erçetin; Sertab Erener;
+    Ebru Gündeş; İbrahim Tatlıses; Ferdi Tayfur; Orhan Gencebay; Ahmet Kaya; Zeki Müren; Erkin Koray; Selda Bağcan; Haluk Levent;
+    Yalın; Buray; Oğuzhan Koç; Sena Şener; Nilüfer; MFÖ; Manuş Baba; Emir Can İğrek; Evdeki Saat; KÖFN; Gülşen; Aleyna Tilki; Motive
+az:
+  store: tr
+  artists: >-
+    Aygün Kazımova; Röya; Miri Yusif; Rashid Behbudov; Alim Qasimov; Zeynəb Xanlarova; Üzeyir Mehdizadə; Şəbnəm Tovuzlu; Talıb Tale;
+    Damla; Elnur Hüseynov; Faiq Ağayev; Brilliant Dadashova; Nigar Jamal; Nazənin; Okaber
+kk:
+  store: kz
+  artists: >-
+    Dimash Qudaibergen; Ninety One; Qairat Nurtas; Irina Kairatovna; Roza Rymbaeva; Moldanazar; Alem; MadMen; RaiM; Sadraddin; Ayree;
+    Batyrkhan Shukenov; Miras Zhugunusov; Tory; Abdijappar Alqoja; Ulytau
+uz:
+  store: uz
+  artists: >-
+    Yulduz Usmonova; Sevara Nazarkhan; Shahzoda; Ozodbek Nazarbekov; Rayhon; Lola; Jahongir Otajonov; Shohruhxon; Munisa Rizayeva;
+    Sherali Jo'rayev; Konsta; Hamdam Sobirov; Janob Rasul; Ziyoda; Sardor Rahimxon; Bojalar; Ummon; Alisher Fayz; Xamdam Sobirov
+ky:
+  store: kg
+  artists: Mirbek Atabekov; Ulukmanapo; Begish; Gulnur Satylganova; Samara Karimova; Kairat Primberdiev; Bek Borbiev; Ordo Sakhna
+tg:
+  store: ru
+  artists: Shabnami Surayo; Manizha Davlatova; Daler Nazarov; Parviz Nazarov; Nigina Amonqulova; Jonibek Murodov; Sadriddin; Farzonai Khurshed
+ru:
+  store: ru
+  artists: >-
+    Кино; Земфира; ДДТ; Сплин; Мумий Тролль; Алла Пугачёва; Филипп Киркоров; Дима Билан; Полина Гагарина; Ленинград; Oxxxymiron;
+    Баста; Noize MC; Монеточка; IC3PEAK; Макс Корж; MACAN; Zivert; JONY; MiyaGi & Andy Panda; Nautilus Pompilius; Аквариум;
+    Агата Кристи; Король и Шут; t.A.T.u.; Витас; Руки Вверх!; Владимир Высоцкий; Булат Окуджава; Artik & Asti; Хаски; Feduk;
+    Элджей; Егор Крид; Тимати; LOBODA; Мари Краймбрери; ANNA ASTI; Иванушки International; Любэ; кис-кис; порнофильмы;
+    Dead Blonde; Линда; Нюша; Би-2; Чайф; Алиса; Михаил Круг; Валерий Меладзе; Григорий Лепс; Максим; Серебро; Земляне
+uk:
+  store: ua
+  artists: >-
+    Okean Elzy; Go_A; KALUSH; Jamala; The Hardkiss; Tina Karol; ONUKA; DakhaBrakha; Jerry Heil; alyona alyona; SKOFKA;
+    Artem Pivovarov; KOLA; Khrystyna Soloviy; Один в каное; Vivienne Mort; Скрябін; Бумбокс; Antytila; Друга Ріка; MONATIK;
+    DOROFEEVA; SHUMEI; Klavdia Petrivna; Parfeniuk; YAKTAK; Zlata Ognevich; Ruslana; Volodymyr Ivasiuk; Sofia Rotaru;
+    Kvitka Cisyk; Taras Petrynenko; Iryna Bilyk; Probass ∆ Hardi; ТНМК; Тартак; Wellboy; Latexfauna; Oksana Bilozir; ВВ
+be:
+  store: by
+  artists: N.R.M.; Песняры; NAVIBAND; Дзецюкі; J:Морс; Nizkiz; Akute; Сябры; Крама; Троіца; Ляпис Трубецкой; Стары Ольса
+pl:
+  store: pl
+  artists: >-
+    Taco Hemingway; sanah; Dawid Podsiadło; Quebonafide; Mata; Kult; Perfect; Lady Pank; Budka Suflera; Maanam; Republika;
+    Czesław Niemen; Edyta Górniak; Kayah; Monika Brodka; Męskie Granie Orkiestra; Myslovitz; T.Love; Lao Che; Kaśka Sochacka;
+    Daria Zawiałow; Krzysztof Zalewski; Bedoes 2115; Young Leosia; Paktofonika; O.S.T.R.; Białas; PRO8L3M; Sobel; OKI; Varius Manx;
+    Kasia Kowalska; Raz Dwa Trzy; Hey; Coma; Dżem; Marek Grechuta; Anna Jantar; Doda; Enej; Kwiat Jabłoni; Mrozu; Vito Bambino;
+    Ania Dąbrowska; Kortez; Ralph Kaminski; Zbigniew Wodecki; Bajm; Wilki; Zakopower; Skaldowie; Lombard
+cs:
+  store: cz
+  artists: >-
+    Karel Gott; Lucie Bílá; Kabát; Chinaski; Kryštof; Lucie; Ewa Farna; Calin; Viktor Sheen; Marek Ztracený; Mirai; Jaromír Nohavica;
+    Michal David; Helena Vondráčková; Marta Kubišová; Waldemar Matuška; Tata Bojs; MIG 21; Divokej Bill; Wohnout; Xindl X;
+    Ben Cristovao; Jelen; Slza; Pokáč; Daniel Landa; Olympic; Buty; Hana Zagorová; Václav Neckář; Aneta Langerová; Yzomandias;
+    Nik Tendo; Ektor; Vypsaná fiXa; Tři sestry; Visací Zámek; Voxel; Pražský výběr
+sk:
+  store: sk
+  artists: >-
+    Elán; Horkýže Slíže; No Name; Desmod; IMT Smile; Kontrafakt; Rytmus; Majk Spirit; Peha; Gladiator; Miro Žbirka; Richard Müller;
+    Zuzana Smatanová; Jana Kirschner; Dominika Mirgova; Adam Ďurica; Kali; Separ; Korben Dallas; Tublatanka; Modus;
+    Marika Gombitová; Peter Nagy; Ine Kafe; Kristína; Sima Martausová; Gleb; Samey; Karol Duchoň; Hex
+hu:
+  store: hu
+  artists: >-
+    Omega; Locomotiv GT; Illés; Zorán; Quimby; Tankcsapda; Halott Pénz; Wellhello; Punnany Massif; Azahriah; DESH; Rúzsa Magdi;
+    Bikini; Republic; Edda Művek; Hungária; Neoton Família; Koncz Zsuzsa; Kovács Kati; Kispál és a Borz; 30Y; Hiperkarma;
+    Vad Fruttik; Margaret Island; Csaknekedkislány; Follow The Flow; Dzsúdló; Krúbi; Carson Coma; Bagossy Brothers Company; Majka;
+    Valmar; BETON.HOFI; Ákos; Kiscsillag; Bëlga; Caramel; Charlie; Demjén Ferenc; Máté Péter; Pogány Induló; T. Danny; Zámbó Jimmy
+ro:
+  store: ro
+  artists: >-
+    The Motans; Irina Rimes; Carla's Dreams; Subcarpați; Voltaj; Holograf; Phoenix; Iris; Taxi; Vama; Smiley; Andra; Delia; Antonia;
+    Alina Eremia; Vița de Vie; Cargo; Compact; Zdob și Zdub; O-Zone; Dan Spătaru; Maria Tănase; Angela Similea; B.U.G. Mafia;
+    Paraziții; Ian; Azteca; Killa Fonic; Deliric; Guess Who; Puya; Grasu XXL; Feli; Florin Salam; Tzanca Uraganu; Nicolae Guță;
+    Babasha; Theo Rose; Alternosfera; Luna Amară; Direcția 5; Loredana; Lidia Buble; Jador; AMI; Stefan Hrusca; Nicu Alifantis
+bg:
+  store: bg
+  artists: >-
+    Lili Ivanova; Emil Dimitrov; Васил Найденов; Сигнал; FSB; Щурците; Б.Т.Р.; Grafa; Preslava; Azis; Galena; Anelia; Krisko;
+    100 Kila; Любо Киров; Slavi Trifonov & Ku-Ku Band; Upsurt; Остава; V:RGO; Dim4ou; Emanuela; Fiki; Konstantin; Desi Slava;
+    Gloria; Веселин Маринов; Тангра; Хиподил; DARA; Maria Ilieva; Papi Hans; Йорданка Христова
+sr:
+  store: rs
+  artists: >-
+    Bajaga i Instruktori; Riblja Čorba; Ceca; Đorđe Balašević; Lepa Brena; Željko Joksimović; Jelena Karleuša; Partibrejkers;
+    Ekatarina Velika; Van Gogh; Električni Orgazam; Marija Šerifović; Aca Lukas; Dara Bubamara; Nataša Bekvalac; Sara Jo; Teya Dora;
+    Breskvica; Coby; Rasta; Devito; Voyage; Nucci; Desingerica; Konstrakta; S.A.R.S.; Bad Copy; Beogradski sindikat; Saša Matić;
+    Šaban Šaulić; Toma Zdravković; Miroslav Ilić; Silvana Armenulić; Viki Miljković; Seka Aleksić; Milica Pavlović;
+    Aleksandra Prijović; Tea Tairović; Vlado Georgiev; Galija; YU Grupa; Idoli; Neverne bebe; Smak
+hr:
+  store: hr
+  artists: >-
+    Oliver Dragojević; Gibonni; Severina; Magazin; Prljavo Kazalište; Parni Valjak; Azra; Haustor; Hladno Pivo; Let 3; Baby Lasagna;
+    Nina Badrić; Josipa Lisac; Arsen Dedić; Tereza Kesovija; Petar Grašo; Toni Cetinski; Jelena Rozga; Vanna; Novi Fosili;
+    Daleka Obala; Aerodrom; Film; Psihomodo Pop; TBF; Elemental; Damir Urban; Massimo; Vojko V; Grše; Miach; Mia Dimšić;
+    Jakov Jozinović; Matija Cvek; Mišo Kovač; Ivo Robić; Dino Dvornik; Doris Dragović; Colonia; Silente; Tram 11
+bs:
+  store: ba
+  artists: >-
+    Dino Merlin; Bijelo Dugme; Zdravko Čolić; Halid Bešlić; Hari Mata Hari; Crvena Jabuka; Plavi Orkestar; Zabranjeno Pušenje;
+    Dubioza Kolektiv; Divanhana; Amira Medunjanin; Edo Maajka; Frenkie; Jala Brat; Buba Corelli; Maya Berović; Kemal Monteno; Indexi;
+    Safet Isović; Himzo Polovina; Damir Imamović; Mostar Sevdah Reunion; Letu Štuke; Hanka Paldum; Elvira Rahić; Šerif Konjević; Vajta
+sl:
+  store: si
+  artists: >-
+    Siddharta; Magnifico; Big Foot Mama; Jan Plestenjak; Zoran Predin; Lačni Franz; Pankrti; Vlado Kreslin; Tabu; Alya; Nina Pušlar;
+    Joker Out; Raiven; Zlatko; Senidah; Ansambel bratov Avsenik; Modrijani; Challe Salle; MRFY; Dan D; Mi2; Nuša Derenda; BQL;
+    Adi Smolar; Peter Lovšin; Čuki; Pop Design; Oto Pestner; Majda Sepe; Helena Blagne; Leeloojamais
+mk:
+  store: mk
+  artists: >-
+    Toše Proeski; Karolina Gočeva; Kaliopi; Leb i Sol; Foltin; Mizar; Arhangel; Tamara Todevska; Elena Risteska; Vlatko Ilievski;
+    Next Time; Daniel Kajmakoski; Magdalena Cvetkoska; Superhiks; Vlatko Stefanovski; Lambe Alabakoski; DNK; Slatkar
+sq:
+  store: al
+  artists: >-
+    Dhurata Dora; Era Istrefi; Dafina Zeqiri; Capital T; Noizy; Yll Limani; Ermal Fejzullahu; Elvana Gjata; Elhaida Dani; Butrint Imeri;
+    Majk; Tayna; Elinel; Alban Skënderaj; Aurela Gaçe; Jonida Maliqi; Ledri Vula; MC Kresha; Lyrical Son; Getoar Selimi; Genta Ismajli;
+    Adelina Ismaili; Soni Malaj; Vaçe Zela; Nexhmije Pagarusha; Arilena Ara; Mozzik; Gjiko; Stresi; Flori Mumajesi; Ardian Bujupi
+el:
+  store: gr
+  artists: >-
+    Mikis Theodorakis; Manos Hatzidakis; Haris Alexiou; Giorgos Dalaras; Antonis Remos; Despina Vandi; Anna Vissi; Sakis Rouvas;
+    Helena Paparizou; Konstantinos Argiros; Giorgos Mazonakis; Nikos Vertis; Natasa Theodoridou; Michalis Hatzigiannis;
+    Eleftheria Arvanitaki; Alkistis Protopsalti; Dimitris Mitropanos; Stelios Kazantzidis; Grigoris Bithikotsis; Vicky Moscholiou;
+    Marinella; Glykeria; Vasilis Papakonstantinou; Pyx Lax; Trypes; Xylina Spathia; Onirama; Locomondo; Stelios Rokkos; Melisses;
+    Josephine; Light; Snik; Toquel; FY; Trannos; Marina Satti; Klavdia; Dionysis Savvopoulos; Sokratis Malamas;
+    Thanasis Papakonstantinou; Giannis Haroulis; Natassa Bofiliou; Giannis Parios; Vasilis Karras; Notis Sfakianakis; Paola
+he:
+  store: il
+  artists: >-
+    Omer Adam; Noa Kirel; Static & Ben El Tavori; The Idan Raichel Project; Arik Einstein; Shlomo Artzi; Eyal Golan; Sarit Hadad;
+    Yehuda Poliker; Shalom Hanoch; Zohar Argov; Ofra Haza; Kaveret; Mashina; Tislam; Rita; Rami Kleinstein; Ivri Lider; Aviv Geffen;
+    Berry Sakharof; Eviatar Banai; Ehud Banai; Meir Ariel; Matti Caspi; Chava Alberstein; Yehoram Gaon; David Broza; Keren Peles;
+    Dudu Tassa; Hadag Nahash; Subliminal; Osher Cohen; Eden Ben Zaken; Eden Hason; Itay Levi; Nasrin Kadri; Hanan Ben Ari;
+    Ishay Ribo; Benaia Barabi; Mergui; Anna Zak; Ravid Plotnik; Tuna; Odeya; Moshe Peretz; Miri Mesika; Idan Amedi
+hy:
+  store: am
+  artists: >-
+    Aram Asatryan; Ruben Hakhverdyan; Sirusho; Arame; Razmik Amyan; Lilit Hovhannisyan; Nune Yesayan; Tata Simonyan; Harout Pamboukjian;
+    Paul Baghdadlian; Arthur Meschian; The Bambir; Spitakci Hayko; Super Sako; Mihran Tsarukyan; Erna Mir; Ladaniva; Inga & Anush;
+    Christine Pepelyan; Sofi Mkheyan; Flora Martirosian
+ka:
+  artists: >-
+    Nino Katamadze & Insight; Irakli Charkviani; Mgzavrebi; Sopho Khalvashi; Rustavi Ensemble; Ensemble Basiani; Hamlet Gonashvili;
+    Vakhtang Kikabidze; Nani Bregvadze; Trio Mandili; Iriao; Tornike Kipiani; 33a; LOUDspeakers; Kayakata; Anri Jokhadze;
+    Lela Tsurtsumia; Eka Kvaliashvili; Merab Sepashvili; Mananiko; Robi Kukhianidze
+fi:
+  store: fi
+  artists: >-
+    Haloo Helsinki!; Apulanta; Eppu Normaali; J. Karjalainen; Juice Leskinen; Leevi and the Leavings; Kaija Koo; Jenni Vartiainen;
+    Chisu; PMMP; SANNI; Vesala; Cheek; JVG; Antti Tuisku; Käärijä; Erika Vikman; Popeda; Yö; Hassisen Kone; CMX; Stam1na; Mokoma;
+    Zen Café; Egotrippi; Don Huonot; Ultra Bra; Maija Vilkkumaa; Samuli Edelmann; Juha Tapio; Vesterinen Yhtyeineen; Ellinoora; BEHM;
+    Mirella; Gettomasa; Elastinen; Pyhimys; Paperi T; Kari Tapio; Olavi Virta; Katri Helena; Tapio Rautavaara; Paula Koivuniemi;
+    Lauri Tähkä; Suvi Teräsniska; KUUMAA; Ege Zulu; Olavi Uusivirta; Korpiklaani; Värttinä
+sv:
+  store: se
+  artists: >-
+    Håkan Hellström; Kent; Veronica Maggio; Lars Winnerbäck; Gyllene Tider; Ulf Lundell; Cornelis Vreeswijk; Evert Taube; Ted Gärdestad;
+    Magnus Uggla; Orup; Eva Dahlgren; Lisa Nilsson; Laleh; Melissa Horn; Miss Li; Hov1; Victor Leksell; Miriam Bryant; Molly Sandén;
+    Bo Kaspers Orkester; Thåström; Ebba Grön; Imperiet; Lisa Ekdahl; Tomas Ledin; Per Gessle; Timbuktu; Petter; Yasin; Einár; Dree Low;
+    Greekazo; Ant Wan; Norlie & KKV; Oskar Linnros; Daniel Adams-Ray; Markus Krunegård; Säkert!; Nationalteatern; Monica Zetterlund;
+    Mikael Wiehe; Niklas Strömstedt; Sven-Ingvars; Vikingarna; Lasse Stefanz; Linda Bengtzing; KAJ; Newkid; Estraden; Bolaget;
+    Fröken Snusk; Cherrie; Stiftelsen; Björn Skifs; Povel Ramel; Lill Lindfors; Raymond & Maria; Albin Johnsén
+'no':
+  store: 'no'
+  artists: >-
+    Karpe; Kaizers Orchestra; DumDum Boys; deLillos; Raga Rockers; Jokke & Valentinerne; Bjørn Eidsvåg; Halvdan Sivertsen;
+    Åge Aleksandersen; D.D.E.; Vazelina Bilopphøggers; Cezinando; Kjartan Lauritzen; Sondre Justad; Gabrielle; Lars Vaular;
+    Erik og Kriss; Klovner i Kamp; Postgirobygget; CC Cowboys; Jan Eggum; Lillebjørn Nilsen; Vamp; Odd Nordstoga; Ole Paus;
+    Anne Grete Preus; Wenche Myhre; Jahn Teigen; TIX; Staysman & Lazz; Ballinciaga; Isah; Undergrunn; Emma Steinbakken; Ramón;
+    Gåte; Honningbarna; Razika; Frida Ånnevik; Stein Torleif Bjella; Sigvart Dagsland; Kari Bremnes; Chris Holsten; Unge Ferrari;
+    Arif; Plumbo; Rotlaus; Halva Priset; Morgan Sulele; Oslo Ess
+da:
+  store: dk
+  artists: >-
+    Gasolin'; Kim Larsen; TV-2; Nephew; Rasmus Seebach; Medina; Burhan G; L.O.C.; Suspekt; Nik & Jay; Malk de Koijn; Anne Linnet;
+    Sebastian; Thomas Helmig; Sanne Salomonsen; Gnags; Shu-bi-dua; Bamses Venner; John Mogensen; Kliché; Love Shop;
+    Magtens Korridorer; The Minds of 99; Marie Key; Peter Sommer; Folkeklubben; Katinka; Bisse; Barselona; Hans Philip;
+    Ukendt Kunstner; Gilli; Kesi; Benny Jamz; Sivas; Node; Branco; Artigeardit; Tobias Rahim; Andreas Odbjerg; Tessa; Lamin; ICEKIID;
+    Gobs; Omar; Jimilian; Mumle; Lord Siva; Natasja; Hej Matematik; Joey Moe; Fyr & Flamme; Poul Krebs; Allan Olsen; Johnny Madsen;
+    Lis Sørensen; Tue West; C.V. Jørgensen; Birthe Kjær; Rasmus Walter; Ulige Numre
+is:
+  store: is
+  artists: >-
+    Sigur Rós; Ásgeir Trausti; Bubbi Morthens; Sálin hans Jóns míns; Stuðmenn; Páll Óskar; Megas; Jónas Sig; Hjálmar; Mugison;
+    Hatari; Herra Hnetusmjör; Emmsjé Gauti; JóiPé; Bríet; Friðrik Dór; Jón Jónsson; Aron Can; ClubDub; Nýdönsk; Skítamórall; Írafár;
+    Skálmöld; Sólstafir; Úlfur Úlfur; Baggalútur; Moses Hightower; Una Torfa; GDRN; Auður; Flóni; Birnir; Haukur Morthens
+fo:
+  artists: Eivør; Hamferð; Marius Ziska; Guðrið Hansdóttir; Byrta; Frændur; Orka; Hanus G. Johansen; Høgni Reistrup
+et:
+  store: ee
+  artists: >-
+    nublu; Smilers; Terminaator; Vennaskond; Ruja; Anne Veski; Jaak Joala; Tõnis Mägi; Ivo Linna; Ott Lepland; Curly Strings;
+    Trad.Attack!; Metsatöll; Karl-Erik Taukar; Getter Jaani; 5MIINUST; Puuluup; Arop; Villemdrillem; Reket; Genka; Mari Kalkun;
+    Duo Ruut; Elina Born; Koit Toome; Uku Suviste; Traffic; Ultima Thule; Singer Vinger; Kukerpillid; Justament; Säm; Inger; Pluuto
+lv:
+  store: lv
+  artists: >-
+    Prāta Vētra; Raimonds Pauls; Jumprava; Līvi; Musiqq; Dons; Aija Andrejeva; Samanta Tīna; Instrumenti; Astro'n'out; Iļģi; Skyforger;
+    Auļi; Tumsa; Labvēlīgais Tips; Bet Bet; Credo; Lauris Reiniks; Tautumeitas; Singapūras Satīns; ansis; Ozols; Gacho; Shipsea;
+    Rolands Če; Dzelzs Vilks; Pērkons; Nora Bumbiere; Ieva Akuratere; Bermudu Divstūris; Patrisha; Markus Riva
+lt:
+  store: lt
+  artists: >-
+    Andrius Mamontovas; Foje; Antis; Marijonas Mikutavičius; Sel; Jazzu; Golden Parazyth; G&G Sindikatas; Lilas ir Innomine; Monique;
+    Jessica Shy; Free Finga; ba.; Solo Ansamblis; The Roop; Silvester Belt; Monika Liu; Donatas Montvydas; Inculto; Biplan; Skamp; BIX;
+    Hiperbolė; Vytautas Kernagis; Stasys Povilaitis; Lemon Joy; Žas; Rytis Cicinas; Jurga; Alina Orlova; Leon Somov & Jazzu;
+    Vaidas Baumila; Katarsis; 8 Kambarys
+nl:
+  store: nl
+  artists: >-
+    Marco Borsato; Guus Meeuwis; BLØF; Acda en De Munnik; Doe Maar; Het Goede Doel; Boudewijn de Groot; Ramses Shaffy; André Hazes;
+    Frans Bauer; Jan Smit; Nick & Simon; Suzan & Freek; Snelle; MAAN; Froukje; S10; Goldband; Joost; Clouseau; Gorki;
+    Raymond van het Groenewoud; Bart Peeters; Niels Destadsbader; Will Tura; K3; Bazart; Het Zesde Metaal; Flip Kowlier; Camille;
+    Pommelien Thijs; Metejoor; Tourist LeMC; Stef Bos; Herman van Veen; Liesbeth List; Wim Sonneveld; Ronnie Flex; Lil' Kleine; Frenna;
+    Boef; Josylvio; Broederliefde; Bilal Wahib; Antoon; FLEMMING; MEAU; Roxy Dekker; Mart Hoogkamer; Yves Berendse; De Dijk;
+    Frank Boeijen; Van Dik Hout; Spinvis; De Jeugd van Tegenwoordig; Opgezwolle; Extince; Eefje de Visser; Rob de Nijs; Willeke Alberti
+af:
+  store: za
+  artists: >-
+    Koos Kombuis; Karen Zoid; Steve Hofmeyr; Bok van Blerk; Fokofpolisiekar; Van Coke Kartel; Francois van Coke; Spoegwolf;
+    Die Heuwels Fantasties; Jo Black; Juanita du Plessis; Kurt Darren; Theuns Jordaan; Laurika Rauch; Valiant Swart; Johannes Kerkorrel;
+    Anton Goosen; Jack Parow; Snotkop; Riana Nel; Amanda Strydom; Coenie de Villiers; Refentse; Demi Lee Moore; Appel; Bobby van Jaarsveld;
+    Lianie May; Early B; Robbie Wessels; Ray Dylan
+de:
+  store: de
+  artists: >-
+    Rammstein; Nena; Herbert Grönemeyer; Die Ärzte; Die Toten Hosen; Helene Fischer; Peter Fox; Seeed; Sarah Connor; Mark Forster;
+    Max Giesinger; Andreas Bourani; CRO; Capital Bra; Apache 207; RAF Camora; Bonez MC; Luciano; SHIRIN DAVID; Nina Chuba;
+    AnnenMayKantereit; Silbermond; Juli; Wir sind Helden; Xavier Naidoo; Udo Lindenberg; Udo Jürgens; Falco; Kraftwerk; Wincent Weiss;
+    LEA; Namika; Clueso; Tokio Hotel; Unheilig; Tim Bendzko; Philipp Poisel; Johannes Oerding; Adel Tawil; Sido; Casper; Marteria;
+    K.I.Z; Fettes Brot; Die Fantastischen Vier; Deichkind; AYLIVA; Zartmann; Ski Aggu; Provinz; Kontra K; Vanessa Mai; Andrea Berg;
+    Roland Kaiser; Wolfgang Petry; Peter Maffay; Matthias Reim; Wanda; Bilderbuch; Erste Allgemeine Verunsicherung; Rainhard Fendrich;
+    Wolfgang Ambros; Seiler und Speer; Christina Stürmer; Reinhard Mey; Hildegard Knef; Marlene Dietrich; Comedian Harmonists; Nina Hagen;
+    Ton Steine Scherben; Element of Crime; Kraftklub; Jan Delay; SDP; Santiano; Feuerschwanz; In Extremo; Faun
+lb:
+  store: lu
+  artists: Serge Tonnar; De Läb; Maz; Corbi; Fausti; Thierry van Werveke
+fr:
+  store: fr
+  artists: >-
+    Édith Piaf; Charles Aznavour; Jacques Brel; Serge Gainsbourg; Françoise Hardy; France Gall; Johnny Hallyday; Jean-Jacques Goldman;
+    Mylène Farmer; Indila; Stromae; Angèle; Aya Nakamura; GIMS; DADJU; PNL; Jul; Ninho; Booba; Orelsan; Soprano; Slimane; Vianney;
+    Louane; Kendji Girac; Zaz; Vanessa Paradis; Alizée; Francis Cabrel; Renaud; Michel Sardou; Joe Dassin; Dalida; Claude François;
+    Georges Brassens; Barbara; Téléphone; Indochine; Noir Désir; Zazie; Patrick Bruel; Pascal Obispo; Florent Pagny; Céline Dion; Garou;
+    Isabelle Boulay; Lara Fabian; Coeur de pirate; Les Cowboys Fringants; Robert Charlebois; Gilles Vigneault; Félix Leclerc;
+    Ariane Moffatt; Jean Leloup; Harmonium; Beau Dommage; Roxane Bruneau; Clara Luciani; Juliette Armanet; Pomme; Julien Doré;
+    Benjamin Biolay; Calogero; Christophe Maé; Amir; Vitaa; Zaho de Sagazan; Santa; Pierre Garnier; Helena; Theodora; Gazo; Tiakola; SDM;
+    Damso; Niska; MHD; Sexion d'Assaut; IAM; MC Solaar; Suprême NTM; Nekfeu; Lomepal; Bigflo & Oli; Black M; Tayc; Werenoi; Hamza; SCH;
+    Magic System; Tiken Jah Fakoly; Mireille Mathieu; Michel Polnareff; Véronique Sanson; Michel Berger; Alain Souchon; Laurent Voulzy;
+    Étienne Daho; Les Rita Mitsouko; Patricia Kaas; Carla Bruni; Camille; Christophe; Henri Salvador; Charles Trenet
+br:
+  store: fr
+  artists: Alan Stivell; Denez Prigent; Yann-Fañch Kemener; Krismenn; Annie Ebrel; Les Soeurs Goadec; Sonerien Du; Alvan & Ahez
+co:
+  store: fr
+  artists: I Muvrini; A Filetta; Canta U Populu Corsu; Petru Guelfucci; Barbara Furtuna; Diana di l'Alba; Chjami Aghjalesi; Voce Ventu; Arapà
+oc:
+  store: fr
+  artists: Moussu T e lei Jovents; Massilia Sound System; Lo Còr de la Plana; Nadau; La Mal Coiffée; Joan Pau Verdier; San Salvador; Cocanha
+ht:
+  artists: >-
+    Boukman Eksperyans; Carimi; T-Vice; Tabou Combo; Sweet Micky; BélO; Emeline Michel; RAM; Kreyol La; Harmonik; Nu Look; Zenglen;
+    Djakout #1; Coupé Cloué; Roody Roodboy; Rutshelle Guillaume; Klass; J. Perry; Mikaben; Beethova Obas; Manno Charlemagne; Lakou Mizik;
+    Barikad Crew; Disip; Kai; Enposib; Nemours Jean-Baptiste; Skah Shah
+it:
+  store: it
+  artists: >-
+    Laura Pausini; Eros Ramazzotti; Andrea Bocelli; Måneskin; Mahmood; Lucio Battisti; Lucio Dalla; Fabrizio De André; Adriano Celentano;
+    Mina; Vasco Rossi; Ligabue; Jovanotti; Zucchero; Tiziano Ferro; Giorgia; Elisa; Emma; Alessandra Amoroso; Marco Mengoni; Ultimo;
+    Gazzelle; Coez; Sfera Ebbasta; Geolier; Lazza; Marracash; Guè; Salmo; Fedez; J-AX; Caparezza; Ghali; BLANCO; Annalisa; Elodie;
+    Francesco Gabbani; Cesare Cremonini; Negramaro; Modà; Pinguini Tattici Nucleari; Thegiornalisti; Tommaso Paradiso; Calcutta;
+    Carl Brave; Franco Battiato; Francesco De Gregori; Antonello Venditti; Claudio Baglioni; Gianni Morandi; Pooh; Matia Bazar;
+    Ricchi e Poveri; Al Bano; Toto Cutugno; Domenico Modugno; Rita Pavone; Patty Pravo; Ornella Vanoni; Loredana Bertè; Gianna Nannini;
+    Nek; Raf; Umberto Tozzi; Paola & Chiara; 883; Subsonica; Baustelle; Litfiba; Pino Daniele; Edoardo Bennato; Gigi D'Alessio; Olly;
+    Lucio Corsi; Achille Lauro; Irama; Rkomi; Tananai; Angelina Mango; The Kolors; Rocco Hunt; Tedua; Capo Plaza; ANNA; Kid Yugi; Shiva;
+    Noemi; Arisa; Malika Ayane; Levante; Carmen Consoli; Max Gazzè; Brunori Sas; Vinicio Capossela; Paolo Conte; Giorgio Gaber;
+    Luigi Tenco; Gino Paoli; Renato Zero; Riccardo Cocciante; Il Volo; Bobby Solo; Fred Buscaglione
+es:
+  store: es
+  artists: >-
+    Shakira; Bad Bunny; J Balvin; Maluma; KAROL G; Daddy Yankee; Don Omar; Ozuna; Rauw Alejandro; Feid; Peso Pluma; Junior H;
+    Fuerza Regida; Grupo Frontera; Natanael Cano; Luis Miguel; Juan Gabriel; José José; Vicente Fernández; Alejandro Fernández;
+    Pedro Infante; Jorge Negrete; José Alfredo Jiménez; Rocío Dúrcal; Marco Antonio Solís; Los Bukis; Los Tigres del Norte;
+    Los Ángeles Azules; Café Tacvba; Maná; Caifanes; Soda Stereo; Gustavo Cerati; Charly García; Luis Alberto Spinetta; Andrés Calamaro;
+    Los Fabulosos Cadillacs; Fito Páez; Mercedes Sosa; Carlos Gardel; Bizarrap; Duki; Nicki Nicole; TINI; María Becerra; Trueno; WOS;
+    Silvio Rodríguez; Pablo Milanés; Buena Vista Social Club; Celia Cruz; Gloria Estefan; Marc Anthony; Romeo Santos; Aventura;
+    Prince Royce; Juan Luis Guerra; Rubén Blades; Héctor Lavoe; El Gran Combo de Puerto Rico; Grupo Niche; Joe Arroyo; Carlos Vives;
+    Juanes; Fonseca; Morat; Sebastián Yatra; Camilo; Manuel Turizo; Ryan Castro; Blessd; Julio Iglesias; Enrique Iglesias;
+    Alejandro Sanz; Joan Manuel Serrat; Joaquín Sabina; ROSALÍA; C. Tangana; Aitana; Pablo Alborán; Melendi; Estopa;
+    La Oreja de Van Gogh; Mecano; Héroes del Silencio; Amaral; Camarón de la Isla; Quevedo; Myke Towers; Anuel AA; Arcángel; Nicky Jam;
+    Wisin & Yandel; Tego Calderón; Residente; Calle 13; Eladio Carrión; Young Miko; Mon Laferte; Violeta Parra; Víctor Jara;
+    Los Prisioneros; Los Bunkers; Cris Mj; Natalia Lafourcade; Julieta Venegas; Carla Morrison; Thalía; Paulina Rubio; RBD; Reik;
+    Camila; Sin Bandera; Jesse & Joy; Chayanne; Ricardo Arjona; Selena; Intocable; Ramón Ayala; Banda MS de Sergio Lizárraga;
+    Christian Nodal; Ángela Aguilar; Carin Leon; Xavi; Eslabon Armado; El Alfa; Natti Natasha; Rocío Jurado; Raphael; Nino Bravo;
+    Manu Chao; Chavela Vargas; Atahualpa Yupanqui; Vilma Palma e Vampiros; Enanitos Verdes; Los Auténticos Decadentes
+ca:
+  store: es
+  artists: >-
+    Lluís Llach; Manel; Antònia Font; Els Pets; Sopa de Cabra; Txarango; Oques Grasses; Buhos; Els Amics de les Arts; Sau; Obrint Pas;
+    La Gossa Sorda; ZOO; Doctor Prats; Blaumut; Gossos; Lax'n'Busto; Maria del Mar Bonet; Raimon; Ovidi Montllor; Figa Flawas; The Tyets;
+    Mushkaa; Julieta; Ginestà; Suu; Miki Núñez; Roger Mas; Els Catarres; 31 FAM; Lildami; Maria Jaume; Mishima; Sanjosex; La Fúmiga;
+    Auxili; Judit Neddermann
+eu:
+  store: es
+  artists: >-
+    Berri Txarrak; Mikel Laboa; Benito Lertxundi; Ken Zazpi; Huntza; Gatibu; Su Ta Gar; Esne Beltza; Kortatu; Negu Gorriak;
+    Fermin Muguruza; Ruper Ordorika; Zea Mays; Gozategi; Oskorri; ZETAK; Bulego; En Tol Sarmiento; Izaro; Itoiz; Hertzainak; Vendetta
+gl:
+  store: es
+  artists: >-
+    Luar Na Lubre; Os Resentidos; Tanxugueiras; Baiuca; Sés; Guadi Galego; Treixadura; Uxía; Fuxan Os Ventos; Xabier Díaz; Berrogüetto;
+    A Roda; Mercedes Peón; Fillas de Cassandra; Dios Ke Te Crew; Heredeiros da Crus
+pt:
+  store: br
+  artists: >-
+    Anitta; Caetano Veloso; Gilberto Gil; Chico Buarque; Antônio Carlos Jobim; João Gilberto; Elis Regina; Gal Costa; Maria Bethânia;
+    Milton Nascimento; Djavan; Tim Maia; Jorge Ben Jor; Roberto Carlos; Legião Urbana; Cazuza; Os Mutantes; Rita Lee; Marisa Monte;
+    Tribalistas; Seu Jorge; Ivete Sangalo; Claudia Leitte; Michel Teló; Marília Mendonça; Gusttavo Lima; Jorge & Mateus;
+    Henrique & Juliano; Zé Neto & Cristiano; Maiara & Maraisa; Luan Santana; Simone & Simaria; Wesley Safadão; João Gomes; Ana Castela;
+    Luísa Sonza; Pabllo Vittar; IZA; LUDMILLA; Mc Cabelinho; Matuê; Racionais MC's; Emicida; Criolo; BaianaSystem; Natiruts;
+    Charlie Brown Jr.; Skank; Jota Quest; Capital Inicial; Os Paralamas do Sucesso; Titãs; Raul Seixas; Zeca Pagodinho; Alcione;
+    Thiaguinho; Péricles; Menos é Mais; Turma do Pagode; Belo; Exaltasamba; Só Pra Contrariar; Vitor Kley; Melim; ANAVITÓRIA; TIAGO IORC;
+    Liniker; Jão; Marina Sena; Zezé Di Camargo & Luciano; Chitãozinho & Xororó; Leonardo; Luiz Gonzaga; Alceu Valença; Zé Ramalho;
+    Fagner; Belchior; Secos & Molhados; Ney Matogrosso; Novos Baianos; Amália Rodrigues; Mariza; Ana Moura; Carminho; Camané;
+    Dulce Pontes; Madredeus; Xutos & Pontapés; Rui Veloso; António Variações; Da Weasel; Ornatos Violeta; Salvador Sobral;
+    Carolina Deslandes; Diogo Piçarra; Bárbara Bandeira; Fernando Daniel; Slow J; Calema; Matias Damásio; Anselmo Ralph; C4 Pedro;
+    Bonga; Paulo Flores; Plutonio; Miguel Araújo; António Zambujo; José Afonso; Sérgio Godinho; Jorge Palma; GNR; Mr. Bow; Lizha James
+kea:
+  store: pt
+  artists: >-
+    Cesária Évora; Mayra Andrade; Tito Paris; Bana; Ildo Lobo; Tcheka; Lura; Nancy Vieira; Bulimundo; Os Tubarões; Gil Semedo;
+    Suzanna Lubrano; Nelson Freitas; Elida Almeida; Ferro Gaita; Mário Lúcio; Djodje; Soraia Ramos; Mirri Lobo
+mt:
+  store: mt
+  artists: The Travellers; Brikkuni; Etnika; Walter Micallef; Freddie Portelli; Kapitlu Tlettax; Djun; Plato's Dream Machine; Versatile
+ga:
+  store: ie
+  artists: Clannad; Seo Linn; Iarla Ó Lionáird; Muireann Nic Amhlaoibh; Nell Ní Chróinín; Kneecap; IMLÉ; Kíla; Pádraigín Ní Uallacháin; Altan
+gd:
+  store: gb
+  artists: Julie Fowlis; Runrig; Capercaillie; Mànran; Niteworks; Kathleen MacInnes; Karen Matheson; Catherine-Ann MacPhee; Christine Primrose
+cy:
+  store: gb
+  artists: >-
+    Dafydd Iwan; Bryn Fôn; Candelas; Yws Gwynedd; Adwaith; Gwenno; Meic Stevens; Geraint Jarman; Edward H. Dafis; Anweledig; Yr Eira;
+    Sŵnami; Gwilym; Mellt; Meinir Gwilym; Elin Fflur; Huw Chiswell; Tecwyn Ifan; Endaf Emlyn; Bwncath; Fleur De Lys; Celt; 9Bach; Datblygu
+se:
+  store: 'no'
+  artists: Mari Boine; Sofia Jannok; Jon Henrik Fjällgren; Maxida Märak; Wimme; Adjagas; ISÁK; Ulla Pirttijärvi; Nils-Aslak Valkeapää; SlinCraze
+kl:
+  store: dk
+  artists: Nanook; Sume; Tarrak; Rasmus Lyberth; Chilly Friday; Ole Kristiansen; Siissisoq; Nive & The Deer Children
+rom:
+  artists: Esma Redzepova; Kal; Šaban Bajramović; Fanfare Ciocărlia; Věra Bílá & Kale; Ando Drom; Kalyi Jag; Taraf de Haïdouks
+sw:
+  store: ke
+  artists: >-
+    Diamond Platnumz; Harmonize; Rayvanny; Zuchu; Alikiba; Nandy; Mbosso; Marioo; Jay Melody; Sauti Sol; Nyashinski; Otile Brown;
+    Nviiri the Storyteller; Bensoul; Bien; Willy Paul; Bahati; Mejja; Femi One; Juma Nature; Professor Jay; Lady Jaydee; Ray C;
+    Saida Karoli; Remmy Ongala; Les Wanyika; Them Mushrooms; Bi Kidude; Christina Shusho; Rose Muhando; Aslay; Barnaba; Darassa;
+    D Voice; Lava Lava; Ommy Dimpoz; Jux; Maua Sama; Wakadinali; Savara
+yo:
+  store: ng
+  artists: >-
+    King Sunny Ade; Ebenezer Obey; Sikiru Ayinde Barrister; Ayinla Kollington; King Wasiu Ayinde Marshal; Haruna Ishola; Pasuma;
+    Saheed Osupa; Olamide; Lágbájá; Beautiful Nubia; Asake; Seyi Vibez; Barry Jhay; Tope Alabi; Yinka Ayefele; Shina Peters; I.K. Dairo;
+    Small Doctor; Qdot; Zlatan; Naira Marley; Reminisce; DaGrin; 9ice; Portable; MohBad; Lil Kesh
+ig:
+  store: ng
+  artists: >-
+    Chief Stephen Osita Osadebe; Flavour; Phyno; Oliver De Coque; Oriental Brothers International Band; Celestine Ukwu; Bright Chimezie;
+    Umu Obiligbo; Zoro; Kcee; Nelly Uchendu; Mike Ejeagha; Dr. Sir Warrior; Chioma Jesus; Jeriq; The Cavemen.; Mercy Chinwo
+ha:
+  store: ng
+  artists: Dan Maraya Jos; Ali Jita; Umar M Shareef; Adam A. Zango; Hamisu Breaker; DJ AB; Morell; Naziru M Ahmad; Nura M Inuwa; Namenj; Lilin Baba
+ak:
+  store: gh
+  artists: >-
+    Sarkodie; Daddy Lumba; Amakye Dede; Nana Ampadu; Kojo Antwi; Black Sherif; Kwabena Kwabena; Kuami Eugene; KiDi; Obrafour; Okomfo Kwadee;
+    Castro; Ofori Amponsah; Kofi Kinaata; Medikal; Kwesi Arthur; Strongman; Joe Mettle; Piesie Esther; Gyedu-Blay Ambolley; Akwaboah; King Paluta
+wo:
+  store: sn
+  artists: >-
+    Youssou N'Dour; Ismaël Lô; Orchestra Baobab; Cheikh Lô; Omar Pene; Thione Seck; Wally B. Seck; Viviane Chidid; Positive Black Soul;
+    Daara J Family; Titi; Pape Diouf; Sidy Diop; Coumba Gawlo; Dip Doundou Guiss; Étoile de Dakar; Star Band de Dakar; Samba Peuzzi
+ff:
+  store: sn
+  artists: Baaba Maal; Mansour Seck; Binta Laly Sow; Farba Sally Seck; Adviser; Alhadji Bah
+bm:
+  store: fr
+  artists: >-
+    Salif Keita; Oumou Sangaré; Amadou & Mariam; Rokia Traoré; Fatoumata Diawara; Habib Koité; Boubacar Traoré; Bassekou Kouyate;
+    Vieux Farka Touré; Sidiki Diabaté; Iba One; Nahawa Doumbia; Kandia Kouyaté; Ami Koïta; Rail Band; Issa Bagayogo; Ali Farka Touré
+ln:
+  store: fr
+  artists: >-
+    Papa Wemba; Franco & le T.P.O.K. Jazz; Koffi Olomide; Fally Ipupa; Ferre Gola; Tabu Ley Rochereau; Zaïko Langa Langa; Mbilia Bel;
+    Awilo Longomba; Kanda Bongo Man; Werrason; JB Mpiana; Innoss'B; Extra Musica; Pepe Kalle; Sam Mangwana; Grand Kallé; Madilu System;
+    Wenge Musica; Konono No. 1; Staff Benda Bilili; Jupiter & Okwess; Heritier Watanabe; Gaz Mawete; Roga Roga; Moise Mbiye; Mike Kalambayi
+rw:
+  store: rw
+  artists: >-
+    The Ben; Meddy; Bruce Melodie; King James; Butera Knowless; Tom Close; Cecile Kayirebwa; Riderman; Israel Mbonyi; Element EleéeH;
+    Juno Kizigenza; Ariel Wayz; Urban Boyz; Dream Boyz; Kitoko; Jay Polly; Alyn Sano; Nel Ngabo; Massamba Intore; Kevin Kade; Chriss Eazy;
+    Bwiza; Yvan Buravan; Vestine & Dorcas; James & Daniella
+lg:
+  store: ug
+  artists: >-
+    Jose Chameleone; Bobi Wine; Bebe Cool; Eddy Kenzo; Sheebah; Juliana Kanyomozi; Radio & Weasel; Spice Diana; Azawi; Winnie Nwagi;
+    Fik Fameica; Vinka; Irene Ntale; Iryn Namubiru; Philly Lutaaya; Paul Kafeero; Elly Wamala; Judith Babirye; David Lutalo; Geosteady;
+    John Blaq; Pallaso; King Saha; Rema Namakula; Joshua Baraka; Alien Skin; Levixone; Maurice Kirya
+am:
+  artists: >-
+    Mahmoud Ahmed; Tilahun Gessesse; Aster Aweke; Gigi; Teddy Afro; Alemayehu Eshete; Bizunesh Bekele; Muluken Melesse; Rophnan; Betty G;
+    Zeritu Kebede; Gossaye Tesfaye; Ephrem Tamiru; Neway Debebe; Kuku Sebsebe; Hirut Bekele; Kassmasse; Dawit Tsige; Jano Band;
+    Jacky Gosee; Haile Roots; Veronica Adane; Eyob Mekonnen; Abby Lakew; Hamelmal Abate; Madingo Afework; Ejigayehu Shibabaw; Mulatu Astatke
+ti:
+  artists: Yemane Barya; Bereket Mengisteab; Helen Meles; Abraham Afewerki; Tsehaytu Beraki; Faytinga; Robel Michael; Temesgen Yared
+om:
+  artists: Ali Birra; Hachalu Hundessa; Galaanaa Gaaromsaa; Andualem Gosa; Abush Zeleke; Jambo Jote; Tadele Gemechu; Caalaa Bultume
+so:
+  artists: Maryam Mursal; Magool; Hibo Nuura; Aar Maanta; Waayaha Cusub; Ilkacase Qays; Nimco Happy; Sharma Boy; Dur-Dur Band; Iftin Band; Waaberi; Farxiya Fiska
+zu:
+  store: za
+  artists: >-
+    Ladysmith Black Mambazo; Mahlathini and The Mahotella Queens; Brenda Fassie; Mafikizolo; Sjava; Big Zulu; Khuzani; Kwesta;
+    Zakes Bantwini; Nomcebo Zikode; Master KG; DJ Maphorisa; Kabza De Small; Samthing Soweto; Simmy; Busi Mhlongo; Juluka; Soul Brothers;
+    Arthur Mafokate; Mandoza; TKZee; Bongo Maffin; DJ Tira; Big Nuz; Babes Wodumo; Intaba Yase Dubai; Mnqobi Yazo; Inkabi Zezwe;
+    Mthandeni SK; Kelly Khumalo; Mbongeni Ngema; Phuzekhemisi; Shwi Nomtekhala; Thokozani Langa; Izingane Zoma; Ihashi Elimhlophe;
+    Lwah Ndlunkulu; Dlala Thukzin; Tyler ICU
+xh:
+  store: za
+  artists: >-
+    Miriam Makeba; Zahara; Thandiswa Mazwai; Nathi; Ami Faku; Ringo Madlingozi; Simphiwe Dana; Vusi Nova; Amanda Black; iFani; Driemanskap;
+    Madosini; Andile KaMajola; Lundi Tyamara; Siphokazi; Camagwini
+st:
+  store: za
+  artists: Mpho Sebina; Tshepo Tshola; Sankomota; Morena Leraba; Famo Mokorotlo; Mosotho Chakela; Ntate Stunna
+tn:
+  store: za
+  artists: Cassper Nyovest; HHP; Focalistic; Khuli Chana; Mapetla; Vee Mampeezy; Culture Spears; Charma Gal; Han-C; Lira
+sn:
+  store: zw
+  artists: >-
+    Oliver Mtukudzi; Thomas Mapfumo; Winky D; Jah Prayzah; Alick Macheso; Stella Chiweshe; Chiwoniso; Killer T; Soul Jah Love; Tocky Vibes;
+    Enzo Ishall; Leonard Dembo; John Chibadura; Simon Chimbetu; Mbira Dzenharira; Freeman HKD; Nutty O; Holy Ten; Saintfloew; Janet Manyowa;
+    Minister Michael Mahendere; Baba Harare; Mechanic Manyeruke; Voltz JT; Feli Nandi; Hope Masike; Leonard Zhakata; The Bhundu Boys
+ny:
+  store: mw
+  artists: Black Missionaries; Lucius Banda; Wambali Mkandawire; Dan Lu; Namadingo; Tay Grin; Phyzix; Faith Mussa; Kell Kay; Eli Njuchi; Lulu
+bem:
+  store: zm
+  artists: Yo Maps; Chef 187; Macky 2; Slapdee; Mampi; Danny Kaya; PK Chishala; Amayenge; Pompi; Abel Chungu Musuka; Cleo Ice Queen; Bobby East; Jemax
+mg:
+  store: fr
+  artists: >-
+    Rossy; Jaojoby; Tarika; Mahaleo; D'Gary; Erick Manana; Olombelo Ricky; Samoëla; Ambondrona; Black Nadia; Tence Mena; Wawa; Mage 4;
+    Big MJ; Arnaah; Princio; Bodo; Njakatiana; Justin Vali; Shyn; Denise
+ber:
+  store: fr
+  artists: >-
+    Idir; Lounès Matoub; Lounis Aït Menguellet; Takfarinas; Ali Amran; Tinariwen; Bombino; Tamikrest; Mdou Moctar; Imarhan; Izenzaren;
+    Raïs Mohamed Rouicha; Fatima Tabaamrant; Oudaden; Hindi Zahra; Iness Mezel; Akli D
+mi:
+  store: nz
+  artists: Maisey Rika; Alien Weaponry; Rob Ruha; Ria Hall; Whirimako Black; Hinewehi Mohi; Patea Maori Club; Ngatapa Black; Moana & The Moahunters; Stan Walker
+haw:
+  artists: >-
+    Israel Kamakawiwo'ole; Keali'i Reichel; Gabby Pahinui; Na Palapalai; HAPA; The Brothers Cazimero; Amy Hanaiali'i; Raiatea Helm;
+    Weldon Kekauoha; Kuana Torres Kahele; Mark Keali'i Ho'omalu; Genoa Keawe; Dennis Pavao; Sonny Chillingworth
+sm:
+  store: nz
+  artists: Te Vaka; Five Stars; Punialava'a; The Katinas; Jerome Grey; Vaniah Toloa; Pacific Soul
+qu:
+  store: pe
+  artists: Renata Flores; Uchpa; Luzmila Carpio; Alborada; Magaly Solier; Manuelcha Prado; Damaris; Sylvia Falcón; Liberato Kani; William Luna; Max Castro
+gn:
+  store: py
+  artists: Quemil Yambay y Los Alfonsinos; Tierra Adentro; Ricardo Flecha; Vocal Dos; Purahéi Soul; Tekove; Los Ojeda; Francisco Russo
+yi:
+  artists: The Barry Sisters; The Klezmatics; Mandy Patinkin; Theodore Bikel; Moishe Oysher; Aaron Lebedeff; Daniel Kahn & The Painted Bird; Lipa Schmeltzer

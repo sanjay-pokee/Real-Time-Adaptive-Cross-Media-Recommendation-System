@@ -113,7 +113,7 @@ export default function AuthPage({ onAuth }) {
   }
 
   return (
-    <main className="relative flex min-h-[100dvh] flex-col">
+    <main className="on-dark relative flex min-h-[100dvh] flex-col">
       <PosterWall />
       <div className="gutter relative flex h-[var(--nav-h)] flex-none items-center"><Wordmark className="text-[1.9rem]" /></div>
 
@@ -127,14 +127,14 @@ export default function AuthPage({ onAuth }) {
 
         <div className="w-full max-w-[29rem] justify-self-center rounded-[30px] bg-surface p-7 shadow-[0_50px_140px_-20px_rgb(0_0_0),inset_0_0_0_1px_var(--line)] sm:p-9 lg:justify-self-end">
           {TABS.length > 1 && (
-            <div className="mb-8 flex gap-1 rounded-full bg-white/[0.07] p-1" role="group" aria-label="How to continue">
+            <div className="mb-8 flex gap-1 rounded-full bg-over/[0.07] p-1" role="group" aria-label="How to continue">
               {TABS.map(({ value, label }) => (
                 <button
                   key={value}
                   type="button"
                   onClick={() => switchMode(value)}
                   aria-pressed={mode === value}
-                  className={`h-11 flex-1 rounded-full text-[0.9375rem] font-semibold transition-colors duration-200 ${mode === value ? 'bg-white text-[oklch(16%_0.01_262)]' : 'text-ink-muted hover:text-ink'}`}
+                  className={`h-11 flex-1 rounded-full text-[0.9375rem] font-semibold transition-colors duration-200 ${mode === value ? 'bg-solid text-solid-on' : 'text-ink-muted hover:text-ink'}`}
                 >
                   {label}
                 </button>
@@ -148,7 +148,7 @@ export default function AuthPage({ onAuth }) {
               <p className="mt-2 text-ink-muted">Each profile has its own history, so each gets its own recommendations. No account needed.</p>
               <div role="radiogroup" aria-label="Demo profile" className="-mx-3 mt-6 grid">
                 {FEATURED_USERS.map((user) => (
-                  <label key={user.id} className="flex cursor-pointer items-center gap-4 rounded-2xl px-3 py-2.5 transition-colors hover:bg-white/[0.06] has-[:checked]:bg-white/[0.12]">
+                  <label key={user.id} className="flex cursor-pointer items-center gap-4 rounded-2xl px-3 py-2.5 transition-colors hover:bg-over/[0.06] has-[:checked]:bg-over/[0.12]">
                     <input type="radio" name="profile" value={user.id} checked={selectedUserId === user.id} onChange={() => setSelectedUserId(user.id)} className="sr-only" />
                     <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: user.accent }} aria-hidden="true">{user.initials}</span>
                     <span className="flex-1 font-semibold">{user.label}</span>

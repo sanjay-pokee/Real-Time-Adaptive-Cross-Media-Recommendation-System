@@ -55,6 +55,7 @@ MAX_PAGE = 500
 OUTPUT_COLUMNS = [
     "id", "title", "overview", "genres", "release_date",
     "popularity", "vote_average", "vote_count", "poster_url",
+    "original_language", "original_title",
 ]
 
 
@@ -88,13 +89,14 @@ def fetch_slice(
     min_votes: int,
     genres: dict[int, str],
     rate: float,
+    pages: int = MAX_PAGE,
 ) -> list[dict]:
     """One /discover/tv sweep over a slice of the catalogue."""
     rows: list[dict] = []
     page = 1
     total_pages = 1
 
-    while page <= min(total_pages, MAX_PAGE):
+    while page <= min(total_pages, pages):
         started = time.monotonic()
         response = session.get(f"{API}/discover/tv", params={
             "api_key": key,
@@ -129,6 +131,8 @@ def fetch_slice(
                 "vote_average": item.get("vote_average") or "",
                 "vote_count": item.get("vote_count") or "",
                 "poster_url": f"{POSTER_BASE}{poster}",
+                "original_language": item.get("original_language") or "",
+                "original_title": str(item.get("original_name") or "").strip(),
             })
 
         page += 1
@@ -136,7 +140,7 @@ def fetch_slice(
         if elapsed < rate:
             time.sleep(rate - elapsed)
 
-    if total_pages > MAX_PAGE:
+    if total_pages > MAX_PAGE == pages:
         print(f"  {label}: {total_pages} pages available, capped at {MAX_PAGE}")
     return rows
 

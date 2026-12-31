@@ -15,10 +15,11 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
-from backend import auth, browse, people, suggest
+from backend import auth, browse, library, people, suggest
 from backend.audience import AudienceContext
 from backend.domains import get_registry
 from backend.ema_recommender import EMAEmbeddingStore
+from backend.languages import NAMES
 from backend.mysql_store import TOGGLE_EVENTS, AccountExistsError, MySQLStore
 from backend.qdrant_recommender import QdrantRecommender
 from backend.schemas import (
@@ -33,6 +34,7 @@ from backend.schemas import (
     InteractionResponse,
     ItemRecommendRequest,
     ItemRecommendResponse,
+    LibraryResponse,
     LoginRequest,
     PersonResponse,
     RecommendRequest,
@@ -212,16 +214,20 @@ def search_suggest(
 @app.get("/browse", response_model=BrowseResponse, response_model_exclude_none=True)
 def browse_catalogue(
     content_type: str | None = None,
+    language: str | None = None,
     age: int | None = Query(None, ge=0, le=120),
     safe_mode: bool = False,
     recommender: QdrantRecommender = Depends(get_recommender),
 ) -> BrowseResponse:
-    """The front page, or one type's page: a hero and rows of well-known titles."""
+    """The front page, or the page of one type, one language or both: a hero and rows of well-known titles."""
     audience = _viewer(age, safe_mode)
     content_type = _browse_type(content_type)
+    if language is not None and language not in NAMES:
+        raise HTTPException(status_code=400, detail=f"Unknown language: {language}")
     return BrowseResponse(
-        hero=browse.hero_items(recommender, audience, content_type),
-        rows=browse.browse_rows(recommender, audience, content_type),
+        hero=browse.hero_items(recommender, audience, content_type, language=language),
+        rows=browse.browse_rows(recommender, audience, content_type, language),
+        languages=browse.languages(recommender, audience, content_type),
     )
 
 
@@ -642,6 +648,24 @@ def studio_page(
     return StudioResponse(**studio, **people.page_items(recommender, studio["credits"], _viewer(age, safe_mode)))
 
 
+@app.get("/library/{user_id}", response_model=LibraryResponse, response_model_exclude_none=True)
+def user_library(
+    user_id: str,
+    request: Request,
+    age: int | None = Query(None, ge=0, le=120),
+    safe_mode: bool = False,
+    recommender: QdrantRecommender = Depends(get_recommender),
+    store: MySQLStore = Depends(get_mysql_store),
+) -> LibraryResponse:
+    """What this person liked, saved, put off for later and finished, as far as this viewer may see it."""
+    auth.require_user_access(user_id, request, store)
+    try:
+        kept = store.get_kept_ids(user_id, library.SHELVES.values())
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Could not read the library: {exc}") from exc
+    return LibraryResponse(**library.shelves(recommender, kept, _viewer(age, safe_mode)))
+
+
 @app.post("/interactions", response_model=InteractionResponse)
 def log_interaction(
     payload: InteractionRequest,
@@ -720,6 +744,7 @@ def get_interaction_state(
         view=state["view"],
         like=state["like"],
         bookmark=state["bookmark"],
+        watch_later=state["watch_later"],
         skip=state["skip"],
         complete=state["complete"],
         rating=state["rating"],
