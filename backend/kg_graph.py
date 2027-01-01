@@ -118,6 +118,15 @@ QUERY_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 
+# Library subjects that mean what people call by one name. Only 267 books say "Self-help"; Atomic
+# Habits and The 7 Habits do not, and The Help, a novel, led the page for "self help books".
+SAME_SUBJECT: dict[str, tuple[str, ...]] = {
+    "self help": ("self help techniques", "self improvement", "self actualization", "self actualization psychology",
+                  "self realization", "personal growth", "personal development", "self help personal growth general",
+                  "self help motivational inspirational"),
+}
+
+
 def _norm(text: Any) -> str:
     return " ".join(_TOKEN.findall(str(text or "").lower()))
 
@@ -299,7 +308,15 @@ class TypedKnowledgeGraph:
                     # "nolan movies", "songs by drake": the kind of item asked
                     # for, not the book subject "Movies" or the genre "Songs".
                     continue
-                own = list(self.name_index.get(phrase, []))
+                names = [phrase]
+                subject, _, kind = phrase.rpartition(" ")
+                labels = self.name_index.get(phrase, []) if kind in KIND_WORDS else []
+                if subject and any(int(self.entity_types[e]) in _TOPIC_TYPES for e in labels):
+                    # One book has the subject "Self-help books"; the search means "Self-help".
+                    # Not for a person: "Grant Show" is an actor.
+                    names.append(subject)
+                names += [same for name in names for same in SAME_SUBJECT.get(name, ())]
+                own = [e for name in names for e in self.name_index.get(name, [])]
                 # TMDb keywords are singular ("balloon", "zombie", "robot");
                 # people search in plurals. "balloons" only reached a book
                 # subject of three children's books, never Up, tagged "balloon".

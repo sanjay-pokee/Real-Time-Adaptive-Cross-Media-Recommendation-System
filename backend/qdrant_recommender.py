@@ -159,6 +159,18 @@ TYPE_WORDS = {
 }
 # Words that may stand before "like" in "something like X" without changing it.
 LIKE_FILLERS = {"something", "anything", "more", "stuff", "things", "other", "some", "any", "good", "great", "best"}
+# In a sentence ("a drummer with an abusive music teacher") a type word asks for that type only
+# where a request would have it: ending the search, or before one of these words...
+ASKED_BEFORE = {"about", "after", "and", "based", "by", "featuring", "for", "from", "in", "like", "of", "on", "or", "set",
+                "similar", "starring", "that", "to", "where", "which", "who", "whose", "with", "without"}
+# ...and not as a thing in the story: "wins a quiz on tv", "writes a book", "a reality tv show".
+NOT_ASKED_AFTER = {"on", "in", "into", "about", "of", "the", "this"}
+OWNED = {"a", "an", "his", "her", "their", "my", "its"}
+REQUEST_WORDS = {"a", "an", "the", "i", "me", "want", "need", "to", "watch", "read", "find", "give", "show", "recommend", "suggest",
+                 "looking", "for", "what", "whats", "is", "was", "that", "this", "some", "any", "please", "good", "great", "best"}
+SENTENCE_WORDS = 5
+LISTENING_WORDS = {"album", "albums", "anthem", "ballad", "beat", "beats", "listen", "listening", "lyrics", "melodies", "melody",
+                   "playlist", "remix", "tune", "tunes", "vibes"}
 # Words that ask for quality or recency, not a topic: "best 90s movies" is a browse.
 BROWSE_WORDS = {"the", "top", "popular", "famous", "classic", "classics", "a", "an",
                 "old", "new", "newest", "latest", "recent", "released", "made", "hit", "hits"}
@@ -168,6 +180,24 @@ _INITIALS_APART = re.compile(r"(?<=\b[a-z]) (?=[a-z]\b)")
 _LIKE_PATTERN = re.compile(r"^(?:(?P<before>.*?)\s+)?(?:like|similar to)\s+(?P<target>.+)$")
 
 
+def _asks_for_type(words: list[str], place: int) -> bool:
+    """Whether the type word at ``place`` says what is wanted, rather than being part of the story told."""
+    if len(words) < SENTENCE_WORDS:
+        return True
+    first = place
+    while first and words[first - 1] in TYPE_WORDS:   # "tv show"
+        first -= 1
+    before = words[:first]
+    if all(word in REQUEST_WORDS for word in before):  # "i want a movie", "the book where"
+        return True
+    after = words[place + 1:]
+    if after and after[0] not in ASKED_BEFORE and after[0] not in TYPE_WORDS:
+        return False                                   # "music teacher"
+    opening = next((n for n, word in enumerate(before) if word not in REQUEST_WORDS), len(before))
+    near = before[max(opening, len(before) - 2):]      # what follows "i want to watch a"
+    return bool(before) and before[-1] not in NOT_ASKED_AFTER and not OWNED & set(near)
+
+
 def parse_query_intent(query: str) -> tuple[str | None, str | None]:
     """(content type the query asks for, title it asks for more of), either may be None.
 
@@ -175,10 +205,11 @@ def parse_query_intent(query: str) -> tuple[str | None, str | None]:
     "movies like inception"               -> ("movie", "inception")
     "similar to the dark knight"          -> (None, "the dark knight")
     "i like dogs"                         -> (None, None): "i" is not a type word.
+    "young drummer with an abusive music teacher" -> (None, None): no song is asked for.
     """
     text = _tokenize_lookup_text(query)
     words = text.split()
-    types = {TYPE_WORDS[word] for word in words if word in TYPE_WORDS}
+    types = {TYPE_WORDS[word] for place, word in enumerate(words) if word in TYPE_WORDS and _asks_for_type(words, place)}
     intent = next(iter(types)) if len(types) == 1 else None
 
     target = None
@@ -651,6 +682,12 @@ class QdrantRecommender:
             pool = [item for item in topical if str(item["global_id"]) not in nav_ids]
             for item in pool:
                 item["score"] = 0.0
+
+        if content_type is None and asked is None and self._tells_a_story(query):
+            # All that is known of a song is its title, artist and genre, so a sentence only ever
+            # meets its title: "Attention" led for "new girl at school joins the popular clique".
+            linked = self._knowledge_graph().graph.carrying(query, [str(item["global_id"]) for item in pool]) or set()
+            pool = [item for item in pool if item.get("content_type") != "music" or str(item["global_id"]) in linked]
 
         # The cut has to know what the user likes. Without it, a page's worth of
         # candidates was fixed first and taste could only reorder those: the item
@@ -1127,10 +1164,15 @@ class QdrantRecommender:
         plot = self._plot_index()
         if plot is None or limit <= 0:
             return []
+        rows = self._catalog_rows_of("plot", plot.global_ids)
         allowed = None
         if only is not None or normalize_content_type(content_type) is not None:
-            allowed = self._row_filter(self._catalog_rows_of("plot", plot.global_ids), content_type, only)
-        pairs = plot.search(query_vector, limit * 2, allowed=allowed)
+            allowed = self._row_filter(rows, content_type, only)
+        # Chosen in the order the page is ranked in. A half-remembered story is rarely close to
+        # the synopsis: Interstellar is 14,467th for "dad leaves his daughter to find a new
+        # planet", so among the closest 100 alone it never met the prominence that lifts it.
+        standing = np.where(rows >= 0, self._standing(None)[np.maximum(rows, 0)], 0.0)
+        pairs = plot.search(query_vector, limit * 2, allowed=allowed, bonus=standing.astype(np.float32))
         return self._catalog_items([gid for gid, _ in pairs], content_type, audience, limit)
 
     def _release_years(self) -> np.ndarray:
@@ -1271,6 +1313,12 @@ class QdrantRecommender:
         if normalized_type is not None:
             exact &= self.catalog["content_type"] == normalized_type
         return bool(exact.any())
+
+    @staticmethod
+    def _tells_a_story(query: str) -> bool:
+        """Whether a query is a sentence about what happens, and not a wish for something to listen to."""
+        words = _tokenize_lookup_text(query).split()
+        return len(words) >= SENTENCE_WORDS and not LISTENING_WORDS & set(words)
 
     @staticmethod
     def _content_words(query: str) -> list[str]:

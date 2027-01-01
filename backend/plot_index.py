@@ -51,11 +51,15 @@ class PlotIndex:
         ids = pd.read_csv(index_path)["global_id"].astype(str).to_numpy(dtype=object)
         return cls(vectors, ids)
 
-    def search(self, vector: np.ndarray, limit: int, allowed: np.ndarray | None = None) -> list[tuple[str, float]]:
-        """(global_id, cosine) of the closest synopses, best first; ``allowed`` masks rows."""
+    def search(
+        self, vector: np.ndarray, limit: int, allowed: np.ndarray | None = None, bonus: np.ndarray | None = None
+    ) -> list[tuple[str, float]]:
+        """(global_id, cosine plus ``bonus``) of the best synopses; ``allowed`` masks rows."""
         if limit <= 0 or not len(self.vectors):
             return []
         scores = self.vectors @ np.asarray(vector, dtype=np.float32)
+        if bonus is not None:
+            scores = scores + bonus
         if allowed is not None:
             scores = np.where(allowed, scores, -np.inf)
         limit = min(limit, len(scores))

@@ -1,0 +1,1413 @@
+{
+ "what": "Loose descriptions of known titles (config/loose_descriptions.tsv): the place of the right title, 0 when not in the top 10",
+ "try": {
+  "before": {
+   "searches": 115,
+   "first": 0.6261,
+   "top3": 0.7913,
+   "top10": 0.8609,
+   "mrr": 0.713
+  },
+  "after": {
+   "searches": 115,
+   "first": 0.6522,
+   "top3": 0.8174,
+   "top10": 0.9304,
+   "mrr": 0.7448
+  },
+  "places": [
+   [
+    "a hacker discovers reality is a simulation",
+    "The Matrix",
+    0,
+    0
+   ],
+   [
+    "a farm boy joins rebels to fight an evil galactic empire",
+    "Star Wars",
+    0,
+    0
+   ],
+   [
+    "a man trapped in a reality tv show without knowing",
+    "The Truman Show",
+    0,
+    1
+   ],
+   [
+    "old man flies his house with balloons",
+    "Up",
+    1,
+    1
+   ],
+   [
+    "man relives the same day over and over",
+    "Groundhog Day",
+    1,
+    1
+   ],
+   [
+    "office worker starts a secret club where men beat each other up",
+    "Fight Club",
+    3,
+    3
+   ],
+   [
+    "security guard finds the exhibits come alive at night",
+    "Night at the Museum",
+    3,
+    3
+   ],
+   [
+    "three engineering students in india and one who changed how they think",
+    "3 Idiots",
+    1,
+    1
+   ],
+   [
+    "board game that brings jungle animals into the house",
+    "Jumanji",
+    1,
+    1
+   ],
+   [
+    "creature bursts out of a guys chest on a spaceship",
+    "Alien",
+    0,
+    10
+   ],
+   [
+    "drunk pirate captain wants his ship back from cursed skeletons",
+    "Pirates of the Caribbean: The Curse of the Black Pearl",
+    1,
+    1
+   ],
+   [
+    "poor korean family sneaks into jobs at a rich house",
+    "Parasite",
+    1,
+    1
+   ],
+   [
+    "robot from the future sent to kill a woman",
+    "The Terminator",
+    2,
+    2
+   ],
+   [
+    "family has to stay silent because monsters hunt by sound",
+    "A Quiet Place",
+    1,
+    1
+   ],
+   [
+    "roman general becomes a slave and fights in the arena",
+    "Gladiator",
+    2,
+    2
+   ],
+   [
+    "lion cub thinks he killed his dad and runs away",
+    "The Lion King",
+    2,
+    2
+   ],
+   [
+    "man has to make a girl fall for him every day because she forgets",
+    "50 First Dates",
+    1,
+    1
+   ],
+   [
+    "bunny police officer teams up with a fox",
+    "Zootopia",
+    1,
+    1
+   ],
+   [
+    "couple who investigate ghosts help a family in a haunted farmhouse",
+    "The Conjuring",
+    1,
+    1
+   ],
+   [
+    "guys with backpacks catch ghosts in new york",
+    "Ghostbusters",
+    1,
+    1
+   ],
+   [
+    "old man teaches a bullied boy to fight by waxing cars",
+    "The Karate Kid",
+    7,
+    8
+   ],
+   [
+    "kid left behind at christmas sets traps for burglars",
+    "Home Alone",
+    1,
+    1
+   ],
+   [
+    "boy and girl in japan keep swapping bodies",
+    "Your Name.",
+    1,
+    1
+   ],
+   [
+    "small guy with hairy feet has to destroy a ring",
+    "The Lord of the Rings: The Fellowship of the Ring",
+    0,
+    1
+   ],
+   [
+    "couple erase each other from their memories",
+    "Eternal Sunshine of the Spotless Mind",
+    1,
+    1
+   ],
+   [
+    "little voices for each emotion in a girls head",
+    "Inside Out",
+    1,
+    1
+   ],
+   [
+    "scottish guy with blue face paint fights the english",
+    "Braveheart",
+    1,
+    1
+   ],
+   [
+    "janitor who is secretly a maths genius",
+    "Good Will Hunting",
+    1,
+    1
+   ],
+   [
+    "homeless single father tries to become a stockbroker",
+    "The Pursuit of Happyness",
+    8,
+    8
+   ],
+   [
+    "two magicians obsessed with outdoing each other",
+    "The Prestige",
+    1,
+    1
+   ],
+   [
+    "superhero family forced to live a normal life",
+    "The Incredibles",
+    2,
+    2
+   ],
+   [
+    "black guy visits his white girlfriends creepy parents",
+    "Get Out",
+    1,
+    1
+   ],
+   [
+    "paralysed soldier becomes one of the tall blue people on another planet",
+    "Avatar",
+    1,
+    1
+   ],
+   [
+    "guy with no short term memory tattoos clues on his body",
+    "Memento",
+    1,
+    1
+   ],
+   [
+    "dad leaves his daughter to find a new planet through a black hole",
+    "Interstellar",
+    0,
+    0
+   ],
+   [
+    "big furry blue guy and a one eyed green ball scare kids for work",
+    "Monsters, Inc.",
+    1,
+    1
+   ],
+   [
+    "two hitmen talk about burgers and a dance contest at a diner",
+    "Pulp Fiction",
+    1,
+    1
+   ],
+   [
+    "doll leaves her perfect pink world for the real one",
+    "Barbie",
+    1,
+    1
+   ],
+   [
+    "writer goes mad in an empty snowy hotel with his family",
+    "The Shining",
+    1,
+    1
+   ],
+   [
+    "huge shark attacks people at a beach town",
+    "Jaws",
+    1,
+    1
+   ],
+   [
+    "fat panda becomes a martial arts hero",
+    "Kung Fu Panda",
+    1,
+    1
+   ],
+   [
+    "the guy who made the atomic bomb",
+    "Oppenheimer",
+    1,
+    1
+   ],
+   [
+    "father with special skills hunts the men who kidnapped his daughter in paris",
+    "Taken",
+    2,
+    2
+   ],
+   [
+    "moon mission goes wrong and nasa has to get the crew home",
+    "Apollo 13",
+    1,
+    1
+   ],
+   [
+    "scary clown in the drain eats kids",
+    "It",
+    1,
+    1
+   ],
+   [
+    "retired killer takes revenge because they killed his dog",
+    "John Wick",
+    1,
+    1
+   ],
+   [
+    "rich girl and poor guy fall in love on a ship that sinks",
+    "Titanic",
+    2,
+    2
+   ],
+   [
+    "big desert car chase with a one armed woman and a guy playing a flame guitar",
+    "Mad Max: Fury Road",
+    0,
+    6
+   ],
+   [
+    "slow guy on a bench tells his life and runs a lot",
+    "Forrest Gump",
+    1,
+    1
+   ],
+   [
+    "green ogre rescues a princess with a donkey",
+    "Shrek",
+    1,
+    1
+   ],
+   [
+    "rich businessman hires a prostitute and falls for her",
+    "Pretty Woman",
+    3,
+    3
+   ],
+   [
+    "pale man with blades for fingers moves to the suburbs",
+    "Edward Scissorhands",
+    0,
+    0
+   ],
+   [
+    "island girl sails with a tattooed demigod to return a stone",
+    "Moana",
+    1,
+    1
+   ],
+   [
+    "mexican boy who loves guitar ends up in the land of the dead",
+    "Coco",
+    1,
+    1
+   ],
+   [
+    "aliens live in a slum in south africa",
+    "District 9",
+    1,
+    1
+   ],
+   [
+    "japanese cartoon girl works in a bathhouse for spirits and her parents become pigs",
+    "Spirited Away",
+    1,
+    1
+   ],
+   [
+    "guys who go inside dreams to plant an idea",
+    "Inception",
+    1,
+    1
+   ],
+   [
+    "young drummer with an abusive music teacher",
+    "Whiplash",
+    0,
+    1
+   ],
+   [
+    "father trains his daughters to be wrestlers in india",
+    "Dangal",
+    1,
+    1
+   ],
+   [
+    "orphan with a scar finds out he is a wizard and goes to a magic school",
+    "Harry Potter and the Philosopher's Stone",
+    1,
+    1
+   ],
+   [
+    "alien stuck in india asks questions about god",
+    "PK",
+    2,
+    2
+   ],
+   [
+    "new girl at school joins the popular clique who wear pink",
+    "Mean Girls",
+    0,
+    0
+   ],
+   [
+    "boy hides a little alien who wants to go home on a bicycle",
+    "E.T. the Extra-Terrestrial",
+    1,
+    1
+   ],
+   [
+    "zombies on a train in korea",
+    "Train to Busan",
+    1,
+    1
+   ],
+   [
+    "clown fish dad looking for his lost son in the ocean",
+    "Finding Nemo",
+    1,
+    1
+   ],
+   [
+    "arrogant surgeon hurts his hands and learns magic",
+    "Doctor Strange",
+    1,
+    1
+   ],
+   [
+    "thief with a suit that makes him tiny",
+    "Ant-Man",
+    1,
+    1
+   ],
+   [
+    "green god saving the multiverse",
+    "Loki",
+    0,
+    8
+   ],
+   [
+    "chemistry teacher makes drugs",
+    "Breaking Bad",
+    3,
+    3
+   ],
+   [
+    "gangster in england with brothers who wears caps",
+    "Peaky Blinders",
+    1,
+    1
+   ],
+   [
+    "boy travels to catch creatures with a yellow electric mouse",
+    "Pokémon",
+    0,
+    0
+   ],
+   [
+    "white haired monster hunter with a sword",
+    "The Witcher",
+    0,
+    10
+   ],
+   [
+    "colombian drug lord hunted by american agents",
+    "Narcos",
+    4,
+    4
+   ],
+   [
+    "alien travels through time in a blue phone box",
+    "Doctor Who",
+    3,
+    3
+   ],
+   [
+    "shady lawyer before he worked for the meth cook",
+    "Better Call Saul",
+    4,
+    4
+   ],
+   [
+    "dad tells his kids a very long story about dating",
+    "How I Met Your Mother",
+    2,
+    2
+   ],
+   [
+    "suburban wives with secrets after their neighbour shoots herself",
+    "Desperate Housewives",
+    3,
+    3
+   ],
+   [
+    "bounty hunter with a helmet protects a baby green creature",
+    "The Mandalorian",
+    1,
+    1
+   ],
+   [
+    "six people hanging out in a coffee shop in new york",
+    "Friends",
+    1,
+    1
+   ],
+   [
+    "goth girl with braids at a school for outcasts",
+    "Wednesday",
+    1,
+    1
+   ],
+   [
+    "norse farmer raids england and becomes king",
+    "Vikings",
+    1,
+    1
+   ],
+   [
+    "families fight for an iron chair with dragons and ice zombies",
+    "Game of Thrones",
+    2,
+    2
+   ],
+   [
+    "man takes an immune girl across a country ruined by fungus",
+    "The Last of Us",
+    0,
+    4
+   ],
+   [
+    "humans live behind walls because giants eat them",
+    "Attack on Titan",
+    1,
+    1
+   ],
+   [
+    "nerdy scientists living across from a pretty waitress",
+    "The Big Bang Theory",
+    1,
+    1
+   ],
+   [
+    "sheriff wakes up from a coma and the world is full of zombies",
+    "The Walking Dead",
+    1,
+    1
+   ],
+   [
+    "woman goes to prison for carrying drug money years ago",
+    "Orange Is the New Black",
+    4,
+    4
+   ],
+   [
+    "boring paper company with a clueless boss filmed like a documentary",
+    "The Office",
+    1,
+    1
+   ],
+   [
+    "rude doctor with a cane solves weird illnesses",
+    "House",
+    1,
+    1
+   ],
+   [
+    "witch makes a fake sitcom town with her dead robot husband",
+    "WandaVision",
+    0,
+    0
+   ],
+   [
+    "british aristocrats and their servants in a huge house",
+    "Downton Abbey",
+    1,
+    1
+   ],
+   [
+    "funny detectives in a new york police station with a serious gay captain",
+    "Brooklyn Nine-Nine",
+    1,
+    1
+   ],
+   [
+    "drunk scientist drags his grandson through space",
+    "Rick and Morty",
+    1,
+    1
+   ],
+   [
+    "vampire count from transylvania comes to england",
+    "Dracula",
+    2,
+    2
+   ],
+   [
+    "schoolboys stranded on an island turn savage",
+    "Lord of the Flies",
+    1,
+    1
+   ],
+   [
+    "firemen who burn books",
+    "Fahrenheit 451",
+    1,
+    1
+   ],
+   [
+    "girl raised alone in the marsh is accused of murder",
+    "Where the Crawdads Sing",
+    1,
+    1
+   ],
+   [
+    "death tells about a girl who steals in nazi germany",
+    "The Book Thief",
+    1,
+    1
+   ],
+   [
+    "wife disappears and the husband looks guilty",
+    "Gone Girl",
+    1,
+    1
+   ],
+   [
+    "boy finds out his dad is a greek god",
+    "Percy Jackson",
+    6,
+    6
+   ],
+   [
+    "teenager kicked out of school wanders around new york calling people phony",
+    "The Catcher in the Rye",
+    1,
+    1
+   ],
+   [
+    "physicist explains black holes and the big bang to normal people",
+    "A Brief History of Time",
+    1,
+    1
+   ],
+   [
+    "two teenagers with cancer fall in love",
+    "The Fault in Our Stars",
+    1,
+    1
+   ],
+   [
+    "cloned dinosaurs escape on an island",
+    "Jurassic Park",
+    2,
+    2
+   ],
+   [
+    "genius kid trained with war games to fight aliens",
+    "Ender's Game",
+    1,
+    1
+   ],
+   [
+    "four sisters growing up during the american civil war",
+    "Little Women",
+    1,
+    1
+   ],
+   [
+    "poor kid wins a golden ticket to a candy maker",
+    "Charlie and the Chocolate Factory",
+    2,
+    2
+   ],
+   [
+    "mysterious rich man throws parties to win back an old love",
+    "The Great Gatsby",
+    0,
+    0
+   ],
+   [
+    "the two ways our brain makes decisions",
+    "Thinking, Fast and Slow",
+    1,
+    1
+   ],
+   [
+    "father and son walk through a dead burnt world",
+    "The Road",
+    1,
+    1
+   ],
+   [
+    "professor follows clues in paintings to a church secret",
+    "The Da Vinci Code",
+    1,
+    1
+   ],
+   [
+    "government watches everyone through screens and big brother",
+    "Nineteen Eighty-Four",
+    9,
+    10
+   ],
+   [
+    "two fathers teach different things about money",
+    "Rich Dad Poor Dad",
+    2,
+    2
+   ],
+   [
+    "farm animals kick out the humans and the pigs take over",
+    "Animal Farm",
+    1,
+    1
+   ],
+   [
+    "little girl genius with awful parents moves things with her mind",
+    "Matilda",
+    5,
+    7
+   ]
+  ]
+ },
+ "check": {
+  "before": {
+   "searches": 114,
+   "first": 0.6579,
+   "top3": 0.7719,
+   "top10": 0.8509,
+   "mrr": 0.7241
+  },
+  "after": {
+   "searches": 114,
+   "first": 0.6754,
+   "top3": 0.7895,
+   "top10": 0.9035,
+   "mrr": 0.7459
+  },
+  "places": [
+   [
+    "old mafia boss hands the family over to his youngest son",
+    "The Godfather",
+    1,
+    1
+   ],
+   [
+    "poor boy from mumbai wins a quiz show",
+    "Slumdog Millionaire",
+    0,
+    1
+   ],
+   [
+    "priests try to save a girl possessed by the devil",
+    "The Exorcist",
+    1,
+    1
+   ],
+   [
+    "two indian freedom fighters one with fire and one with water against the british",
+    "RRR",
+    4,
+    4
+   ],
+   [
+    "language expert learns to talk to aliens that write in circles",
+    "Arrival",
+    1,
+    1
+   ],
+   [
+    "teenagers forced to kill each other on tv girl with a bow",
+    "The Hunger Games",
+    0,
+    10
+   ],
+   [
+    "young con man pretends to be a pilot and a doctor while an agent chases him",
+    "Catch Me If You Can",
+    1,
+    1
+   ],
+   [
+    "giant gorilla climbs a skyscraper with a woman",
+    "King Kong",
+    2,
+    2
+   ],
+   [
+    "talking raccoon and a tree with a bunch of space misfits",
+    "Guardians of the Galaxy",
+    0,
+    0
+   ],
+   [
+    "german businessman saves jews by giving them factory jobs",
+    "Schindler's List",
+    1,
+    1
+   ],
+   [
+    "princess with ice powers and a talking snowman",
+    "Frozen",
+    1,
+    1
+   ],
+   [
+    "astronaut lands on a world where monkeys rule over humans",
+    "Planet of the Apes",
+    1,
+    1
+   ],
+   [
+    "king of a hidden high tech african country",
+    "Black Panther",
+    0,
+    10
+   ],
+   [
+    "bald villain with little yellow helpers adopts three girls",
+    "Despicable Me",
+    1,
+    1
+   ],
+   [
+    "stockbroker who gets crazy rich scamming people with parties and drugs",
+    "The Wolf of Wall Street",
+    2,
+    2
+   ],
+   [
+    "rat who can cook hides under a chefs hat",
+    "Ratatouille",
+    1,
+    1
+   ],
+   [
+    "programmer tests a beautiful robot at his boss's house",
+    "Ex Machina",
+    1,
+    1
+   ],
+   [
+    "clown villain burns money and terrorises the city of a masked hero",
+    "The Dark Knight",
+    0,
+    9
+   ],
+   [
+    "detectives chase a killer who murders by deadly sins",
+    "Se7en",
+    1,
+    1
+   ],
+   [
+    "purple giant collects stones to wipe out half of everyone",
+    "Avengers: Infinity War",
+    1,
+    1
+   ],
+   [
+    "girl falls for a pale guy at school who drinks blood and sparkles",
+    "Twilight",
+    0,
+    0
+   ],
+   [
+    "old man reads a love story to his wife who lost her memory",
+    "The Notebook",
+    1,
+    1
+   ],
+   [
+    "small army of shirtless greeks holds off the persians",
+    "300",
+    1,
+    1
+   ],
+   [
+    "lonely robot cleaning garbage on empty earth falls in love",
+    "WALL·E",
+    1,
+    1
+   ],
+   [
+    "unknown boxer gets a shot at the champion and runs up stairs",
+    "Rocky",
+    5,
+    5
+   ],
+   [
+    "soldiers go behind enemy lines to bring one man home to his mother",
+    "Saving Private Ryan",
+    3,
+    3
+   ],
+   [
+    "cowboy toy gets jealous of a new spaceman toy",
+    "Toy Story",
+    3,
+    3
+   ],
+   [
+    "dad pretends the concentration camp is a game for his son",
+    "Life Is Beautiful",
+    1,
+    1
+   ],
+   [
+    "banker in prison digs a tunnel behind a poster",
+    "The Shawshank Redemption",
+    1,
+    1
+   ],
+   [
+    "secret agents in suits who police aliens and wipe memories",
+    "Men in Black",
+    1,
+    1
+   ],
+   [
+    "genius mathematician who sees people who are not there",
+    "A Beautiful Mind",
+    1,
+    1
+   ],
+   [
+    "cop alone against terrorists in a skyscraper on christmas eve",
+    "Die Hard",
+    1,
+    1
+   ],
+   [
+    "teenager goes back in time in a car and meets his parents",
+    "Back to the Future",
+    1,
+    1
+   ],
+   [
+    "giant prisoner on death row can heal people",
+    "The Green Mile",
+    1,
+    1
+   ],
+   [
+    "viking boy befriends a black dragon instead of killing it",
+    "How to Train Your Dragon",
+    1,
+    1
+   ],
+   [
+    "girl with magic super long hair locked in a tower",
+    "Tangled",
+    2,
+    2
+   ],
+   [
+    "lonely man falls in love with his computers voice",
+    "Her",
+    1,
+    1
+   ],
+   [
+    "cop hunts runaway androids in a rainy neon city",
+    "Blade Runner",
+    0,
+    0
+   ],
+   [
+    "cocky fighter jet pilot at an elite flying school",
+    "Top Gun",
+    1,
+    1
+   ],
+   [
+    "cuban immigrant becomes a cocaine king in miami",
+    "Scarface",
+    1,
+    1
+   ],
+   [
+    "failed comedian with a laughing problem turns into a criminal",
+    "Joker",
+    1,
+    1
+   ],
+   [
+    "blonde girl goes to law school to win back her ex",
+    "Legally Blonde",
+    1,
+    1
+   ],
+   [
+    "ballet dancer goes crazy over the lead role",
+    "Black Swan",
+    1,
+    1
+   ],
+   [
+    "two nerdy friends try to buy alcohol for a party",
+    "Superbad",
+    4,
+    4
+   ],
+   [
+    "two astronauts drifting after debris destroys their shuttle",
+    "Gravity",
+    1,
+    1
+   ],
+   [
+    "billionaire builds a flying metal suit in a cave",
+    "Iron Man",
+    1,
+    1
+   ],
+   [
+    "man locked in a room for 15 years is suddenly let go",
+    "Oldboy",
+    1,
+    1
+   ],
+   [
+    "shy guy puts on something and gets a green face and crazy powers",
+    "The Mask",
+    2,
+    2
+   ],
+   [
+    "girl works for a nightmare boss at a fashion magazine",
+    "The Devil Wears Prada",
+    2,
+    2
+   ],
+   [
+    "group of guys rob three casinos in vegas",
+    "Ocean's Eleven",
+    1,
+    1
+   ],
+   [
+    "man stuck alone on an island talks to a volleyball",
+    "Cast Away",
+    2,
+    2
+   ],
+   [
+    "mother with blindfold and two kids on a river",
+    "Bird Box",
+    1,
+    1
+   ],
+   [
+    "college kid makes a website and gets sued by his friend",
+    "The Social Network",
+    1,
+    1
+   ],
+   [
+    "magicians rob banks during their shows",
+    "Now You See Me",
+    0,
+    1
+   ],
+   [
+    "laundromat owner jumps between universes to fight her daughter",
+    "Everything Everywhere All at Once",
+    0,
+    0
+   ],
+   [
+    "fbi trainee talks to a cannibal doctor in jail",
+    "The Silence of the Lambs",
+    1,
+    1
+   ],
+   [
+    "mathematician breaks the nazi code in the war",
+    "The Imitation Game",
+    2,
+    2
+   ],
+   [
+    "aliens blow up the white house",
+    "Independence Day",
+    5,
+    5
+   ],
+   [
+    "astronaut left on mars grows potatoes",
+    "The Martian",
+    1,
+    1
+   ],
+   [
+    "boy on a lifeboat with a tiger",
+    "Life of Pi",
+    1,
+    1
+   ],
+   [
+    "jazz pianist and an actress dance and fall in love in los angeles",
+    "La La Land",
+    1,
+    1
+   ],
+   [
+    "friends wake up after a bachelor party and cant find the groom",
+    "The Hangover",
+    1,
+    1
+   ],
+   [
+    "scientists bring dinosaurs back for a theme park and it goes wrong",
+    "Jurassic Park",
+    1,
+    1
+   ],
+   [
+    "red suit guy who cant die and keeps talking to the audience",
+    "Deadpool",
+    0,
+    0
+   ],
+   [
+    "detective with a funny accent investigates a rich dead writers family",
+    "Knives Out",
+    1,
+    1
+   ],
+   [
+    "little boy who sees dead people",
+    "The Sixth Sense",
+    6,
+    6
+   ],
+   [
+    "creepy stories about technology going wrong",
+    "Black Mirror",
+    0,
+    0
+   ],
+   [
+    "theme park where robots are cowboys",
+    "Westworld",
+    1,
+    1
+   ],
+   [
+    "blond ninja boy with a fox inside him",
+    "Naruto",
+    5,
+    5
+   ],
+   [
+    "poor people play childrens games and the losers die",
+    "Squid Game",
+    1,
+    1
+   ],
+   [
+    "yellow thing that lives in a pineapple under the sea",
+    "SpongeBob SquarePants",
+    1,
+    1
+   ],
+   [
+    "modern day version of the london detective with a doctor friend",
+    "Sherlock",
+    1,
+    1
+   ],
+   [
+    "boy made of rubber wants to be king of the pirates",
+    "One Piece",
+    1,
+    1
+   ],
+   [
+    "bald kid with an arrow on his head who controls all the elements",
+    "Avatar: The Last Airbender",
+    9,
+    9
+   ],
+   [
+    "young surgeons sleeping with each other in a seattle hospital",
+    "Grey's Anatomy",
+    1,
+    1
+   ],
+   [
+    "man gets himself locked up to break his brother out with a tattoo map",
+    "Prison Break",
+    1,
+    1
+   ],
+   [
+    "robbers in red overalls and dali masks take over the spanish mint",
+    "Money Heist",
+    1,
+    1
+   ],
+   [
+    "nuclear plant explodes in the soviet union",
+    "Chernobyl",
+    1,
+    1
+   ],
+   [
+    "blood expert for the police who is secretly a serial killer",
+    "Dexter",
+    1,
+    1
+   ],
+   [
+    "student finds a notebook that kills anyone whose name he writes",
+    "Death Note",
+    1,
+    1
+   ],
+   [
+    "plane crash survivors on a strange island with a smoke monster",
+    "Lost",
+    1,
+    1
+   ],
+   [
+    "kids look for their missing friend and meet a girl with a shaved head and powers",
+    "Stranger Things",
+    3,
+    3
+   ],
+   [
+    "american coach who knows nothing about soccer trains an english team",
+    "Ted Lasso",
+    1,
+    1
+   ],
+   [
+    "guy with perfect memory fakes being a lawyer",
+    "Suits",
+    1,
+    1
+   ],
+   [
+    "spiky haired fighters power up and turn blond",
+    "Dragon Ball Z",
+    2,
+    2
+   ],
+   [
+    "yellow family with a lazy dad who loves donuts",
+    "The Simpsons",
+    0,
+    0
+   ],
+   [
+    "life of queen elizabeth",
+    "The Crown",
+    1,
+    1
+   ],
+   [
+    "superheroes are actually evil and normal guys fight them",
+    "The Boys",
+    1,
+    1
+   ],
+   [
+    "orphan girl becomes a chess champion",
+    "The Queen's Gambit",
+    1,
+    1
+   ],
+   [
+    "hoodie wearing hacker with mental problems takes down a big company",
+    "Mr. Robot",
+    1,
+    1
+   ],
+   [
+    "teenagers and a scared dog solve mysteries in a van",
+    "Scooby-Doo, Where Are You!",
+    1,
+    1
+   ],
+   [
+    "three related families in california one with a gay couple",
+    "Modern Family",
+    6,
+    6
+   ],
+   [
+    "rich london families gossip and find husbands with a secret newsletter writer",
+    "Bridgerton",
+    0,
+    0
+   ],
+   [
+    "women in red robes forced to have babies for powerful men",
+    "The Handmaid's Tale",
+    1,
+    1
+   ],
+   [
+    "spider saves a pig by writing words",
+    "Charlotte's Web",
+    1,
+    1
+   ],
+   [
+    "shepherd boy travels to the pyramids for treasure",
+    "The Alchemist",
+    1,
+    1
+   ],
+   [
+    "future where babies are made in bottles and everyone takes a happy drug",
+    "Brave New World",
+    0,
+    0
+   ],
+   [
+    "ten strangers on an island die one by one",
+    "And Then There Were None",
+    1,
+    1
+   ],
+   [
+    "earth gets demolished for a space highway and the answer is 42",
+    "The Hitchhiker's Guide to the Galaxy",
+    0,
+    0
+   ],
+   [
+    "afghan boy betrays his friend and comes back years later",
+    "The Kite Runner",
+    1,
+    1
+   ],
+   [
+    "little girl whose lawyer father defends a black man",
+    "To Kill a Mockingbird",
+    0,
+    0
+   ],
+   [
+    "shipwrecked boy shares a boat with a bengal tiger",
+    "Life of Pi",
+    1,
+    1
+   ],
+   [
+    "crazy fan keeps a writer prisoner",
+    "Misery",
+    1,
+    1
+   ],
+   [
+    "desert planet with giant worms and a magic spice",
+    "Dune",
+    1,
+    1
+   ],
+   [
+    "detective with a moustache solves a killing on a snowed in train",
+    "Murder on the Orient Express",
+    1,
+    1
+   ],
+   [
+    "little homebody goes with dwarves to steal gold from a dragon",
+    "The Hobbit",
+    3,
+    3
+   ],
+   [
+    "five sisters need husbands and one hates a proud rich man",
+    "Pride and Prejudice",
+    0,
+    5
+   ],
+   [
+    "drunk woman sees something from her commute",
+    "The Girl on the Train",
+    1,
+    1
+   ],
+   [
+    "small changes every day to build good routines",
+    "Atomic Habits",
+    1,
+    1
+   ],
+   [
+    "stranded astronaut survives with science and jokes",
+    "The Martian",
+    1,
+    1
+   ],
+   [
+    "scientist builds a man out of corpses",
+    "Frankenstein",
+    6,
+    7
+   ],
+   [
+    "captain obsessed with killing a white whale",
+    "Moby-Dick",
+    1,
+    1
+   ],
+   [
+    "whole history of humans from apes to now",
+    "Sapiens: A Brief History of Humankind",
+    1,
+    1
+   ],
+   [
+    "haunted hotel drives the caretaker crazy",
+    "The Shining",
+    2,
+    2
+   ]
+  ]
+ }
+}

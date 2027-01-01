@@ -80,6 +80,21 @@ def _recommender(rows, vectors, query_vector, monkeypatch=None, plot=None):
     ("i like dogs", (None, None)),
     ("movie or book about space", (None, None)),
     ("space adventure", (None, None)),
+    # a type word inside a story asks for nothing
+    ("young drummer with an abusive music teacher", (None, None)),
+    ("a man trapped in a reality tv show without knowing", (None, None)),
+    ("teenagers forced to kill each other on tv", (None, None)),
+    ("lonely woman who writes a book about her neighbour", (None, None)),
+    ("writer whose novel comes true", (None, None)),
+    # and asks for it where a request would say so
+    ("green god saving the multiverse show", ("show", None)),
+    ("i want to watch a funny movie with dogs", ("movie", None)),
+    ("the book where firemen burn books", ("book", None)),
+    ("a tv show about a chemistry teacher making drugs", ("show", None)),
+    ("give me sad hindi songs by arijit singh", ("music", None)),
+    ("good scary movies for a rainy night", ("movie", None)),
+    ("books about the history of music", ("book", None)),
+    ("lord of the rings books", ("book", None)),
 ])
 def test_query_intent(query, expected):
     assert parse_query_intent(query) == expected
@@ -657,6 +672,32 @@ def test_plot_index_search_and_cosines():
     assert [gid for gid, _ in index.search(query, 2)] == ["a", "c"]
     assert [gid for gid, _ in index.search(query, 2, allowed=np.array([False, True, True]))] == ["c", "b"]
     assert index.cosines(np.array([0, 1], dtype=np.float32), ["b", "zzz"]) == {"b": pytest.approx(1.0)}
+    assert [gid for gid, _ in index.search(query, 2, bonus=np.array([0, 0.7, 0.5], dtype=np.float32))] == ["c", "a"]
+
+
+def test_a_well_known_film_is_found_from_a_loose_description():
+    """Hundreds of synopses read more like the description than the film's own does."""
+    rows = [_row(f"movie:n:{n}", f"Nobody {n}", popularity=1.0) for n in range(250)]
+    rows.append(_row("movie:n:900", "Interstellar", popularity=30000.0))
+    closer, known = np.array([0.8, 0.6, 0.0]), np.array([0.75, 0.0, np.sqrt(1 - 0.75**2)])
+    plot = PlotIndex(np.array([closer] * 250 + [known], dtype=np.float32), np.array([row["global_id"] for row in rows], dtype=object))
+    rec = _recommender(rows, {row["global_id"]: [0, 0, 1] for row in rows}, query_vector=[1, 0, 0], plot=plot)
+    rec._search_vector = lambda *args, **kwargs: []   # and the full text is not close at all
+    page = QdrantRecommender.recommend(rec, "dad leaves his nobody daughter for a new planet", top_k=3, audience=AudienceContext(age=30))
+    assert page[0]["title"] == "Interstellar"
+
+
+def test_a_told_story_is_not_answered_with_song_titles():
+    rows = [_row("music:a:1", "Attention", ctype="music", categories="pop", popularity=90.0),
+            _row("music:a:2", "Clique", ctype="music", categories="school", popularity=90.0),
+            _row("movie:a:3", "Mean Girls", categories="school", popularity=10.0), _row("movie:a:4", "Girl Popular", popularity=1.0),
+            *(_row(f"music:a:{n}", f"Homework {n}", ctype="music", categories="school") for n in (5, 6))]
+    rec = _recommender(rows, {row["global_id"]: [1, 0] for row in rows}, query_vector=[1, 0])
+    titles = lambda query: {item["title"] for item in QdrantRecommender.recommend(rec, query, top_k=6, audience=AudienceContext(age=30))}  # noqa: E731
+    assert "Attention" not in titles("new girl joins the popular clique at school")
+    assert "Clique" in titles("new girl joins the popular clique at school")          # its genre is named
+    assert "Attention" in titles("school homework")                                  # too short to be a story
+    assert "Attention" in titles("something popular to listen to on the way to school")
 
 
 def test_a_synopsis_that_reads_like_the_query_lifts_the_film():

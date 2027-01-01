@@ -48,7 +48,7 @@ Liking an item changes the next search immediately, with no retraining.
 | Search quality | Recall@10 on an 18-query yardstick: **0.08 → 0.42** (popularity prior, knowledge-graph candidates, synopsis vectors, query intent, BGE-small); "more like this" **0.20 → 0.33**. 22 of 30 famous plots described without their title return the film at #1 |
 | Explainability | Per-signal score breakdown plus counterfactual re-ranking in the UI |
 | NCF baseline (NeuMF), Recall@20 | Beats cosine-scored LightGCN (1.19x / 1.27x), but LightGCN scored by dot product beats NeuMF: **1.32x** on Movies & TV, **1.42x** on Industrial & Scientific |
-| Tests | 859 passing (`pytest`), run by GitHub Actions on every push |
+| Tests | 886 passing (`pytest`), run by GitHub Actions on every push |
 
 ---
 
@@ -650,7 +650,7 @@ tests/              pytest suite
 ## Testing
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ -q     # 859 passed
+.\.venv\Scripts\python.exe -m pytest tests/ -q     # 886 passed
 ```
 
 The suite covers:
@@ -690,7 +690,7 @@ No server is required. `.github/workflows/ci.yml` runs the suite on Windows (the
 - **Knowledge graph:** the graph lives in memory and its relation weights are hand-set. The Neo4j export is generated but not served from a graph database.
 - **Ranking weights and yardstick:** the popularity, knowledge-graph and pool settings were chosen on a hand-made yardstick of 18 queries and 7 seed titles, which favours famous titles by construction. Moods the catalogue cannot see ("relaxing music for studying", "sad love story that makes you cry") are still weak: there are no audio features, and synopses rarely say how a story feels.
 - **Popularity bias:** the prior helps the well-known titles people usually mean, at some cost to discovery of obscure ones; `POPULARITY_WEIGHT=0` turns it off.
-- **What the encoder cannot know:** BGE-small only sees our text. Plot descriptions whose film is described in other words still miss: "a hacker discovers reality is a simulation" (The Matrix), "a farm boy joins rebels to fight an evil galactic empire" (Star Wars), "a man trapped in a reality tv show without knowing" (The Truman Show). Very established titles sometimes fill a top-3 slot they do not deserve (*The Notebook* for "old man flies his house with balloons"). Negation ("movies without romance") and non-English queries are not understood. A cross-encoder reranker (e.g. bge-reranker) over the top 50, or an LLM rewriting the query, are the next steps.
+- **What the encoder cannot know:** BGE-small only sees our text. Of 229 loose descriptions of known titles ("green god saving the multiverse" for Loki; `config/loose_descriptions.tsv`, run with `python -m scripts.evaluate_descriptions`), 66% have the right title first and 92% in the top 10 (`reports/benchmarks/journal/loose_descriptions.json`). Most of the rest say something no synopsis does: "a hacker discovers reality is a simulation" (The Matrix), "pale man with blades for fingers moves to the suburbs" (Edward Scissorhands). `notebooks/story_hints_kaggle.ipynb` has a language model write such descriptions for the 12,623 best-known titles; the search does not use them yet. Very established titles sometimes fill a top-3 slot they do not deserve (*The Notebook* for "old man flies his house with balloons"). Negation ("movies without romance") and non-English queries are not understood. A cross-encoder reranker (e.g. bge-reranker) over the top 50, or an LLM rewriting the query, are the next steps.
 - **Embedded Qdrant latency:** embedded Qdrant checks the eligibility filter in Python for every point, which once took 1.6 s of a 1.8 s request (`reports/latency_benchmark_embedded_sample.md`). The engine no longer waits for it: on the 243,521-item catalogue a request takes 244 ms at the median and 292 ms at p95, of which the vector search is 32 ms and the purchase signal 2 ms (300 requests on a laptop, `reports/benchmarks/journal/live_purchases/latency.json`). The 363 ms p50 / 455 ms p95 figures are older, from Qdrant running as a server.
 - **Fusion and evaluation:**
   - Fusion weights are hand-set, and the full hybrid ranker has not been evaluated end to end; learning-to-rank needs real interaction logs.

@@ -172,6 +172,25 @@ def test_a_genre_that_is_also_a_rare_keyword_counts_once():
         assert {gid: share for gid, share in g.entity_candidates(query, 10)} == {gid: pytest.approx(1.0) for gid in ids[:4]}
 
 
+def test_self_help_goes_by_several_library_names():
+    g = _tagged("Self-help", "Self-actualization (Psychology)", "Self-help books", "Personal Growth", "Housekeepers")
+    ids = [str(gid) for gid in g.item_ids]
+    assert set(g.quick_scores("self help", ids)) == {ids[0], ids[1], ids[3]}
+    assert g.quick_scores("self help books", ids) == {gid: pytest.approx(1.0) for gid in ids[:4]}
+
+
+def test_a_subject_named_like_the_search_does_not_replace_the_real_one():
+    g = _tagged("War", "War", "War films", "Drama")
+    ids = [str(gid) for gid in g.item_ids]
+    assert g.quick_scores("war films", ids) == {gid: pytest.approx(1.0) for gid in ids[:3]}
+
+
+def test_an_actor_called_show_is_not_a_kind_of_show():
+    rows = [("movie:0", "movie", "tmdb_api", "A", "Grant Show", "Drama", "entertainment"), ("movie:1", "movie", "tmdb_api", "B", "X", "grant", "entertainment")]
+    g = TypedKnowledgeGraph.from_catalog(pd.DataFrame(rows, columns=["global_id", "content_type", "source", "title", "creators", "categories", "domain"]))
+    assert [g.entity_names[e] for e in g.link_query("grant show")] == ["Grant Show"]
+
+
 def test_two_different_names_still_both_count():
     g = _tagged("Romance, Comedy", "Romance", "Comedy, comedy", "Drama")
     scores = g.quick_scores("romantic comedy", [str(gid) for gid in g.item_ids])
