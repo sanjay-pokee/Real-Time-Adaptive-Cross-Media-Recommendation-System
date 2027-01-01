@@ -125,6 +125,9 @@ class RecommendationItem(BaseModel):
     # <-DIRECTED_BY- liked item, and the same path as one readable sentence.
     kg_path: list[dict[str, Any]] | None = None
     kg_explanation: str | None = None
+    # How often people buy this close to the user's likes, and the like behind most of it.
+    purchase_score: float | None = None
+    purchase_with: str | None = None
     profile_score: float | None = None
     # Per-signal weight overrides for this result, e.g. {"kg": 0.8} on
     # "more like this", where the graph weighs more than on a text query.

@@ -21,14 +21,14 @@ MAX_HISTORY = 50  # latest purchases that are looked up
 POWER = 0.5  # counts are heavy-tailed; this keeps one frequent pair from drowning every other signal
 
 
-def nearby_counts(histories: list[np.ndarray], num_items: int, window: int = WINDOW) -> sp.csr_matrix:
-    """N x N symmetric counts from item histories in time order."""
+def nearby_counts(histories: list[np.ndarray], num_items: int, window: int = WINDOW, closeness: bool = True) -> sp.csr_matrix:
+    """N x N symmetric counts from item histories in time order; without ``closeness`` every pair adds 1."""
     flat = np.concatenate(histories)
     owner = np.repeat(np.arange(len(histories)), [len(h) for h in histories])
     total = sp.csr_matrix((num_items, num_items), dtype=np.float32)
     for apart in range(1, min(window, len(flat) - 1) + 1):
         same = owner[apart:] == owner[:-apart]
-        ones = np.full(int(same.sum()), 1.0 / apart, dtype=np.float32)
+        ones = np.full(int(same.sum()), 1.0 / apart if closeness else 1.0, dtype=np.float32)
         total = total + sp.csr_matrix((ones, (flat[:-apart][same], flat[apart:][same])), shape=total.shape)
     return (total + total.T).tocsr()
 

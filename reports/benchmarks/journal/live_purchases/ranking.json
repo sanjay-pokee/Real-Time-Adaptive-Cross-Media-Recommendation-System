@@ -1,0 +1,88 @@
+{
+  "what": "Live engine: genre search by a shopper, place of the item they bought next, top 10",
+  "settings": {
+    "half": 1,
+    "seed": 23,
+    "searches": 250,
+    "purchase_weight": 0.45,
+    "min_shoppers": 2
+  },
+  "groups": {
+    "film": {
+      "without": {
+        "ndcg": 0.0032,
+        "hit": 0.008,
+        "on_topic": 0.9904
+      },
+      "with": {
+        "ndcg": 0.0472,
+        "hit": 0.1,
+        "on_topic": 0.9924
+      },
+      "control_other_users_purchases": {
+        "ndcg": 0.0214,
+        "hit": 0.048,
+        "on_topic": 0.9928
+      },
+      "p_with_vs_without": 5.7913011996184e-05,
+      "p_with_vs_control": 0.0016993071352091294
+    },
+    "book": {
+      "without": {
+        "ndcg": 0.1508,
+        "hit": 0.24,
+        "on_topic": 0.9448
+      },
+      "with": {
+        "ndcg": 0.2872,
+        "hit": 0.44,
+        "on_topic": 0.9468
+      },
+      "control_other_users_purchases": {
+        "ndcg": 0.1614,
+        "hit": 0.28,
+        "on_topic": 0.9428
+      },
+      "p_with_vs_without": 1.423342598707817e-13,
+      "p_with_vs_control": 8.502334067123008e-12
+    },
+    "health": {
+      "without": {
+        "ndcg": 0.1245,
+        "hit": 0.212,
+        "on_topic": 0.9944
+      },
+      "with": {
+        "ndcg": 0.185,
+        "hit": 0.3,
+        "on_topic": 0.9948
+      },
+      "control_other_users_purchases": {
+        "ndcg": 0.1736,
+        "hit": 0.268,
+        "on_topic": 0.9948
+      },
+      "p_with_vs_without": 2.1032822598147162e-05,
+      "p_with_vs_control": 0.30124932199099974
+    },
+    "industrial": {
+      "without": {
+        "ndcg": 0.1128,
+        "hit": 0.216,
+        "on_topic": 0.9964
+      },
+      "with": {
+        "ndcg": 0.1511,
+        "hit": 0.264,
+        "on_topic": 0.9968
+      },
+      "control_other_users_purchases": {
+        "ndcg": 0.1167,
+        "hit": 0.22,
+        "on_topic": 0.9964
+      },
+      "p_with_vs_without": 0.003064428637176338,
+      "p_with_vs_control": 0.0035214572874487046
+    }
+  }
+}

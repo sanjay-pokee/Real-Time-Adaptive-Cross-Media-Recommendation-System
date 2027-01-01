@@ -26,6 +26,26 @@ def test_a_title_matches_only_with_a_shared_person():
     assert live.match_by_title(metadata, _live()) == {"A1": "movie:1", "A2": "movie:3"}
 
 
+def test_the_first_film_of_a_series_is_not_taken_for_a_later_one():
+    catalog = pd.DataFrame([("movie:1", "Avatar", "James Cameron", 50.0), ("movie:2", "Avatar: Fire and Ash", "James Cameron", 99.0)],
+                           columns=["global_id", "title", "creators", "popularity"])
+    metadata = pd.DataFrame([("A1", "Avatar (Three-Disc Extended Edition)", "James Cameron (Director)"),
+                             ("A2", "Avatar: Fire and Ash [Blu-ray]", "James Cameron (Director)"),
+                             ("A3", "Avatar: Something Else", "James Cameron (Director)")],
+                            columns=["parent_asin", "title", "store"])
+    assert live.match_by_title(metadata, catalog) == {"A1": "movie:1", "A2": "movie:2", "A3": "movie:1"}
+
+
+def test_a_season_of_a_show_is_the_show():
+    catalog = pd.DataFrame([("show:1", "Friends", "", "show", 90.0), ("show:2", "Friends", "", "show", 1.0),
+                            ("movie:1", "Friends", "Lisa Kudrow", "movie", 5.0), ("show:3", "24", "", "show", 9.0)],
+                           columns=["global_id", "title", "creators", "content_type", "popularity"])
+    titles = {"A1": "Friends: The Complete Fourth Season", "A2": "Friends - Season 4 [DVD]", "A3": "Friends: The Complete Series",
+              "A4": "24: Season Two", "A5": "Friends", "A6": "Season of the Witch", "A7": "Open Season"}
+    metadata = pd.DataFrame([(asin, title, "Lisa Kudrow (Actor)") for asin, title in titles.items()], columns=["parent_asin", "title", "store"])
+    assert live.match_by_title(metadata, catalog) == {"A1": "show:1", "A2": "show:1", "A3": "show:1", "A4": "show:3", "A5": "movie:1"}
+
+
 def test_cases_never_hold_a_test_purchase(tmp_path):
     catalog = pd.DataFrame({"global_id": [f"health:{n}" for n in range(8)], "source_id": [f"P{n}" for n in range(8)],
                             "content_type": "health", "title": "x", "creators": "", "popularity": 1.0})
@@ -63,7 +83,7 @@ def test_replay_scores_the_place_of_the_item_bought_next(monkeypatch):
         asked.append(query)
         return [{"global_id": "m3"}, {"global_id": "m2"}]
 
-    engine = SimpleNamespace(_knowledge_graph=lambda: SimpleNamespace(graph=graph), recommend=recommend)
+    engine = SimpleNamespace(_knowledge_graph=lambda: SimpleNamespace(graph=graph), recommend=recommend, _bought_close=lambda likes, dislikes: {})
     found = live.replay(engine, [(["m1"], "m2"), (["m1"], "m3")], searches=5, seed=1)
     assert asked == ["Horror movies"]  # "Drama" is on one item only, too few to search for
     assert found["ndcg"] == [pytest.approx(1 / np.log2(3))] and found["on_topic"] == [0.5]

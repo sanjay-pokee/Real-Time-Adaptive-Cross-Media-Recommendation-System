@@ -14,6 +14,7 @@ gets EMA and graph scores back.
 Usage (stop the dev server first - embedded Qdrant allows one process):
     python -m scripts.benchmark_latency
     python -m scripts.benchmark_latency --requests 1000 --concurrency 1 4 8
+    python -m scripts.benchmark_latency --out reports/benchmarks/journal/latency/with_purchases.json
 """
 
 from __future__ import annotations
@@ -65,11 +66,16 @@ STAGES = {
     "_search_person_matches": "creator match",
     "_search_lexical_matches": "lexical match",
     "_encode": "query encoding",
-    "_search_vector": "Qdrant ANN search",
+    "_search_vector": "vector search",
+    "_entity_candidate_items": "knowledge-graph candidates",
+    "_plot_candidate_items": "synopsis candidates",
+    "_tastes": "MySQL likes and dislikes",
+    "_bought_close": "purchase links",
     "_personalize_results": "MySQL preference rerank",
     "_graph_rerank": "LightGCN rerank",
     "_ema_rerank": "EMA rerank",
     "_knowledge_graph_rerank": "KG/profile rerank",
+    "_purchase_rerank": "purchase rerank",
 }
 
 
@@ -212,11 +218,11 @@ def run(args: argparse.Namespace) -> dict:
                 updates.append(1000.0 * (time.perf_counter() - started))
             report["ema_update"] = _percentiles(updates)
 
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    REPORT_PATH.with_suffix(".md").write_text(markdown(report), encoding="utf-8")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    args.out.with_suffix(".md").write_text(markdown(report), encoding="utf-8")
     print(markdown(report))
-    print(f"report -> {REPORT_PATH}")
+    print(f"report -> {args.out}")
     return report
 
 
@@ -251,6 +257,7 @@ def main() -> None:
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--concurrency", type=int, nargs="+", default=[1, 4, 8])
     parser.add_argument("--throughput-requests", type=int, default=300)
+    parser.add_argument("--out", type=Path, default=REPORT_PATH, help="the Markdown table goes next to it")
     run(parser.parse_args())
 
 

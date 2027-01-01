@@ -36,6 +36,7 @@ from backend.languages import LanguageRequest, language_words, parse_language
 from backend.mysql_store import MySQLStore
 from backend.plot_index import PlotIndex
 from backend.prominence import compute_prominence
+from backend.purchase_links import PurchaseLinks
 from backend.query_vocabulary import QueryVocabulary
 from backend.row_text import RowText
 from backend.settings import Settings, get_settings, query_instruction
@@ -377,6 +378,7 @@ class QdrantRecommender:
         self.model = self._load_model()
         self.graph_store = self._load_graph_store()
         self.ema_store = self._load_ema_store()
+        self.purchase_links = PurchaseLinks.load(Path(self.settings.purchase_links_path))
         self.knowledge_graph = CatalogKnowledgeGraph(self.catalog, load_franchises(self.settings.franchise_links_path))
         self._validate_artifacts()
 
@@ -478,14 +480,17 @@ class QdrantRecommender:
 
         if only is not None and not self._content_words(query):
             # "90s movies" and "tamil songs" name no topic: the best known of them.
-            results = self._browse(content_type or intent_type, audience, only, max(top_k * 3, top_k))
+            likes, dislikes = self._tastes(user_id)
+            bought = self._bought_close(likes, dislikes)
+            results = self._browse(content_type or intent_type, audience, only, max(top_k * 3, top_k), bought)
             if not results and asked is not None and set(_tokenize_lookup_text(query).split()) & NEW_WORDS:
                 # A language with nothing from this year or last: its best known.
-                results = self._browse(content_type or intent_type, audience, only._replace(years=None), max(top_k * 3, top_k))
+                results = self._browse(content_type or intent_type, audience, only._replace(years=None), max(top_k * 3, top_k), bought)
             results = self._personalize_results(results, len(results), user_id)
             results = self._graph_rerank(results, user_id)
             results = self._ema_rerank(results, user_id)
-            results = self._knowledge_graph_rerank(query, results, user_id)
+            results = self._knowledge_graph_rerank(query, results, user_id, likes=likes)
+            results = self._purchase_rerank(results, bought, likes)
             return drop_duplicate_works(results)[:top_k]
 
         name, alone = self._name_beside_type(query) if intent_type else ("", False)
@@ -574,6 +579,20 @@ class QdrantRecommender:
         navigational.sort(key=lambda item: item["score"], reverse=True)
         nav_ids = {str(item["global_id"]) for item in navigational}
 
+        likes, dislikes = self._tastes(user_id)
+        bought = self._bought_close(likes, dislikes)
+        if any(item.get("match_kind") == "title" for item in navigational):
+            bought = {}  # a title was typed in: nothing other people bought belongs above it
+        elif navigational:
+            bought = {gid: score for gid, score in bought.items() if gid in nav_ids}  # only among that person's work
+        elif bought:
+            # "Criminals books" wants criminals. Readers of the same books bought other good ones
+            # too, and lifting those put seven books on the page that have none. And as with the
+            # graph's liked items, a described plot leaves less to taste than "thriller movies".
+            graph = self._knowledge_graph().graph
+            share, on_topic = graph.query_coverage(query), graph.carrying(query, bought) or set()
+            bought = {gid: share * score for gid, score in bought.items() if gid in on_topic and share > 0}
+
         search_k = max(top_k * 3, top_k + len(nav_ids))
         pool: list[dict[str, Any]] = []
         query_vector = None
@@ -603,7 +622,7 @@ class QdrantRecommender:
             extra += [
                 item
                 for item in self._entity_candidate_items(
-                    query, content_type, audience, weights["entity_pool"], only=only
+                    query, content_type, audience, weights["entity_pool"], only=only, bought=bought
                 )
                 if str(item["global_id"]) not in seen
             ]
@@ -636,23 +655,21 @@ class QdrantRecommender:
         # The cut has to know what the user likes. Without it, a page's worth of
         # candidates was fixed first and taste could only reorder those: the item
         # a user went on to buy was often gone before their likes were read.
-        likes = self._liked_ids(user_id)
         knowledge = self._knowledge_graph()
         graph_weight, path_share = knowledge.weighing(query, likes, weights["kg"], weights["kg_liked"])
         graph_scores = knowledge.graph.quick_scores(
             query, [str(item["global_id"]) for item in pool], seed_ids=likes, path_share=path_share
         )
-        ranked = self._rank_candidates(
-            pool,
-            keep=search_k,
-            prominence=prominence,
-            extra={gid: graph_weight * score for gid, score in graph_scores.items()},
-        )
+        taste = {gid: graph_weight * score for gid, score in graph_scores.items()}
+        for gid, score in bought.items():
+            taste[gid] = taste.get(gid, 0.0) + weights["purchase"] * score
+        ranked = self._rank_candidates(pool, keep=search_k, prominence=prominence, extra=taste)
         results = navigational + ranked
         results = self._personalize_results(results, search_k, user_id)
         results = self._graph_rerank(results, user_id)
         results = self._ema_rerank(results, user_id)
         results = self._knowledge_graph_rerank(query, results, user_id, likes=likes)
+        results = self._purchase_rerank(results, bought, likes)
         for item in results:
             if str(item["global_id"]) in story_ids:
                 item.update(item.pop("story_link", {}))
@@ -956,6 +973,7 @@ class QdrantRecommender:
             "kg": float(getattr(settings, "kg_weight", 0.2)),
             "kg_similar": float(getattr(settings, "kg_similar_weight", 0.8)),
             "kg_liked": float(getattr(settings, "kg_liked_weight", 0.3)),
+            "purchase": float(getattr(settings, "purchase_weight", 0.45)),
             "popularity": float(getattr(settings, "popularity_weight", 0.3)),
             "similar_floor": float(getattr(settings, "similar_min_cosine", 0.63)),
             "pool": int(getattr(settings, "candidate_pool", 300)),
@@ -972,8 +990,8 @@ class QdrantRecommender:
     ) -> list[dict[str, Any]]:
         """Score each candidate cosine + popularity, order by that plus ``extra``, keep the best.
 
-        ``extra`` is the knowledge-graph term the final rerank will add, so the
-        pool is cut in the same order the page will be ranked in.
+        ``extra`` is what the final reranks will add (knowledge graph, purchases), so
+        the pool is cut in the same order the page will be ranked in.
         """
         popularity_weight = self._weights()["popularity"]
         for item in pool:
@@ -1003,6 +1021,18 @@ class QdrantRecommender:
         values = compute_prominence(self.catalog.reset_index(drop=True), exports)
         self._prominence_cache = values
         return values
+
+    def _standing(self, bought: dict[str, float] | None) -> np.ndarray:
+        """Per catalogue row, what its prominence adds to a score, and with ``bought`` the purchases too."""
+        weights = self._weights()
+        standing = self._prominence_array() * weights["popularity"]
+        if bought:
+            positions = self._catalog_position()
+            known = [(positions[gid], score) for gid, score in bought.items() if gid in positions]
+            if known:
+                rows, scores = zip(*known)
+                standing[list(rows)] += weights["purchase"] * np.array(scores)
+        return standing
 
     def _prominence_by_id(self) -> dict[str, float]:
         cached = getattr(self, "_prominence_ids_cache", None)
@@ -1060,9 +1090,10 @@ class QdrantRecommender:
         audience: AudienceContext | None,
         limit: int,
         only: Only | None = None,
+        bought: dict[str, float] | None = None,
     ) -> list[dict[str, Any]]:
         graph = self._knowledge_graph().graph
-        bonus = self._prominence_array() * self._weights()["popularity"]
+        bonus = self._standing(bought)
         allowed = self._only_mask(only) if only is not None else None
         if allowed is not None and len(allowed) != len(graph.item_ids):
             allowed = None
@@ -1255,8 +1286,9 @@ class QdrantRecommender:
         audience: AudienceContext | None,
         only: Only,
         limit: int,
+        bought: dict[str, float] | None = None,
     ) -> list[dict[str, Any]]:
-        """The most established items that meet ``only``, of one type when given."""
+        """The most established items that meet ``only``, of one type when given, and those ``bought`` lifts."""
         mask = self._only_mask(only)
         normalized_type = normalize_content_type(content_type)
         if normalized_type is not None:
@@ -1273,10 +1305,11 @@ class QdrantRecommender:
             types = self.catalog["content_type"].astype(str).iloc[rows].to_numpy()
             best = pd.Series(prominence).groupby(types).transform("max").to_numpy()
             prominence = prominence / np.maximum(best, 1e-9)
-        order = np.argsort(-prominence, kind="stable")[: limit * 4]
+        weight = self._weights()["popularity"]
+        lifted = self._standing(bought)[rows] - self._standing(None)[rows] if bought else 0.0
+        order = np.argsort(-(weight * prominence + lifted), kind="stable")[: limit * 4]
         ids = self.catalog["global_id"].astype(str).to_numpy()[rows[order]].tolist()
         items = self._catalog_items(ids, content_type, audience, limit)
-        weight = self._weights()["popularity"]
         standing = dict(zip(ids, prominence[order].tolist()))
         for item in items:
             popularity = standing[str(item["global_id"])]
@@ -2038,14 +2071,46 @@ class QdrantRecommender:
             ema_weight=self.settings.ema_weight,
         )
 
+    def _tastes(self, user_id: str | None) -> tuple[set[str], set[str]]:
+        """What the user currently likes, and what they dislike."""
+        if not user_id:
+            return set(), set()
+        try:
+            profile = MySQLStore(self.settings).get_user_preference_profile(user_id)
+            return set(profile["positive_ids"]), set(profile["negative_ids"])
+        except Exception:
+            return set(), set()
+
     def _liked_ids(self, user_id: str | None) -> set[str]:
         """Items the user currently likes: the seeds of the graph paths."""
-        if not user_id:
-            return set()
-        try:
-            return set(MySQLStore(self.settings).get_user_preference_profile(user_id)["positive_ids"])
-        except Exception:
-            return set()
+        return self._tastes(user_id)[0]
+
+    def _bought_close(self, likes: set[str], dislikes: set[str]) -> dict[str, float]:
+        """What people buy close to these likes, without what this user has rated already."""
+        store = getattr(self, "purchase_links", None)
+        return store.scores(likes, leave_out=likes | dislikes) if store is not None and likes else {}
+
+    def _purchase_rerank(
+        self,
+        results: list[dict[str, Any]],
+        bought: dict[str, float],
+        likes: set[str],
+    ) -> list[dict[str, Any]]:
+        """Add the purchases to each score, and the title of the like behind most of it."""
+        if not bought:
+            return results
+        weight = self._weights()["purchase"]
+        positions, titles = self._catalog_position(), self.catalog["title"]
+        reranked = []
+        for item in results:
+            score = bought.get(str(item["global_id"]))
+            if score:
+                like = positions.get(self.purchase_links.behind(likes, str(item["global_id"])) or "")
+                item = item | {"purchase_score": round(score, 6), "score": float(item.get("score", 0.0)) + weight * score,
+                               "purchase_with": str(titles.iloc[like]) if like is not None else None}
+            reranked.append(item)
+        reranked.sort(key=lambda item: float(item.get("score", 0.0)), reverse=True)
+        return reranked
 
     def _knowledge_graph_rerank(
         self,

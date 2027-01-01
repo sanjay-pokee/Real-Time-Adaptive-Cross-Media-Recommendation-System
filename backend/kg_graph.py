@@ -428,6 +428,14 @@ class TypedKnowledgeGraph:
         top = rows[np.argsort(-rank)[:limit]]
         return [(str(self.item_ids[r]), float(share[r])) for r in top]
 
+    def carrying(self, query: str, global_ids: Iterable[str]) -> set[str] | None:
+        """Those of the items connected to an entity the query names; None when it names none."""
+        named, coverage = self._link(query)
+        if not named:
+            return None
+        share = self._named_share(named, coverage, self._relations_by_entity())
+        return {gid for gid in global_ids if gid in self.item_index and share[self.item_index[gid]] > 0}
+
     def quick_scores(
         self,
         query: str,

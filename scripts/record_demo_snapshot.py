@@ -37,6 +37,7 @@ from backend.app import domains
 from backend.audience import AudienceContext
 from backend.domains import get_registry
 from backend.knowledge_graph import CatalogKnowledgeGraph, load_franchises
+from backend.purchase_links import PurchaseLinks
 from backend.qdrant_recommender import QdrantRecommender
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -123,7 +124,7 @@ DESCRIPTION_CHARS = 700        # cards show a few lines; keeps the snapshot smal
 RESULT_FIELDS = (
     "global_id", "score", "match_kind", "semantic_score", "match_score", "popularity_score",
     "preference_bonus", "graph_score", "ema_score", "kg_score", "profile_score", "signal_weights",
-    "similar_to", "kg_explanation", "kg_path",
+    "similar_to", "kg_explanation", "kg_path", "purchase_score", "purchase_with",
 )
 ITEM_FIELDS = (
     "global_id", "content_type", "source", "source_id", "title", "description", "creators", "categories",
@@ -144,6 +145,7 @@ class SnapshotRecommender(QdrantRecommender):
         self.model = self._load_model()
         self.graph_store = self._load_graph_store()
         self.ema_store = self._load_ema_store()
+        self.purchase_links = PurchaseLinks.load(Path(self.settings.purchase_links_path))
         self.knowledge_graph = CatalogKnowledgeGraph(self.catalog, load_franchises(self.settings.franchise_links_path))
         self._validate_artifacts()
 

@@ -173,7 +173,7 @@ def test_the_demo_gets_the_words_the_engine_knows():
 def test_new_songs_are_recent_ones_or_else_the_best_known(catalogue, monkeypatch):
     for step in ("_graph_rerank", "_ema_rerank", "_personalize_results"):
         monkeypatch.setattr(QdrantRecommender, step, lambda self, results, *more: results)
-    monkeypatch.setattr(QdrantRecommender, "_knowledge_graph_rerank", lambda self, query, results, user: results)
+    monkeypatch.setattr(QdrantRecommender, "_knowledge_graph_rerank", lambda self, query, results, user, **more: results)
     catalogue.catalog.loc[catalogue.catalog["title"].isin(["Tamil song 4", "Tamil film 3"]), "release_date"] = f"{date.today().year}-01-01"
 
     def titles(query):

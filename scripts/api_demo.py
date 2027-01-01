@@ -47,7 +47,7 @@ def show_results(payload: dict, limit: int = 3) -> None:
         print(f"   - {r['title'][:46]:46} [{r.get('content_type')}, {r.get('maturity')}, {r.get('audience_min_age')}+]")
         signals = []
         for key, label in (("semantic_score", "semantic"), ("preference_bonus", "profile bonus"), ("graph_score", "lightgcn"),
-                           ("ema_score", "ema"), ("kg_score", "kg"), ("profile_score", "profile")):
+                           ("ema_score", "ema"), ("kg_score", "kg"), ("purchase_score", "bought together"), ("profile_score", "profile")):
             if r.get(key) is not None:
                 signals.append(f"{label} {r[key]:.3f}")
         print(f"       score {r['score']:.3f} = " + ", ".join(signals))

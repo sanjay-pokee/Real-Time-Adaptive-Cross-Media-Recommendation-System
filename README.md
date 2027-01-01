@@ -48,7 +48,7 @@ Liking an item changes the next search immediately, with no retraining.
 | Search quality | Recall@10 on an 18-query yardstick: **0.08 → 0.42** (popularity prior, knowledge-graph candidates, synopsis vectors, query intent, BGE-small); "more like this" **0.20 → 0.33**. 22 of 30 famous plots described without their title return the film at #1 |
 | Explainability | Per-signal score breakdown plus counterfactual re-ranking in the UI |
 | NCF baseline (NeuMF), Recall@20 | Beats cosine-scored LightGCN (1.19x / 1.27x), but LightGCN scored by dot product beats NeuMF: **1.32x** on Movies & TV, **1.42x** on Industrial & Scientific |
-| Tests | 841 passing (`pytest`), run by GitHub Actions on every push |
+| Tests | 859 passing (`pytest`), run by GitHub Actions on every push |
 
 ---
 
@@ -292,9 +292,21 @@ Scores are fused additively, in this order:
 | LightGCN | cosine(user embedding, item embedding) | 0.20 (`LIGHTGCN_WEIGHT`) |
 | EMA | cosine(user taste vector, item embedding) | 0.15 (`EMA_WEIGHT`) |
 | Knowledge graph | Typed entity graph: query-entity links and 2-hop paths from liked items (below) | 0.20 (`KG_WEIGHT`); 0.80 on "more like this" (`KG_SIMILAR_WEIGHT`) |
+| Bought together | How often shoppers bought the item within ten purchases of the user's likes (Amazon histories, at least two shoppers per link); off when a title is typed in, and never for disliked items | 0.45 (`PURCHASE_WEIGHT`) |
 | Profile match | Interests, skills, profession and age-group terms from `user_profiles.preferences` | 0.10 |
 
 The cap on the profile bonus exists because a film's categories now carry its TMDb keywords: an item could collect fifteen matching categories and +0.7, more than its whole relevance, and taste alone put *Lightyear* on a page for "christopher nolan".
+
+**Bought together.** `python -m scripts.build_purchase_links` links 17,178 films, shows, books, health and industrial products that real Amazon shoppers bought within ten purchases of each other; songs and finance have no such data. It was checked by replaying purchase histories through the live engine (`scripts/evaluate_live_histories.py`): a shopper's likes, a genre search, and whether the item they bought next makes the top 10. The tested purchases are left out of the links. 250 searches per domain (`reports/benchmarks/journal/live_purchases/ranking.json`):
+
+| Found in the top 10 | Without | With | With another shopper's purchases (control) |
+| --- | --- | --- | --- |
+| Films and shows | 0.8% | 10.0% | 4.8% |
+| Books | 24.0% | 44.0% | 28.0% |
+| Health | 21.2% | 30.0% | 26.8% |
+| Industrial | 21.6% | 26.4% | 22.0% |
+
+NDCG@10 is significantly higher than without the signal in all four. It also beats the control in all but Health (p = 0.3), where much of the gain is knowing what Amazon shoppers buy in general. Searches that describe a plot are not significantly changed.
 
 These are the live engine's weights. The paper's 16-combination ablation used its own weights offline (KG 0.08); the live weights were chosen against the yardstick above.
 
@@ -531,6 +543,8 @@ Key variables:
 | `EMA_WEIGHT` | 0.15 |
 | `KG_WEIGHT` / `KG_SIMILAR_WEIGHT` | 0.2 / 0.8 |
 | `POPULARITY_WEIGHT` | 0.3 |
+| `PURCHASE_WEIGHT` | 0.45 |
+| `PURCHASE_LINKS_PATH` | `models/graph/artifacts/purchase_links.npz`, built by `python -m scripts.build_purchase_links` (optional) |
 | `CANDIDATE_POOL` | 300 |
 | `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` (changing it needs the rebuild steps under Embeddings) |
 | `EMBEDDING_QUERY_INSTRUCTION` | unset: BGE's retrieval instruction for `bge-*-en` models, none otherwise |
@@ -636,7 +650,7 @@ tests/              pytest suite
 ## Testing
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ -q     # 841 passed
+.\.venv\Scripts\python.exe -m pytest tests/ -q     # 859 passed
 ```
 
 The suite covers:
@@ -677,7 +691,7 @@ No server is required. `.github/workflows/ci.yml` runs the suite on Windows (the
 - **Ranking weights and yardstick:** the popularity, knowledge-graph and pool settings were chosen on a hand-made yardstick of 18 queries and 7 seed titles, which favours famous titles by construction. Moods the catalogue cannot see ("relaxing music for studying", "sad love story that makes you cry") are still weak: there are no audio features, and synopses rarely say how a story feels.
 - **Popularity bias:** the prior helps the well-known titles people usually mean, at some cost to discovery of obscure ones; `POPULARITY_WEIGHT=0` turns it off.
 - **What the encoder cannot know:** BGE-small only sees our text. Plot descriptions whose film is described in other words still miss: "a hacker discovers reality is a simulation" (The Matrix), "a farm boy joins rebels to fight an evil galactic empire" (Star Wars), "a man trapped in a reality tv show without knowing" (The Truman Show). Very established titles sometimes fill a top-3 slot they do not deserve (*The Notebook* for "old man flies his house with balloons"). Negation ("movies without romance") and non-English queries are not understood. A cross-encoder reranker (e.g. bge-reranker) over the top 50, or an LLM rewriting the query, are the next steps.
-- **Embedded Qdrant latency:** embedded Qdrant checks the eligibility filter in Python for every point, so a filtered search takes about 1.6 s and a request about 1.8 s (`reports/latency_benchmark_embedded_sample.md`). The 363 ms p50 / 455 ms p95 figures were measured with Qdrant running as a server, where the search takes 85 ms.
+- **Embedded Qdrant latency:** embedded Qdrant checks the eligibility filter in Python for every point, which once took 1.6 s of a 1.8 s request (`reports/latency_benchmark_embedded_sample.md`). The engine no longer waits for it: on the 243,521-item catalogue a request takes 244 ms at the median and 292 ms at p95, of which the vector search is 32 ms and the purchase signal 2 ms (300 requests on a laptop, `reports/benchmarks/journal/live_purchases/latency.json`). The 363 ms p50 / 455 ms p95 figures are older, from Qdrant running as a server.
 - **Fusion and evaluation:**
   - Fusion weights are hand-set, and the full hybrid ranker has not been evaluated end to end; learning-to-rank needs real interaction logs.
   - The benchmark uses leave-one-out with a single seed. A global time split and confidence intervals would be stricter.

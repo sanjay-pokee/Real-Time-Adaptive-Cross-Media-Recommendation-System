@@ -11,6 +11,9 @@ needed, and the backend can stay up.
 ``--describe`` is the opposite check: the same users look for one well-known item that has
 nothing to do with their likes, by a piece of its synopsis. Their taste must not push it away.
 
+``--others-purchases`` is the control for the purchase links: they alone see another user's likes.
+Where they do as well then, they know which items Amazon shoppers buy, not what this one likes.
+
 Amazon items are matched by product id; films, shows and books by title and a shared credited
 person, since remakes and namesakes share titles but not people. The benchmark's validation
 items are the ones searched for; its test items are never used.
@@ -64,6 +67,9 @@ KIND = {"movie": "movies", "show": "shows", "book": "books"}
 _EDITION = re.compile(
     r"[\[(][^\])]*[\])]|\b(?:dvd|blu-?ray|vhs|4k|uhd|widescreen|full ?screen|special edition|collector'?s edition|"
     r"two-disc|digital copy|ultraviolet|combo pack|the complete .* season|season \w+|volume \d+)\b.*", re.I)
+# "Breaking Bad: The Complete Second Season", "Friends - Season 4 [DVD]": a show, and its name.
+_SEASON = re.compile(
+    r"[\s:,(\[-]*\b(?:the\s+)?(?:complete\s+)?(?:(?:\w+\s+){0,2}seasons?\b|season\s+\w+|(?:complete|entire)\s+series\b|series\s+\d+).*", re.I)
 _WORD = re.compile(r"[a-z0-9]+")
 
 
@@ -76,21 +82,37 @@ def _main_title(title: str) -> str:
 
 
 def match_by_title(metadata: pd.DataFrame, live: pd.DataFrame) -> dict[str, str]:
-    """Amazon id -> live id, where the title agrees and so does at least one credited person."""
-    by_title: dict[str, list[tuple[str, set[str], float]]] = {}
+    """Amazon id -> live id, where the title agrees and so does at least one credited person.
+
+    The whole title decides where it can: "Avatar" is the first film, not the best known of
+    those that start with its name and share its director. Shows have no credited people in the
+    catalogue, so they match by name alone, and only what Amazon sells by the season.
+    """
+    by_title: dict[str, list[tuple[str, set[str], float, bool]]] = {}
     popularity = pd.to_numeric(live["popularity"], errors="coerce").fillna(0.0)
     for gid, title, creators, known in zip(live["global_id"], live["title"].astype(str), live["creators"], popularity):
         people = {_norm(p) for p in str(creators).split(",")} - {"", "nan"}
         for key in {_norm(title), _main_title(title)} - {""}:
-            by_title.setdefault(key, []).append((gid, people, float(known)))
+            by_title.setdefault(key, []).append((gid, people, float(known), key == _norm(title)))
+    shows: dict[str, tuple[float, str]] = {}
+    if "content_type" in live:
+        for gid, title, kind, known in zip(live["global_id"], live["title"].astype(str), live["content_type"], popularity):
+            if kind == "show" and _norm(title):
+                shows[_norm(title)] = max(shows.get(_norm(title), (-1.0, "")), (float(known), gid))
     out = {}
     for asin, title, store in zip(metadata["parent_asin"], metadata["title"].astype(str), metadata["store"]):
+        season = _SEASON.search(title)
+        if season and season.start() and _norm(title[: season.start()]) in shows:
+            out[asin] = shows[_norm(title[: season.start()])][1]
+            continue
         people = {_norm(name) for name, _ in store_credits(store)}
         # As it is, then without its edition, then without its subtitle.
-        for key in dict.fromkeys((_norm(title), _norm(_EDITION.sub(" ", title)), _main_title(title))):
-            same = [hit for hit in by_title.get(key, []) if hit[1] & people]
+        whole = (_norm(title), _norm(_EDITION.sub(" ", title)))
+        for key in dict.fromkeys((*whole, _main_title(title))):
+            # Two titles that only begin alike ("Star Trek: ...") are two works.
+            same = [hit for hit in by_title.get(key, []) if hit[1] & people and (hit[3] or key in whole)]
             if same:
-                out[asin] = max(same, key=lambda hit: hit[2])[0]
+                out[asin] = max(same, key=lambda hit: (hit[3], hit[2]))[0]
                 break
     return out
 
@@ -173,8 +195,10 @@ def described_cases(recommender, cases: list[tuple[list[str], str]], content_typ
 
 
 def replay(recommender, cases: list[tuple[list[str], str]], searches: int, seed: int, top_k: int = 10,
-           describe: bool = False) -> dict[str, list]:
+           describe: bool = False, others_purchases: bool = False) -> dict[str, list]:
     rng = np.random.default_rng(seed)
+    swapped = np.random.default_rng(seed + 1).permutation(len(cases)) if others_purchases else None
+    bought_close = recommender._bought_close
     graph = recommender._knowledge_graph().graph
     out: dict[str, list] = {"query": [], "ndcg": [], "hit": [], "on_topic": [], "ms": []}
     for number in rng.permutation(len(cases)):
@@ -184,6 +208,9 @@ def replay(recommender, cases: list[tuple[list[str], str]], searches: int, seed:
             continue
         query, genre = search
         HistoryStore.likes = likes
+        if swapped is not None:
+            others = set(cases[swapped[number]][0]) - {goal}
+            recommender._bought_close = lambda mine, disliked, others=others: bought_close(others, mine | disliked)
         begun = time.perf_counter()
         page = [str(item["global_id"]) for item in recommender.recommend(query, top_k=top_k, user_id="history")]
         out["ms"].append(1000 * (time.perf_counter() - begun))
@@ -193,6 +220,7 @@ def replay(recommender, cases: list[tuple[list[str], str]], searches: int, seed:
         out["on_topic"].append(float(np.mean([describe or genre in genres_of(graph, gid) for gid in page])) if page else 0.0)
         if len(out["query"]) == searches:
             break
+    recommender._bought_close = bought_close
     return out
 
 
@@ -203,7 +231,10 @@ def main(argv: list[str] | None = None) -> dict:
     parser.add_argument("--groups", nargs="+", choices=SOURCES, default=list(SOURCES))
     parser.add_argument("--searches", type=int, default=300, help="per group")
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--half", type=int, choices=(0, 1), default=None,
+                        help="every other user only: try settings on 0 and check them on 1")
     parser.add_argument("--describe", action="store_true", help="look for one item by its synopsis instead of a genre")
+    parser.add_argument("--others-purchases", action="store_true", help="control: purchase links from another user's likes")
     parser.add_argument("--out", type=Path, default=None, help="keep every search's result here")
     parser.add_argument("--compare", type=Path, default=None, help="an earlier --out with the same searches")
     args = parser.parse_args(argv)
@@ -217,9 +248,10 @@ def main(argv: list[str] | None = None) -> dict:
     try:
         for name in args.groups:
             cases = load_cases(SOURCES[name], recommender.catalog)
+            cases = cases if args.half is None else cases[args.half::2]
             if args.describe:
                 cases = described_cases(recommender, cases, SOURCES[name].content_types, np.random.default_rng(args.seed))
-            results[name] = found = replay(recommender, cases, args.searches, args.seed, describe=args.describe)
+            results[name] = found = replay(recommender, cases, args.searches, args.seed, describe=args.describe, others_purchases=args.others_purchases)
             line = (f"{name:11s} {len(found['query'])} searches  NDCG@10 {np.mean(found['ndcg']):.4f}  hit@10 {np.mean(found['hit']):.3f}  "
                     f"on topic {np.mean(found['on_topic']):.3f}  {np.median(found['ms']):.0f} ms")
             if name in earlier:

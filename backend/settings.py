@@ -68,6 +68,13 @@ class Settings:
     franchise_links_path: str = os.getenv(
         "FRANCHISE_LINKS_PATH", str(PROJECT_ROOT / "datasets" / "tmdb" / "wikidata_franchises.csv")
     )
+    # Which items people buy close together (scripts/build_purchase_links.py). Optional.
+    # The weight was chosen by replaying one half of the histories and checked on the other.
+    purchase_weight: float = float(os.getenv("PURCHASE_WEIGHT", "0.45"))
+    purchase_links_path: str = os.getenv(
+        "PURCHASE_LINKS_PATH",
+        str(PROJECT_ROOT / "models" / "graph" / "artifacts" / "purchase_links.npz"),
+    )
     ema_alpha: float = float(os.getenv("EMA_ALPHA", "0.25"))
     content_embeddings_path: str = os.getenv(
         "CONTENT_EMBEDDINGS_PATH",

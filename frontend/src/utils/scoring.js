@@ -11,6 +11,8 @@
  *                                           0.80 on "more like this"; up to
  *                                           KG_LIKED_WEIGHT more, default 0.30,
  *                                           when the user has likes)
+ *         + PURCHASE_WEIGHT   * purchases  (backend/settings.py, default 0.45;
+ *                                           only when the user has likes)
  *         + personalisation bonus and profile match
  *
  * Because it is a plain weighted sum we can show exactly how many points each
@@ -27,6 +29,7 @@ export const WEIGHTS = {
   graph: 0.20,
   ema: 0.15,
   kg: 0.20,
+  purchase: 0.45,
 };
 
 export const SIGNALS = [
@@ -83,6 +86,15 @@ export const SIGNALS = [
     weight: WEIGHTS.kg,
     what: 'Entities the query names (people, franchises, genres, keywords) and graph paths to items you like or chose.',
     whyOff: 'No shared entities between the query and this item.',
+  },
+  {
+    key: 'purchase',
+    field: 'purchase_score',
+    label: 'Bought together',
+    color: 'var(--sig-purchase)',
+    weight: WEIGHTS.purchase,
+    what: 'How often shoppers bought this close to the items you like (Amazon purchase histories).',
+    whyOff: 'Needs a like, and purchase data for both items. Songs have none.',
   },
 ];
 

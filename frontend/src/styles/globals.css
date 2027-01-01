@@ -50,6 +50,7 @@
   --sig-graph: light-dark(oklch(53% 0.13 155), oklch(80% 0.14 155));
   --sig-ema: light-dark(oklch(52% 0.18 300), oklch(76% 0.13 300));
   --sig-kg: light-dark(oklch(55% 0.1 195), oklch(82% 0.11 190));
+  --sig-purchase: light-dark(oklch(54% 0.14 25), oklch(78% 0.12 30));
   --sig-profile: light-dark(oklch(54% 0.19 350), oklch(76% 0.15 350));
 
   --type-movie: light-dark(oklch(53% 0.15 245), oklch(78% 0.12 235));
