@@ -1,0 +1,102 @@
+{
+  "domain": "video_games_date",
+  "dataset": "prepared_video_games.parquet",
+  "model": "sasrec",
+  "seed": 43,
+  "config": {
+    "dim": 64,
+    "learning_rate": 0.001,
+    "batch_size": 128,
+    "weight_decay": 0.0,
+    "dropout": 0.7,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 100,
+    "eval_every": 2,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2019-09-30, validation before 2021-05-11, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2019-09-30",
+    "test_from": "2021-05-11",
+    "last_day": "2023-09-02",
+    "train_interactions": 337344,
+    "val_interactions": 42126,
+    "test_interactions": 42258,
+    "test_interactions_of_new_users": 0.6248520990108382,
+    "test_interactions_with_new_items": 0.6883239765344099,
+    "last_out_future_share": 0.35246853566546243,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 8001,
+    "test_users": 3095,
+    "users": 45056,
+    "items": 14812,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.02725137770175934,
+  "best_epoch": 6,
+  "epochs": 16,
+  "curve": [
+    {
+      "epoch": 2,
+      "loss": 1.0392572397360704,
+      "ndcg@20": 0.01629467122256756
+    },
+    {
+      "epoch": 4,
+      "loss": 0.9749200099374542,
+      "ndcg@20": 0.015057900920510292
+    },
+    {
+      "epoch": 6,
+      "loss": 0.8994890587770344,
+      "ndcg@20": 0.02725137770175934
+    },
+    {
+      "epoch": 8,
+      "loss": 0.8571027380979656,
+      "ndcg@20": 0.02640266716480255
+    },
+    {
+      "epoch": 10,
+      "loss": 0.8325676792178336,
+      "ndcg@20": 0.023388255387544632
+    },
+    {
+      "epoch": 12,
+      "loss": 0.8062350365423387,
+      "ndcg@20": 0.02297660894691944
+    },
+    {
+      "epoch": 14,
+      "loss": 0.7814823273689516,
+      "ndcg@20": 0.024733522906899452
+    },
+    {
+      "epoch": 16,
+      "loss": 0.7635109641335227,
+      "ndcg@20": 0.02378270961344242
+    }
+  ],
+  "seconds": 49.20224134899945,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.04103392735123634,
+    "precision@10": 0.004103392828255892,
+    "hit_rate@10": 0.04103392735123634,
+    "ndcg@10": 0.02125011384487152,
+    "mrr@10": 0.015207194723188877,
+    "map@10": 0.015207194723188877,
+    "recall@20": 0.06106623634696007,
+    "precision@20": 0.0030533119570463896,
+    "hit_rate@20": 0.06106623634696007,
+    "ndcg@20": 0.026338661089539528,
+    "mrr@20": 0.016616910696029663,
+    "map@20": 0.016616910696029663
+  }
+}

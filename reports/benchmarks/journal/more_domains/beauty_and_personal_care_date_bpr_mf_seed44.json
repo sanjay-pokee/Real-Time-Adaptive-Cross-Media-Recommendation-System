@@ -1,0 +1,162 @@
+{
+  "domain": "beauty_and_personal_care_date",
+  "dataset": "prepared_beauty_and_personal_care.parquet",
+  "model": "bpr_mf",
+  "seed": 44,
+  "config": {
+    "dim": 256,
+    "learning_rate": 0.005,
+    "batch_size": 4096,
+    "weight_decay": 0.003,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 44
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2022-10-22, validation before 2023-01-10, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2022-10-22",
+    "test_from": "2023-01-10",
+    "last_day": "2023-08-27",
+    "train_interactions": 735196,
+    "val_interactions": 92382,
+    "test_interactions": 92782,
+    "test_interactions_of_new_users": 0.3662456079843073,
+    "test_interactions_with_new_items": 0.633900784000272,
+    "last_out_future_share": 0.4080637673190449,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 9060,
+    "test_users": 7927,
+    "users": 43860,
+    "items": 31299,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.008072927594184875,
+  "best_epoch": 75,
+  "epochs": 100,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 0.1497381952073839,
+      "ndcg@20": 0.004507911391556263
+    },
+    {
+      "epoch": 10,
+      "loss": 0.12760478125678168,
+      "ndcg@20": 0.005688497796654701
+    },
+    {
+      "epoch": 15,
+      "loss": 0.1233151223924425,
+      "ndcg@20": 0.0057569690980017185
+    },
+    {
+      "epoch": 20,
+      "loss": 0.12260675430297852,
+      "ndcg@20": 0.005996212363243103
+    },
+    {
+      "epoch": 25,
+      "loss": 0.12232500712076823,
+      "ndcg@20": 0.0059949615970253944
+    },
+    {
+      "epoch": 30,
+      "loss": 0.1221588028801812,
+      "ndcg@20": 0.007013277616351843
+    },
+    {
+      "epoch": 35,
+      "loss": 0.12150726318359376,
+      "ndcg@20": 0.007151831407099962
+    },
+    {
+      "epoch": 40,
+      "loss": 0.12079699834187825,
+      "ndcg@20": 0.00763417175039649
+    },
+    {
+      "epoch": 45,
+      "loss": 0.12030110889010959,
+      "ndcg@20": 0.006972263567149639
+    },
+    {
+      "epoch": 50,
+      "loss": 0.119827757941352,
+      "ndcg@20": 0.00702744210138917
+    },
+    {
+      "epoch": 55,
+      "loss": 0.11934725443522136,
+      "ndcg@20": 0.0071486919187009335
+    },
+    {
+      "epoch": 60,
+      "loss": 0.11910392973158095,
+      "ndcg@20": 0.007748872973024845
+    },
+    {
+      "epoch": 65,
+      "loss": 0.1189003520541721,
+      "ndcg@20": 0.007921261712908745
+    },
+    {
+      "epoch": 70,
+      "loss": 0.11859440273708767,
+      "ndcg@20": 0.007860232144594193
+    },
+    {
+      "epoch": 75,
+      "loss": 0.11816596984863281,
+      "ndcg@20": 0.008072927594184875
+    },
+    {
+      "epoch": 80,
+      "loss": 0.11804063585069445,
+      "ndcg@20": 0.006606134586036205
+    },
+    {
+      "epoch": 85,
+      "loss": 0.1179485109117296,
+      "ndcg@20": 0.006532734725624323
+    },
+    {
+      "epoch": 90,
+      "loss": 0.11774833467271593,
+      "ndcg@20": 0.00764424679800868
+    },
+    {
+      "epoch": 95,
+      "loss": 0.11756811141967774,
+      "ndcg@20": 0.007520125713199377
+    },
+    {
+      "epoch": 100,
+      "loss": 0.11752490997314453,
+      "ndcg@20": 0.007826295681297779
+    }
+  ],
+  "seconds": 170.26782955100134,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.01047054398804903,
+    "precision@10": 0.0010470544220879674,
+    "hit_rate@10": 0.01047054398804903,
+    "ndcg@10": 0.00541466660797596,
+    "mrr@10": 0.0038984203711152077,
+    "map@10": 0.0038984203711152077,
+    "recall@20": 0.017787309363484383,
+    "precision@20": 0.0008893655030988157,
+    "hit_rate@20": 0.017787309363484383,
+    "ndcg@20": 0.007239302154630423,
+    "mrr@20": 0.004386387765407562,
+    "map@20": 0.004386387765407562
+  }
+}

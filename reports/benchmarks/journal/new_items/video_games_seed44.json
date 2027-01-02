@@ -1,0 +1,184 @@
+{
+  "dataset": "prepared_video_games.parquet",
+  "seed": 44,
+  "encoder": "sentence-transformers/all-MiniLM-L6-v2",
+  "protocol": {
+    "split": "calendar date, new items; train before 2019-09-30, validation before 2021-05-11, test after; target is a user's last item of the period that no training interaction has, history everything before it",
+    "val_from": "2019-09-30",
+    "test_from": "2021-05-11",
+    "train_interactions": 337344,
+    "new_items_validation": 1747,
+    "new_items_test": 4002,
+    "test_interactions_with_new_items": 0.6883239765344099,
+    "ties": "fixed random order per user",
+    "val_users": 5000,
+    "test_users": 5601,
+    "selected_by": "validation NDCG@20",
+    "grid": [
+      0.0,
+      0.05,
+      0.1,
+      0.2,
+      0.4,
+      0.8
+    ]
+  },
+  "knowledge_graph": {
+    "MADE_BY": 0.5120031237602234,
+    "IN_GENRE": 0.5280098915100098,
+    "IN_DOMAIN": 0.7067647576332092,
+    "idf_power": 1.1463004350662231,
+    "length_power": 0.3701295256614685,
+    "history_power": 0.8968394994735718
+  },
+  "predicted_vectors": {
+    "penalty": 1.0,
+    "explained_on_held_out_items": 0.3374776090677142,
+    "new_items_with_a_neighbour": 0.9917541742324829
+  },
+  "weights": {
+    "S": [
+      1.0
+    ],
+    "E": [
+      1.0
+    ],
+    "K": [
+      1.0
+    ],
+    "C": [
+      1.0
+    ],
+    "S+E": [
+      0.800000011920929,
+      1.0
+    ],
+    "S+E+K": [
+      0.800000011920929,
+      0.800000011920929,
+      1.0
+    ],
+    "S+E+C": [
+      0.800000011920929,
+      1.0,
+      0.800000011920929
+    ],
+    "S+E+K+C": [
+      0.800000011920929,
+      0.800000011920929,
+      0.800000011920929,
+      1.0
+    ]
+  },
+  "validation_ndcg@20": {
+    "S": 0.0396137451171875,
+    "E": 0.0379995849609375,
+    "K": 0.039358837890625,
+    "C": 0.0229518310546875,
+    "S+E": 0.0422162353515625,
+    "S+E+K": 0.0543062255859375,
+    "S+E+C": 0.043845751953125,
+    "S+E+K+C": 0.0552855712890625
+  },
+  "results": {
+    "S": {
+      "ndcg@20": 0.024149911478161812,
+      "recall@20": 0.05409748259239421
+    },
+    "E": {
+      "ndcg@20": 0.018873492255806923,
+      "recall@20": 0.04534904481342617
+    },
+    "K": {
+      "ndcg@20": 0.0195277389138937,
+      "recall@20": 0.05177646848777004
+    },
+    "C": {
+      "ndcg@20": 0.008531778119504452,
+      "recall@20": 0.022138903767184432
+    },
+    "S+E": {
+      "ndcg@20": 0.024718105792999268,
+      "recall@20": 0.05516871987145153
+    },
+    "S+E+K": {
+      "ndcg@20": 0.0308208204805851,
+      "recall@20": 0.07052312087127299
+    },
+    "S+E+C": {
+      "ndcg@20": 0.024945441633462906,
+      "recall@20": 0.05606141760399928
+    },
+    "S+E+K+C": {
+      "ndcg@20": 0.03057200461626053,
+      "recall@20": 0.07016604177825388
+    },
+    "random": {
+      "ndcg@20": 0.001759879058226943,
+      "recall@20": 0.0049994648434221745
+    }
+  },
+  "paired_ndcg@20": [
+    {
+      "new": "S+E+K",
+      "reference": "S+E",
+      "ndcg@20_new": 0.03082081883576401,
+      "ndcg@20_reference": 0.02471810483257806,
+      "change": 0.24689247191567332,
+      "better": 267,
+      "worse": 155,
+      "p": 3.376336339891812e-07
+    },
+    {
+      "new": "S+E+C",
+      "reference": "S+E",
+      "ndcg@20_new": 0.02494544395004675,
+      "ndcg@20_reference": 0.02471810483257806,
+      "change": 0.009197271352658909,
+      "better": 150,
+      "worse": 142,
+      "p": 0.6005993018702646
+    },
+    {
+      "new": "S+E+K+C",
+      "reference": "S+E+C",
+      "ndcg@20_new": 0.030572003313971936,
+      "ndcg@20_reference": 0.02494544395004675,
+      "change": 0.22555458925454963,
+      "better": 250,
+      "worse": 152,
+      "p": 2.9090991904780132e-08
+    },
+    {
+      "new": "S+E+K+C",
+      "reference": "S+E",
+      "ndcg@20_new": 0.030572003313971936,
+      "ndcg@20_reference": 0.02471810483257806,
+      "change": 0.2368263473694201,
+      "better": 274,
+      "worse": 149,
+      "p": 1.7013386968030617e-07
+    },
+    {
+      "new": "S+E+K+C",
+      "reference": "C",
+      "ndcg@20_new": 0.030572003313971936,
+      "ndcg@20_reference": 0.008531778771480137,
+      "change": 2.583309428529421,
+      "better": 372,
+      "worse": 92,
+      "p": 5.58924742764759e-35
+    },
+    {
+      "new": "S+E+K+C",
+      "reference": "K",
+      "ndcg@20_new": 0.030572003313971936,
+      "ndcg@20_reference": 0.01952773746827355,
+      "change": 0.5655681239898813,
+      "better": 310,
+      "worse": 180,
+      "p": 1.2452898048611057e-12
+    }
+  ],
+  "seconds": 27.82000548099859
+}

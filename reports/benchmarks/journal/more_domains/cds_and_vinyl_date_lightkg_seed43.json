@@ -1,0 +1,145 @@
+{
+  "domain": "cds_and_vinyl_date",
+  "dataset": "prepared_cds_and_vinyl.parquet",
+  "model": "lightkg",
+  "seed": 43,
+  "config": {
+    "dim": 128,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.4,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2016-12-18, validation before 2018-10-15, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2016-12-18",
+    "test_from": "2018-10-15",
+    "last_day": "2023-08-04",
+    "train_interactions": 273797,
+    "val_interactions": 34243,
+    "test_interactions": 34264,
+    "test_interactions_of_new_users": 0.5480971281811814,
+    "test_interactions_with_new_items": 0.3083828468096099,
+    "last_out_future_share": 0.34376959310941746,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 3712,
+    "test_users": 2469,
+    "users": 13772,
+    "items": 13569,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.023850182071328163,
+  "best_epoch": 40,
+  "epochs": 65,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 1.4657507369767373,
+      "ndcg@20": 0.006888652220368385
+    },
+    {
+      "epoch": 10,
+      "loss": 1.2078556800956157,
+      "ndcg@20": 0.007415902800858021
+    },
+    {
+      "epoch": 15,
+      "loss": 0.992609280258862,
+      "ndcg@20": 0.018968718126416206
+    },
+    {
+      "epoch": 20,
+      "loss": 0.9396896362304688,
+      "ndcg@20": 0.02082463912665844
+    },
+    {
+      "epoch": 25,
+      "loss": 0.9106010323140159,
+      "ndcg@20": 0.0214969664812088
+    },
+    {
+      "epoch": 30,
+      "loss": 0.8898313721614097,
+      "ndcg@20": 0.021812014281749725
+    },
+    {
+      "epoch": 35,
+      "loss": 0.8734138261026411,
+      "ndcg@20": 0.02255144529044628
+    },
+    {
+      "epoch": 40,
+      "loss": 0.8600778722051364,
+      "ndcg@20": 0.023850182071328163
+    },
+    {
+      "epoch": 45,
+      "loss": 0.8494198927238806,
+      "ndcg@20": 0.022937621921300888
+    },
+    {
+      "epoch": 50,
+      "loss": 0.8405126884802064,
+      "ndcg@20": 0.022968532517552376
+    },
+    {
+      "epoch": 55,
+      "loss": 0.8337142147235016,
+      "ndcg@20": 0.023233924061059952
+    },
+    {
+      "epoch": 60,
+      "loss": 0.8274529869876691,
+      "ndcg@20": 0.023205578327178955
+    },
+    {
+      "epoch": 65,
+      "loss": 0.8220357752558011,
+      "ndcg@20": 0.023442909121513367
+    }
+  ],
+  "seconds": 174.1915395320002,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.015390846878290176,
+    "precision@10": 0.001539084711112082,
+    "hit_rate@10": 0.015390846878290176,
+    "ndcg@10": 0.007832837291061878,
+    "mrr@10": 0.005538840778172016,
+    "map@10": 0.005538840778172016,
+    "recall@20": 0.0283515602350235,
+    "precision@20": 0.0014175779651850462,
+    "hit_rate@20": 0.0283515602350235,
+    "ndcg@20": 0.011095840483903885,
+    "mrr@20": 0.006425798404961824,
+    "map@20": 0.006425798404961824
+  },
+  "relation_scales": {
+    "item>user": 4.377622127532959,
+    "user>item": 4.466494083404541,
+    "DIRECTED_BY entity>item": 0.0031591388396918774,
+    "DIRECTED_BY item>entity": 0.0022015664726495743,
+    "STARS entity>item": 2.025519371032715,
+    "STARS item>entity": 0.8914924263954163,
+    "WRITTEN_BY entity>item": 0.01910691149532795,
+    "WRITTEN_BY item>entity": 0.007971803657710552,
+    "PERFORMED_BY entity>item": 3.6416168212890625,
+    "PERFORMED_BY item>entity": 3.9655818939208984,
+    "MADE_BY entity>item": 3.6230521202087402,
+    "MADE_BY item>entity": 3.9458930492401123,
+    "IN_GENRE entity>item": 3.4407882690429688,
+    "IN_GENRE item>entity": 3.588263750076294,
+    "IN_DOMAIN entity>item": 2.3695194721221924,
+    "IN_DOMAIN item>entity": 0.8164169788360596
+  }
+}

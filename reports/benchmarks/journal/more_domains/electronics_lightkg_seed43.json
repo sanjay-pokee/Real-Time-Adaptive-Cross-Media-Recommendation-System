@@ -1,0 +1,108 @@
+{
+  "domain": "electronics",
+  "dataset": "prepared_electronics.parquet",
+  "model": "lightkg",
+  "seed": 43,
+  "config": {
+    "dim": 64,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.4,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "chronological per user; last 2 positives test, previous 1 validation, rest train",
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 49914,
+    "users": 50000,
+    "items": 42617,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.019200971350073814,
+  "best_epoch": 20,
+  "epochs": 45,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 1.4460820551518794,
+      "ndcg@20": 0.008975435979664326
+    },
+    {
+      "epoch": 10,
+      "loss": 1.2803319117406031,
+      "ndcg@20": 0.015009856782853603
+    },
+    {
+      "epoch": 15,
+      "loss": 1.0159225997391281,
+      "ndcg@20": 0.01658172905445099
+    },
+    {
+      "epoch": 20,
+      "loss": 0.8947085934085446,
+      "ndcg@20": 0.019200971350073814
+    },
+    {
+      "epoch": 25,
+      "loss": 0.840334965632512,
+      "ndcg@20": 0.018793944269418716
+    },
+    {
+      "epoch": 30,
+      "loss": 0.8157032786549389,
+      "ndcg@20": 0.019186455756425858
+    },
+    {
+      "epoch": 35,
+      "loss": 0.8012255688647291,
+      "ndcg@20": 0.018747983500361443
+    },
+    {
+      "epoch": 40,
+      "loss": 0.7913608150882321,
+      "ndcg@20": 0.018007954582571983
+    },
+    {
+      "epoch": 45,
+      "loss": 0.7849108822695858,
+      "ndcg@20": 0.01762029342353344
+    }
+  ],
+  "seconds": 203.3043827069996,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.01970389112830162,
+    "precision@10": 0.003922746982425451,
+    "hit_rate@10": 0.03790519759058952,
+    "ndcg@10": 0.012051481753587723,
+    "mrr@10": 0.013436309061944485,
+    "map@10": 0.0069958302192389965,
+    "recall@20": 0.030472412705421448,
+    "precision@20": 0.0030322156380861998,
+    "hit_rate@20": 0.05791962146759033,
+    "ndcg@20": 0.015367267653346062,
+    "mrr@20": 0.014802846126258373,
+    "map@20": 0.007781879510730505
+  },
+  "relation_scales": {
+    "item>user": 5.915589809417725,
+    "user>item": 5.984275817871094,
+    "MADE_BY entity>item": 4.0416741371154785,
+    "MADE_BY item>entity": 3.872774600982666,
+    "IN_GENRE entity>item": 4.589924335479736,
+    "IN_GENRE item>entity": 4.318000316619873,
+    "IN_DOMAIN entity>item": 3.368227481842041,
+    "IN_DOMAIN item>entity": 3.0869901180267334
+  }
+}

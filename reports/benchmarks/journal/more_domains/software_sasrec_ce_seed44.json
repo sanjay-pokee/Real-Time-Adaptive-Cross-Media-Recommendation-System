@@ -1,0 +1,108 @@
+{
+  "domain": "software",
+  "dataset": "prepared_software.parquet",
+  "model": "sasrec_ce",
+  "seed": 44,
+  "config": {
+    "dim": 128,
+    "learning_rate": 0.001,
+    "batch_size": 128,
+    "weight_decay": 0.0,
+    "dropout": 0.2,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 100,
+    "eval_every": 2,
+    "patience": 5,
+    "seed": 44
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "chronological per user; last 2 positives test, previous 1 validation, rest train",
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 16316,
+    "users": 16316,
+    "items": 3779,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.1643131524324417,
+  "best_epoch": 12,
+  "epochs": 22,
+  "curve": [
+    {
+      "epoch": 2,
+      "loss": 6.60142707824707,
+      "ndcg@20": 0.11806493997573853
+    },
+    {
+      "epoch": 4,
+      "loss": 6.071483612060547,
+      "ndcg@20": 0.14607708156108856
+    },
+    {
+      "epoch": 6,
+      "loss": 5.866755962371826,
+      "ndcg@20": 0.15779392421245575
+    },
+    {
+      "epoch": 8,
+      "loss": 5.746608257293701,
+      "ndcg@20": 0.16009220480918884
+    },
+    {
+      "epoch": 10,
+      "loss": 5.658925533294678,
+      "ndcg@20": 0.16055186092853546
+    },
+    {
+      "epoch": 12,
+      "loss": 5.591430187225342,
+      "ndcg@20": 0.1643131524324417
+    },
+    {
+      "epoch": 14,
+      "loss": 5.5329999923706055,
+      "ndcg@20": 0.16299398243427277
+    },
+    {
+      "epoch": 16,
+      "loss": 5.484472751617432,
+      "ndcg@20": 0.1629435122013092
+    },
+    {
+      "epoch": 18,
+      "loss": 5.439894676208496,
+      "ndcg@20": 0.1610831469297409
+    },
+    {
+      "epoch": 20,
+      "loss": 5.404458522796631,
+      "ndcg@20": 0.15826722979545593
+    },
+    {
+      "epoch": 22,
+      "loss": 5.3686909675598145,
+      "ndcg@20": 0.15962722897529602
+    }
+  ],
+  "seconds": 29.9115051459994,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.2109585702419281,
+    "precision@10": 0.04216720163822174,
+    "hit_rate@10": 0.35186320543289185,
+    "ndcg@10": 0.14274142682552338,
+    "mrr@10": 0.15936560928821564,
+    "map@10": 0.09563902765512466,
+    "recall@20": 0.29939937591552734,
+    "precision@20": 0.029921552166342735,
+    "hit_rate@20": 0.4740745425224304,
+    "ndcg@20": 0.17000532150268555,
+    "mrr@20": 0.16775310039520264,
+    "map@20": 0.10352017730474472
+  }
+}

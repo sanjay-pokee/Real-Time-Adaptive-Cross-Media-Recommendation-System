@@ -1,0 +1,113 @@
+{
+  "domain": "electronics",
+  "dataset": "prepared_electronics.parquet",
+  "model": "bpr_mf",
+  "seed": 44,
+  "config": {
+    "dim": 256,
+    "learning_rate": 0.005,
+    "batch_size": 4096,
+    "weight_decay": 0.01,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 44
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "chronological per user; last 2 positives test, previous 1 validation, rest train",
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 49914,
+    "users": 50000,
+    "items": 42617,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.015586059540510178,
+  "best_epoch": 35,
+  "epochs": 60,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 0.296348785186981,
+      "ndcg@20": 0.007936523295938969
+    },
+    {
+      "epoch": 10,
+      "loss": 0.2587097274673569,
+      "ndcg@20": 0.011032383888959885
+    },
+    {
+      "epoch": 15,
+      "loss": 0.25012049641642536,
+      "ndcg@20": 0.012121574021875858
+    },
+    {
+      "epoch": 20,
+      "loss": 0.2472343178062172,
+      "ndcg@20": 0.013559709303081036
+    },
+    {
+      "epoch": 25,
+      "loss": 0.24612725531304633,
+      "ndcg@20": 0.014668704010546207
+    },
+    {
+      "epoch": 30,
+      "loss": 0.2456461766383031,
+      "ndcg@20": 0.014110144227743149
+    },
+    {
+      "epoch": 35,
+      "loss": 0.24487149965513003,
+      "ndcg@20": 0.015586059540510178
+    },
+    {
+      "epoch": 40,
+      "loss": 0.24425930743450885,
+      "ndcg@20": 0.01412279810756445
+    },
+    {
+      "epoch": 45,
+      "loss": 0.24374717765754753,
+      "ndcg@20": 0.015033509582281113
+    },
+    {
+      "epoch": 50,
+      "loss": 0.24294457068810096,
+      "ndcg@20": 0.013828028924763203
+    },
+    {
+      "epoch": 55,
+      "loss": 0.24276600017414227,
+      "ndcg@20": 0.014892660081386566
+    },
+    {
+      "epoch": 60,
+      "loss": 0.2423925866613855,
+      "ndcg@20": 0.014928246848285198
+    }
+  ],
+  "seconds": 95.6332670740012,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.013403053395450115,
+    "precision@10": 0.0026625795289874077,
+    "hit_rate@10": 0.025764314457774162,
+    "ndcg@10": 0.008089871145784855,
+    "mrr@10": 0.00898372195661068,
+    "map@10": 0.004660436417907476,
+    "recall@20": 0.022178146988153458,
+    "precision@20": 0.0022057939786463976,
+    "hit_rate@20": 0.04177184775471687,
+    "ndcg@20": 0.010783799923956394,
+    "mrr@20": 0.010064153000712395,
+    "map@20": 0.0053062234073877335
+  }
+}

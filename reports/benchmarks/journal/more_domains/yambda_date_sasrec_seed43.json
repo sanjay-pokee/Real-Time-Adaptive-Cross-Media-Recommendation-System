@@ -1,0 +1,172 @@
+{
+  "domain": "yambda_date",
+  "dataset": "prepared_yambda.parquet",
+  "model": "sasrec",
+  "seed": 43,
+  "config": {
+    "dim": 128,
+    "learning_rate": 0.001,
+    "batch_size": 128,
+    "weight_decay": 0.0,
+    "dropout": 0.5,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 100,
+    "eval_every": 2,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 1970-09-16, validation before 1970-10-08, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "1970-09-16",
+    "test_from": "1970-10-08",
+    "last_day": "1970-10-28",
+    "train_interactions": 492783,
+    "val_interactions": 62741,
+    "test_interactions": 62342,
+    "test_interactions_of_new_users": 0.16662923871547272,
+    "test_interactions_with_new_items": 0.1396427609038765,
+    "last_out_future_share": 0.11179020378598192,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 4513,
+    "test_users": 4458,
+    "users": 6203,
+    "items": 32250,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.018471527844667435,
+  "best_epoch": 34,
+  "epochs": 44,
+  "curve": [
+    {
+      "epoch": 2,
+      "loss": 1.1587138175964355,
+      "ndcg@20": 0.009382359683513641
+    },
+    {
+      "epoch": 4,
+      "loss": 1.0962396462758381,
+      "ndcg@20": 0.00887677725404501
+    },
+    {
+      "epoch": 6,
+      "loss": 1.023868481318156,
+      "ndcg@20": 0.010066157206892967
+    },
+    {
+      "epoch": 8,
+      "loss": 0.9491719404856364,
+      "ndcg@20": 0.009537717327475548
+    },
+    {
+      "epoch": 10,
+      "loss": 0.8601571718851725,
+      "ndcg@20": 0.010472504422068596
+    },
+    {
+      "epoch": 12,
+      "loss": 0.775564432144165,
+      "ndcg@20": 0.011240405961871147
+    },
+    {
+      "epoch": 14,
+      "loss": 0.699965238571167,
+      "ndcg@20": 0.011587980203330517
+    },
+    {
+      "epoch": 16,
+      "loss": 0.6308323542277018,
+      "ndcg@20": 0.011334795504808426
+    },
+    {
+      "epoch": 18,
+      "loss": 0.5706485509872437,
+      "ndcg@20": 0.013108763843774796
+    },
+    {
+      "epoch": 20,
+      "loss": 0.5127211809158325,
+      "ndcg@20": 0.013184614479541779
+    },
+    {
+      "epoch": 22,
+      "loss": 0.46653274695078534,
+      "ndcg@20": 0.014298932626843452
+    },
+    {
+      "epoch": 24,
+      "loss": 0.42563756306966144,
+      "ndcg@20": 0.013986250385642052
+    },
+    {
+      "epoch": 26,
+      "loss": 0.3900165557861328,
+      "ndcg@20": 0.014727470465004444
+    },
+    {
+      "epoch": 28,
+      "loss": 0.3590469757715861,
+      "ndcg@20": 0.016577161848545074
+    },
+    {
+      "epoch": 30,
+      "loss": 0.3313457767168681,
+      "ndcg@20": 0.017488406971096992
+    },
+    {
+      "epoch": 32,
+      "loss": 0.310743769009908,
+      "ndcg@20": 0.01821606047451496
+    },
+    {
+      "epoch": 34,
+      "loss": 0.2910526593526204,
+      "ndcg@20": 0.018471527844667435
+    },
+    {
+      "epoch": 36,
+      "loss": 0.2718657652537028,
+      "ndcg@20": 0.016427617520093918
+    },
+    {
+      "epoch": 38,
+      "loss": 0.261696716149648,
+      "ndcg@20": 0.017446566373109818
+    },
+    {
+      "epoch": 40,
+      "loss": 0.2454267938931783,
+      "ndcg@20": 0.01762540079653263
+    },
+    {
+      "epoch": 42,
+      "loss": 0.23412136236826578,
+      "ndcg@20": 0.016960300505161285
+    },
+    {
+      "epoch": 44,
+      "loss": 0.2247253656387329,
+      "ndcg@20": 0.016826514154672623
+    }
+  ],
+  "seconds": 27.535186705000342,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.020861372351646423,
+    "precision@10": 0.0020861374214291573,
+    "hit_rate@10": 0.020861372351646423,
+    "ndcg@10": 0.010075711645185947,
+    "mrr@10": 0.006830328609794378,
+    "map@10": 0.006830328609794378,
+    "recall@20": 0.03207716345787048,
+    "precision@20": 0.0016038581961765885,
+    "hit_rate@20": 0.03207716345787048,
+    "ndcg@20": 0.01290581002831459,
+    "mrr@20": 0.007604962680488825,
+    "map@20": 0.007604962680488825
+  }
+}

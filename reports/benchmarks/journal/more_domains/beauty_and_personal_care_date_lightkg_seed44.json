@@ -1,0 +1,122 @@
+{
+  "domain": "beauty_and_personal_care_date",
+  "dataset": "prepared_beauty_and_personal_care.parquet",
+  "model": "lightkg",
+  "seed": 44,
+  "config": {
+    "dim": 64,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 3,
+    "negatives": 1,
+    "contrast": 0.4,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 44
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2022-10-22, validation before 2023-01-10, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2022-10-22",
+    "test_from": "2023-01-10",
+    "last_day": "2023-08-27",
+    "train_interactions": 735196,
+    "val_interactions": 92382,
+    "test_interactions": 92782,
+    "test_interactions_of_new_users": 0.3662456079843073,
+    "test_interactions_with_new_items": 0.633900784000272,
+    "last_out_future_share": 0.4080637673190449,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 9060,
+    "test_users": 7927,
+    "users": 43860,
+    "items": 31299,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.011551884934306145,
+  "best_epoch": 25,
+  "epochs": 50,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 1.3289546542697483,
+      "ndcg@20": 0.006761025637388229
+    },
+    {
+      "epoch": 10,
+      "loss": 1.0128165351019964,
+      "ndcg@20": 0.009101790376007557
+    },
+    {
+      "epoch": 15,
+      "loss": 0.9358757866753472,
+      "ndcg@20": 0.010399241000413895
+    },
+    {
+      "epoch": 20,
+      "loss": 0.8733522203233507,
+      "ndcg@20": 0.011177971959114075
+    },
+    {
+      "epoch": 25,
+      "loss": 0.8352079603407118,
+      "ndcg@20": 0.011551884934306145
+    },
+    {
+      "epoch": 30,
+      "loss": 0.8166886223687067,
+      "ndcg@20": 0.011500067077577114
+    },
+    {
+      "epoch": 35,
+      "loss": 0.8070966084798177,
+      "ndcg@20": 0.010811337269842625
+    },
+    {
+      "epoch": 40,
+      "loss": 0.8020615471733941,
+      "ndcg@20": 0.010160190053284168
+    },
+    {
+      "epoch": 45,
+      "loss": 0.7995878431532119,
+      "ndcg@20": 0.008005304262042046
+    },
+    {
+      "epoch": 50,
+      "loss": 0.7995713975694444,
+      "ndcg@20": 0.00803715456277132
+    }
+  ],
+  "seconds": 336.6536459900017,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.013498171232640743,
+    "precision@10": 0.0013498170301318169,
+    "hit_rate@10": 0.013498171232640743,
+    "ndcg@10": 0.0065676565282046795,
+    "mrr@10": 0.0045053474605083466,
+    "map@10": 0.0045053474605083466,
+    "recall@20": 0.023211807012557983,
+    "precision@20": 0.0011605904437601566,
+    "hit_rate@20": 0.023211807012557983,
+    "ndcg@20": 0.008986109867691994,
+    "mrr@20": 0.005149000324308872,
+    "map@20": 0.005149000324308872
+  },
+  "relation_scales": {
+    "item>user": 6.151434898376465,
+    "user>item": 6.13206148147583,
+    "MADE_BY entity>item": 4.295797348022461,
+    "MADE_BY item>entity": 5.2500319480896,
+    "IN_GENRE entity>item": 4.53297758102417,
+    "IN_GENRE item>entity": 5.025257110595703,
+    "IN_DOMAIN entity>item": 1.612954020500183,
+    "IN_DOMAIN item>entity": 0.720337986946106
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "domain": "sports_and_outdoors_date",
+  "dataset": "prepared_sports_and_outdoors.parquet",
+  "model": "lightkg",
+  "seed": 44,
+  "config": {
+    "dim": 64,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 44
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2021-03-24, validation before 2022-06-22, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2021-03-24",
+    "test_from": "2022-06-22",
+    "last_day": "2023-09-03",
+    "train_interactions": 273266,
+    "val_interactions": 34160,
+    "test_interactions": 34232,
+    "test_interactions_of_new_users": 0.5978324374853938,
+    "test_interactions_with_new_items": 0.408876298394712,
+    "last_out_future_share": 0.34598103851616,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 5387,
+    "users": 46625,
+    "items": 38589,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.009672708809375763,
+  "best_epoch": 75,
+  "epochs": 100,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 0.6006825575188025,
+      "ndcg@20": 0.0033252770081162453
+    },
+    {
+      "epoch": 10,
+      "loss": 0.4567312269068476,
+      "ndcg@20": 0.005551782436668873
+    },
+    {
+      "epoch": 15,
+      "loss": 0.35806846618652344,
+      "ndcg@20": 0.0064875343814492226
+    },
+    {
+      "epoch": 20,
+      "loss": 0.2875642349470907,
+      "ndcg@20": 0.0068202270194888115
+    },
+    {
+      "epoch": 25,
+      "loss": 0.2498904840270085,
+      "ndcg@20": 0.006800623144954443
+    },
+    {
+      "epoch": 30,
+      "loss": 0.21558394360898145,
+      "ndcg@20": 0.007308029104024172
+    },
+    {
+      "epoch": 35,
+      "loss": 0.18464492683980002,
+      "ndcg@20": 0.00745003204792738
+    },
+    {
+      "epoch": 40,
+      "loss": 0.16267520278247435,
+      "ndcg@20": 0.008341120555996895
+    },
+    {
+      "epoch": 45,
+      "loss": 0.14188397820316143,
+      "ndcg@20": 0.008479761891067028
+    },
+    {
+      "epoch": 50,
+      "loss": 0.12225445704673653,
+      "ndcg@20": 0.008422406390309334
+    },
+    {
+      "epoch": 55,
+      "loss": 0.10456520763795767,
+      "ndcg@20": 0.00895694550126791
+    },
+    {
+      "epoch": 60,
+      "loss": 0.08845307933750438,
+      "ndcg@20": 0.00930526852607727
+    },
+    {
+      "epoch": 65,
+      "loss": 0.07718509702540155,
+      "ndcg@20": 0.009411469101905823
+    },
+    {
+      "epoch": 70,
+      "loss": 0.06672850651527519,
+      "ndcg@20": 0.009622098878026009
+    },
+    {
+      "epoch": 75,
+      "loss": 0.05609314121417145,
+      "ndcg@20": 0.009672708809375763
+    },
+    {
+      "epoch": 80,
+      "loss": 0.04942586884569766,
+      "ndcg@20": 0.008995454758405685
+    },
+    {
+      "epoch": 85,
+      "loss": 0.04251866909995008,
+      "ndcg@20": 0.00940148439258337
+    },
+    {
+      "epoch": 90,
+      "loss": 0.03685181888181772,
+      "ndcg@20": 0.00902682263404131
+    },
+    {
+      "epoch": 95,
+      "loss": 0.032846233738002495,
+      "ndcg@20": 0.009050589986145496
+    },
+    {
+      "epoch": 100,
+      "loss": 0.028466635675572637,
+      "ndcg@20": 0.008998221717774868
+    }
+  ],
+  "seconds": 112.04589438699986,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.011509188450872898,
+    "precision@10": 0.0011509188916534185,
+    "hit_rate@10": 0.011509188450872898,
+    "ndcg@10": 0.006062942557036877,
+    "mrr@10": 0.00442644115537405,
+    "map@10": 0.00442644115537405,
+    "recall@20": 0.01800631172955036,
+    "precision@20": 0.000900315644685179,
+    "hit_rate@20": 0.01800631172955036,
+    "ndcg@20": 0.007690278347581625,
+    "mrr@20": 0.004864947870373726,
+    "map@20": 0.004864947870373726
+  },
+  "relation_scales": {
+    "item>user": 5.660122394561768,
+    "user>item": 5.546906471252441,
+    "MADE_BY entity>item": 6.131293296813965,
+    "MADE_BY item>entity": 6.147699356079102,
+    "IN_GENRE entity>item": 5.9728169441223145,
+    "IN_GENRE item>entity": 5.869832992553711,
+    "IN_DOMAIN entity>item": 3.985222101211548,
+    "IN_DOMAIN item>entity": 2.109365463256836
+  }
+}

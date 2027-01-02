@@ -1,0 +1,88 @@
+{
+  "domain": "books",
+  "dataset": "prepared_books.parquet",
+  "model": "bpr_mf",
+  "seed": 43,
+  "config": {
+    "dim": 256,
+    "learning_rate": 0.005,
+    "batch_size": 4096,
+    "weight_decay": 0.003,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "chronological per user; last 2 positives test, previous 1 validation, rest train",
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 49890,
+    "users": 50000,
+    "items": 72356,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.0382598377764225,
+  "best_epoch": 10,
+  "epochs": 35,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 0.12027938277633102,
+      "ndcg@20": 0.03138130158185959
+    },
+    {
+      "epoch": 10,
+      "loss": 0.1048189406532319,
+      "ndcg@20": 0.0382598377764225
+    },
+    {
+      "epoch": 15,
+      "loss": 0.10293287897306215,
+      "ndcg@20": 0.03704466670751572
+    },
+    {
+      "epoch": 20,
+      "loss": 0.10460126743395141,
+      "ndcg@20": 0.034842804074287415
+    },
+    {
+      "epoch": 25,
+      "loss": 0.10501687320662134,
+      "ndcg@20": 0.03318892791867256
+    },
+    {
+      "epoch": 30,
+      "loss": 0.10455454131703318,
+      "ndcg@20": 0.032030992209911346
+    },
+    {
+      "epoch": 35,
+      "loss": 0.10417559902363843,
+      "ndcg@20": 0.0304301455616951
+    }
+  ],
+  "seconds": 121.93106373800401,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.034014832228422165,
+    "precision@10": 0.006760874297469854,
+    "hit_rate@10": 0.059671275317668915,
+    "ndcg@10": 0.021410508081316948,
+    "mrr@10": 0.02290104143321514,
+    "map@10": 0.01351089496165514,
+    "recall@20": 0.052565645426511765,
+    "precision@20": 0.0052214874885976315,
+    "hit_rate@20": 0.09077971428632736,
+    "ndcg@20": 0.027111785486340523,
+    "mrr@20": 0.025019077584147453,
+    "map@20": 0.014972173608839512
+  }
+}

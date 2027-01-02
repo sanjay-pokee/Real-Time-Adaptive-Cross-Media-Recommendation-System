@@ -1,0 +1,127 @@
+{
+  "domain": "books_date",
+  "dataset": "prepared_books.parquet",
+  "model": "bpr_mf",
+  "seed": 43,
+  "config": {
+    "dim": 64,
+    "learning_rate": 0.005,
+    "batch_size": 4096,
+    "weight_decay": 0.003,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2020-05-10, validation before 2021-08-29, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2020-05-10",
+    "test_from": "2021-08-29",
+    "last_day": "2023-07-26",
+    "train_interactions": 915162,
+    "val_interactions": 114356,
+    "test_interactions": 114578,
+    "test_interactions_of_new_users": 0.27878824905304683,
+    "test_interactions_with_new_items": 0.715265928480668,
+    "last_out_future_share": 0.2961256083784646,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 10000,
+    "test_users": 8621,
+    "users": 48047,
+    "items": 62614,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.012690883129835129,
+  "best_epoch": 40,
+  "epochs": 65,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 0.15721733229500906,
+      "ndcg@20": 0.009014260955154896
+    },
+    {
+      "epoch": 10,
+      "loss": 0.10972427470343453,
+      "ndcg@20": 0.009397891350090504
+    },
+    {
+      "epoch": 15,
+      "loss": 0.10427169288907732,
+      "ndcg@20": 0.009350115433335304
+    },
+    {
+      "epoch": 20,
+      "loss": 0.10202057021004814,
+      "ndcg@20": 0.010963386856019497
+    },
+    {
+      "epoch": 25,
+      "loss": 0.10078400373458862,
+      "ndcg@20": 0.011146838776767254
+    },
+    {
+      "epoch": 30,
+      "loss": 0.09943384783608573,
+      "ndcg@20": 0.010320085100829601
+    },
+    {
+      "epoch": 35,
+      "loss": 0.09863154377256121,
+      "ndcg@20": 0.01184896845370531
+    },
+    {
+      "epoch": 40,
+      "loss": 0.09781393834522792,
+      "ndcg@20": 0.012690883129835129
+    },
+    {
+      "epoch": 45,
+      "loss": 0.09714385441371373,
+      "ndcg@20": 0.012361694127321243
+    },
+    {
+      "epoch": 50,
+      "loss": 0.09664742435727801,
+      "ndcg@20": 0.01168325636535883
+    },
+    {
+      "epoch": 55,
+      "loss": 0.09639676128114973,
+      "ndcg@20": 0.011663726530969143
+    },
+    {
+      "epoch": 60,
+      "loss": 0.09592468397957939,
+      "ndcg@20": 0.012169119901955128
+    },
+    {
+      "epoch": 65,
+      "loss": 0.09585390772138323,
+      "ndcg@20": 0.011698142625391483
+    }
+  ],
+  "seconds": 91.90745411100215,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.01426748652011156,
+    "precision@10": 0.0014267486985772848,
+    "hit_rate@10": 0.01426748652011156,
+    "ndcg@10": 0.006885805632919073,
+    "mrr@10": 0.004689361434429884,
+    "map@10": 0.004689361434429884,
+    "recall@20": 0.024823106825351715,
+    "precision@20": 0.0012411554343998432,
+    "hit_rate@20": 0.024823106825351715,
+    "ndcg@20": 0.00952545739710331,
+    "mrr@20": 0.0053987349383533,
+    "map@20": 0.0053987349383533
+  }
+}

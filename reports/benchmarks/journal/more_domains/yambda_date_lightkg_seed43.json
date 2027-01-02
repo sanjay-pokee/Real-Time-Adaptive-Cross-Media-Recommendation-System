@@ -1,0 +1,165 @@
+{
+  "domain": "yambda_date",
+  "dataset": "prepared_yambda.parquet",
+  "model": "lightkg",
+  "seed": 43,
+  "config": {
+    "dim": 64,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 2,
+    "negatives": 1,
+    "contrast": 0.0,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 43
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 1970-09-16, validation before 1970-10-08, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "1970-09-16",
+    "test_from": "1970-10-08",
+    "last_day": "1970-10-28",
+    "train_interactions": 492783,
+    "val_interactions": 62741,
+    "test_interactions": 62342,
+    "test_interactions_of_new_users": 0.16662923871547272,
+    "test_interactions_with_new_items": 0.1396427609038765,
+    "last_out_future_share": 0.11179020378598192,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 4513,
+    "test_users": 4458,
+    "users": 6203,
+    "items": 32250,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.015161052346229553,
+  "best_epoch": 70,
+  "epochs": 95,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 0.36524900326058884,
+      "ndcg@20": 0.008381214924156666
+    },
+    {
+      "epoch": 10,
+      "loss": 0.2784955363628293,
+      "ndcg@20": 0.00985591672360897
+    },
+    {
+      "epoch": 15,
+      "loss": 0.2104286635217588,
+      "ndcg@20": 0.010753191076219082
+    },
+    {
+      "epoch": 20,
+      "loss": 0.180035520191035,
+      "ndcg@20": 0.011461256071925163
+    },
+    {
+      "epoch": 25,
+      "loss": 0.16347323961494384,
+      "ndcg@20": 0.011730768717825413
+    },
+    {
+      "epoch": 30,
+      "loss": 0.14753929642606373,
+      "ndcg@20": 0.013408109545707703
+    },
+    {
+      "epoch": 35,
+      "loss": 0.13160045875990686,
+      "ndcg@20": 0.01264212466776371
+    },
+    {
+      "epoch": 40,
+      "loss": 0.12020415313972914,
+      "ndcg@20": 0.012963404878973961
+    },
+    {
+      "epoch": 45,
+      "loss": 0.10740550490450268,
+      "ndcg@20": 0.012824347242712975
+    },
+    {
+      "epoch": 50,
+      "loss": 0.09705485194182593,
+      "ndcg@20": 0.013603121042251587
+    },
+    {
+      "epoch": 55,
+      "loss": 0.08673037379241187,
+      "ndcg@20": 0.013543912209570408
+    },
+    {
+      "epoch": 60,
+      "loss": 0.07694886735648163,
+      "ndcg@20": 0.01414364855736494
+    },
+    {
+      "epoch": 65,
+      "loss": 0.0687649309142562,
+      "ndcg@20": 0.013692274689674377
+    },
+    {
+      "epoch": 70,
+      "loss": 0.06093254168171528,
+      "ndcg@20": 0.015161052346229553
+    },
+    {
+      "epoch": 75,
+      "loss": 0.052878734494043775,
+      "ndcg@20": 0.014237089082598686
+    },
+    {
+      "epoch": 80,
+      "loss": 0.047048785469748756,
+      "ndcg@20": 0.01396305300295353
+    },
+    {
+      "epoch": 85,
+      "loss": 0.041523129486840615,
+      "ndcg@20": 0.013928036205470562
+    },
+    {
+      "epoch": 90,
+      "loss": 0.03666592826527997,
+      "ndcg@20": 0.013306120410561562
+    },
+    {
+      "epoch": 95,
+      "loss": 0.0338431192823678,
+      "ndcg@20": 0.013705096207559109
+    }
+  ],
+  "seconds": 126.26413696899908,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.014356213621795177,
+    "precision@10": 0.0014356212923303246,
+    "hit_rate@10": 0.014356213621795177,
+    "ndcg@10": 0.007200753781944513,
+    "mrr@10": 0.005080576054751873,
+    "map@10": 0.005080576054751873,
+    "recall@20": 0.026469267904758453,
+    "precision@20": 0.0013234635116532445,
+    "hit_rate@20": 0.026469267904758453,
+    "ndcg@20": 0.010250761173665524,
+    "mrr@20": 0.0059123896062374115,
+    "map@20": 0.0059123896062374115
+  },
+  "relation_scales": {
+    "item>user": 7.334639072418213,
+    "user>item": 7.292760372161865,
+    "PERFORMED_BY entity>item": 7.828722953796387,
+    "PERFORMED_BY item>entity": 7.537370204925537,
+    "PART_OF entity>item": 7.142526149749756,
+    "PART_OF item>entity": 5.803884983062744
+  }
+}

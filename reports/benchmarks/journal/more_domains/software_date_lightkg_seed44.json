@@ -1,0 +1,167 @@
+{
+  "domain": "software_date",
+  "dataset": "prepared_software.parquet",
+  "model": "lightkg",
+  "seed": 44,
+  "config": {
+    "dim": 64,
+    "learning_rate": 0.001,
+    "batch_size": 4096,
+    "weight_decay": 1e-05,
+    "dropout": 0.0,
+    "layers": 3,
+    "negatives": 1,
+    "contrast": 0.4,
+    "max_len": 50,
+    "max_epochs": 300,
+    "eval_every": 5,
+    "patience": 5,
+    "seed": 44
+  },
+  "tuned_at_seed": 42,
+  "protocol": {
+    "split": "calendar date; train before 2019-08-28, validation before 2020-10-14, test after; target is a user's last item of the period, history everything before it",
+    "val_from": "2019-08-28",
+    "test_from": "2020-10-14",
+    "last_day": "2023-08-01",
+    "train_interactions": 203324,
+    "val_interactions": 25427,
+    "test_interactions": 25443,
+    "test_interactions_of_new_users": 0.511535589356601,
+    "test_interactions_with_new_items": 0.3769713550048278,
+    "last_out_future_share": 0.322530214802098,
+    "candidates": "full training catalogue minus the user's history",
+    "selected_by": "validation NDCG@20",
+    "val_users": 4139,
+    "test_users": 3044,
+    "users": 14932,
+    "items": 3526,
+    "sample_users": 0
+  },
+  "validation_ndcg@20": 0.06842388957738876,
+  "best_epoch": 70,
+  "epochs": 95,
+  "curve": [
+    {
+      "epoch": 5,
+      "loss": 1.4448382568359375,
+      "ndcg@20": 0.042806897312402725
+    },
+    {
+      "epoch": 10,
+      "loss": 1.206803436279297,
+      "ndcg@20": 0.04783947765827179
+    },
+    {
+      "epoch": 15,
+      "loss": 0.9848298645019531,
+      "ndcg@20": 0.04935169592499733
+    },
+    {
+      "epoch": 20,
+      "loss": 0.9414733123779296,
+      "ndcg@20": 0.051763877272605896
+    },
+    {
+      "epoch": 25,
+      "loss": 0.9144963073730469,
+      "ndcg@20": 0.054388340562582016
+    },
+    {
+      "epoch": 30,
+      "loss": 0.8972411346435547,
+      "ndcg@20": 0.056471824645996094
+    },
+    {
+      "epoch": 35,
+      "loss": 0.8829351043701172,
+      "ndcg@20": 0.05954357609152794
+    },
+    {
+      "epoch": 40,
+      "loss": 0.8705873107910156,
+      "ndcg@20": 0.06143752485513687
+    },
+    {
+      "epoch": 45,
+      "loss": 0.856864013671875,
+      "ndcg@20": 0.06080130115151405
+    },
+    {
+      "epoch": 50,
+      "loss": 0.8459881591796875,
+      "ndcg@20": 0.0646391287446022
+    },
+    {
+      "epoch": 55,
+      "loss": 0.8386227416992188,
+      "ndcg@20": 0.06614217162132263
+    },
+    {
+      "epoch": 60,
+      "loss": 0.8292815399169922,
+      "ndcg@20": 0.06620533764362335
+    },
+    {
+      "epoch": 65,
+      "loss": 0.8201204681396485,
+      "ndcg@20": 0.06564953178167343
+    },
+    {
+      "epoch": 70,
+      "loss": 0.811836929321289,
+      "ndcg@20": 0.06842388957738876
+    },
+    {
+      "epoch": 75,
+      "loss": 0.8059827423095703,
+      "ndcg@20": 0.06784531474113464
+    },
+    {
+      "epoch": 80,
+      "loss": 0.8004476928710937,
+      "ndcg@20": 0.06801623106002808
+    },
+    {
+      "epoch": 85,
+      "loss": 0.7949882507324219,
+      "ndcg@20": 0.06839302182197571
+    },
+    {
+      "epoch": 90,
+      "loss": 0.7906739044189454,
+      "ndcg@20": 0.06815450638532639
+    },
+    {
+      "epoch": 95,
+      "loss": 0.7882720947265625,
+      "ndcg@20": 0.06658899784088135
+    }
+  ],
+  "seconds": 147.66572462199838,
+  "tuning": null,
+  "results": {
+    "recall@10": 0.09855453670024872,
+    "precision@10": 0.009855452924966812,
+    "hit_rate@10": 0.09855453670024872,
+    "ndcg@10": 0.0499148964881897,
+    "mrr@10": 0.035468291491270065,
+    "map@10": 0.035468291491270065,
+    "recall@20": 0.15900132060050964,
+    "precision@20": 0.007950065657496452,
+    "hit_rate@20": 0.15900132060050964,
+    "ndcg@20": 0.06507851183414459,
+    "mrr@20": 0.039568256586790085,
+    "map@20": 0.039568256586790085
+  },
+  "relation_scales": {
+    "item>user": 4.202381610870361,
+    "user>item": 4.227666854858398,
+    "MADE_BY entity>item": 4.025725841522217,
+    "MADE_BY item>entity": 4.639317035675049,
+    "IN_GENRE entity>item": 1.9055242538452148,
+    "IN_GENRE item>entity": 1.1908577680587769,
+    "IN_DOMAIN entity>item": 1.3967803716659546,
+    "IN_DOMAIN item>entity": 0.492296040058136
+  }
+}
